@@ -9,3 +9,8 @@ Rien de ce qui suit n'est codé. C'est une réserve pour plus tard.
 - Historique des parties et records personnels.
 - Personnalités de bots plus marquées : rancune après un braquage, alliances.
 - Nouveaux bugs : intérêts négatifs, virement fantôme, inversion des boutons acheter et vendre.
+- Notifications quand un chantier se termine ou qu'un bug commence (demande un serveur).
+- Sauvegarde exportable pour changer d'appareil.
+- Employés recrutables, avec leurs problèmes.
+- Événements qui s'enchaînent en petites histoires.
+- Personnages de départ, avec un avantage et un défaut.
