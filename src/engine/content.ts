@@ -21,6 +21,12 @@ export const BOT_COINS = [
   { name: 'Cornichon', emoji: '🥒', slogan: 'Bocal limité' },
   { name: 'Tractopelle', emoji: '🚜', slogan: 'Gros volumes' },
   { name: 'Moussaka', emoji: '🍆', slogan: 'Recette de famille' },
+  { name: 'Trottinette', emoji: '🛴', slogan: 'Garée n’importe où' },
+  { name: 'Raviole', emoji: '🥟', slogan: 'Fourré main' },
+  { name: 'Chaussette', emoji: '🧦', slogan: 'Vendu à l’unité' },
+  { name: 'Homard', emoji: '🦞', slogan: 'Réservé aux pinces' },
+  { name: 'Parpaing', emoji: '🧱', slogan: 'Du solide' },
+  { name: 'Moustique', emoji: '🦟', slogan: 'On ne dort plus' },
 ];
 
 export const CHAT = {

@@ -43,7 +43,7 @@ function Creator({ game, act, frozen }: { game: GameState; act: (a: Action) => b
 }
 
 /** Les ordres d'un battement arrivent ensemble du moteur : on les égrène pour voir vivre le marché. */
-function Orders({ coin }: { coin: Coin }) {
+export function Orders({ coin }: { coin: Coin }) {
   const [seen, setSeen] = useState(() => coin.orders[coin.orders.length - 1]?.id ?? 0);
   const last = coin.orders[coin.orders.length - 1]?.id ?? 0;
   useEffect(() => {

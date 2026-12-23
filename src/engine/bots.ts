@@ -1,11 +1,12 @@
 import { rules } from '../config/balance';
 import { performMut } from './actions';
 import { quoteSell } from './amm';
+import { launchPrice } from './coin';
 import { paceOf } from './events';
 import { BOT_COINS } from './content';
 import { between, pick, rand } from './rng';
 import { activeBug, businessIncome, businessPrice, businessSpec, coinOf, cryptoOf, cryptoValue, customerFactor, countOf, isFrozen, levelFactor, nextUpgrade, upgradePrice, upgradeTicks, vaultRoom, workSlots, worth, wouldDump } from './selectors';
-import { HUMAN } from './state';
+import { HUMAN, pushFeed } from './state';
 import type { BusinessId, GameState, Player } from './types';
 
 const roll = (s: GameState, p: number) => rand(s.rng, 'bots') < p;
@@ -32,6 +33,55 @@ export function botTurn(s: GameState, p: Player): void {
   }
 }
 
+/** Fait vivre le marché des coins entre deux réflexions : lancements, posts, petits ordres, coins abandonnés. */
+export function buzzTick(s: GameState): void {
+  const Z = rules(s).bots.buzz;
+  const bots = s.players.filter((p) => p.bot && !isFrozen(s, p));
+  if (!bots.length || (s.total !== null && s.t > s.total - 2 * rules(s).bots.exitMin)) return;
+  const coins = s.coins.filter((c) => s.players[c.id].bot);
+  const live = coins.filter((c) => !c.dumped);
+
+  // Un créateur parti avec la caisse finit par effacer son coin, ce qui laisse la place à un autre.
+  for (const c of coins) {
+    if (c.dumped && !c.creatorSales.length && s.t - c.launchedAt > Z.closeAfter && roll(s, Z.launch)) { performMut(s, c.id, { type: 'closeCoin' }); return; }
+  }
+  if (live.length < Z.coinsMin && roll(s, Z.launch)) {
+    const free = bots.filter((p) => !coinOf(s, p.id) && p.cash + cryptoValue(s, p) > launchPrice(s, p) * 1.5);
+    if (free.length) launch(s, pick(s.rng, 'bots', free));
+    return;
+  }
+  if (live.length && roll(s, Z.post)) {
+    const c = pick(s.rng, 'bots', live);
+    if (!isFrozen(s, s.players[c.id])) performMut(s, c.id, { type: 'post' });
+  }
+  if (!roll(s, Z.trade)) return;
+  const p = pick(s.rng, 'bots', bots);
+  const targets = s.coins.filter((c) => c.id !== p.id && !c.dumped);
+  if (!targets.length) return;
+  const c = pick(s.rng, 'bots', targets);
+  const pos = p.tokens[c.id];
+  const loud = rand(s.rng, 'chat') < Z.feed;
+  if (pos && roll(s, c.hype < 25 ? 0.6 : 0.3)) {
+    const value = quoteSell(c, pos.qty) * 0.5;
+    if (performMut(s, p.id, { type: 'sellCoin', coin: c.id, fraction: 0.5 }).ok && loud && value >= 5) pushFeed(s, null, `${p.name} revend ${Math.round(value).toLocaleString('fr-FR')} € de ${c.emoji} ${c.name}.`, 'info');
+    return;
+  }
+  const wealth = p.cash + cryptoValue(s, p);
+  if (pos && pos.cost > wealth * 0.15) return;
+  if (!roll(s, 0.25 + (c.hype / 100) * (s.players[c.id].reputation / 100))) return;
+  // Petit ordre, plafonné pour rester à l'échelle d'un coin.
+  const euros = Math.min(400, wealth * between(s.rng, 'bots', 0.01, 0.04));
+  if (euros < 5) return;
+  raise(s, p, euros);
+  if (performMut(s, p.id, { type: 'buyCoin', coin: c.id, euros: Math.min(euros, p.cash) }).ok && (loud || !s.players[c.id].bot)) pushFeed(s, null, `${p.name} achète ${Math.round(euros).toLocaleString('fr-FR')} € de ${c.emoji} ${c.name}.`, 'info');
+}
+
+function launch(s: GameState, p: Player): void {
+  raise(s, p, launchPrice(s, p));
+  const free = BOT_COINS.filter((c) => !s.coins.some((x) => x.name === c.name));
+  performMut(s, p.id, { type: 'launchCoin', ...pick(s.rng, 'bots', free.length ? free : BOT_COINS) });
+}
+
 /** Un bot distancé par le joueur redouble d'efforts, pour que la course reste serrée quel que soit ton rythme. */
 function chase(s: GameState, p: Player): void {
   const { chase: rate, chaseMin, chaseMax, every } = rules(s).bots;
@@ -50,7 +100,7 @@ function bug(s: GameState, p: Player): void {
   const mind = p.bot!;
   if (mind.bugSeen !== b.id) {
     mind.bugSeen = b.id;
-    mind.bugGo = !(b.trap && roll(s, rules(s).bots.trapSpotting[p.strategy]));
+    mind.bugGo = roll(s, rules(s).bots.bugNotice[p.strategy]) && !(b.trap && roll(s, rules(s).bots.trapSpotting[p.strategy]));
     return;
   }
   if (!mind.bugGo || !canRisk(s, p, rules(s).suspicion.bug)) return;
@@ -69,8 +119,8 @@ function manageCoin(s: GameState, p: Player): void {
   const own = coinOf(s, p.id);
   if (!own) {
     if (mind.launchAt >= 0 && s.t >= mind.launchAt && p.cash > 300) {
-      const free = BOT_COINS.filter((c) => !s.coins.some((x) => x.name === c.name));
-      performMut(s, p.id, { type: 'launchCoin', ...pick(s.rng, 'bots', free.length ? free : BOT_COINS) });
+      mind.launchAt = -1;
+      if (s.coins.filter((c) => s.players[c.id].bot).length < rules(s).bots.buzz.coinsMax) launch(s, p);
     }
     return;
   }

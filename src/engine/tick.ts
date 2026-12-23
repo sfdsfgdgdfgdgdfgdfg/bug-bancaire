@@ -1,7 +1,7 @@
 import { rules } from '../config/balance';
 import { changeReputation, completeWork, recordMove } from './actions';
 import { poolPrice } from './amm';
-import { botTurn } from './bots';
+import { botTurn, buzzTick } from './bots';
 import { chance, say } from './chat';
 import { coinTick } from './coin';
 import { companiesTick } from './companies';
@@ -66,6 +66,8 @@ function works(s: GameState): void {
     for (const w of p.works.filter((x) => x.endsAt <= s.t)) {
       completeWork(p, w);
       p.xp += R.life.xp.build;
+      // Les plus grosses ouvertures des rivaux passent aux infos.
+      if (p.bot && w.site === null && businessSpec(s, w.id).price >= 4000) pushFeed(s, null, `${p.name} ouvre : ${businessSpec(s, w.id).name}.`, 'info');
       if (p.id === HUMAN && !p.bot) pushFeed(s, null, w.site === null ? `Ton chantier est fini : ${businessSpec(s, w.id).name} ouvert.` : `Travaux finis : ${businessSpec(s, w.id).name} amélioré.`, 'good');
     }
     p.works = p.works.filter((w) => w.endsAt > s.t);
@@ -153,6 +155,7 @@ export function tickMut(s: GameState): void {
     if (c.creatorSales.length) c.creatorSales = c.creatorSales.filter((x) => x.t > s.t - R.coin.dumpWindow);
     record(s, c, poolPrice(c));
   }
+  buzzTick(s);
   if (R.coin.crowd.on) crowdTick(s);
   coinTick(s);
   if (R.events.queue && !s.players[HUMAN].bot) {

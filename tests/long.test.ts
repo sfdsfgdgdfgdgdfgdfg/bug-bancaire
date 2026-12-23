@@ -620,3 +620,34 @@ describe('supprimer son coin', () => {
     expect(me(s).cash).toBeLessThan(20_000 + 400);
   });
 });
+
+describe('activité des bots', () => {
+  it('des bots lancent des coins dans l’heure, et s’échangent des jetons', () => {
+    let coins = 0; let orders = 0;
+    for (let g = 0; g < 8; g++) {
+      const s = advance(game('semaine', `vie${g}`), HOUR);
+      coins += s.coins.length;
+      orders += s.feed.filter((f) => /achète|revend/.test(f.text)).length;
+      expect(s.coins.every((c) => s.players[c.id].bot)).toBe(true);
+    }
+    expect(coins / 8).toBeGreaterThanOrEqual(2);
+    expect(orders / 8).toBeGreaterThan(2);
+  });
+  it('le marché ne se vide pas : après 5 jours il reste des coins actifs, sans trop s’accumuler', () => {
+    for (let g = 0; g < 4; g++) {
+      const s = advance(game('infini', `vie${g}`), 5 * DAY);
+      expect(s.coins.filter((c) => !c.dumped).length).toBeGreaterThanOrEqual(2);
+      expect(s.coins.length).toBeLessThanOrEqual(7);
+    }
+  });
+  it('les bots achètent aussi le coin du joueur, et ça se voit dans le fil', () => {
+    let seen = 0;
+    for (let g = 0; g < 6; g++) {
+      let s = game('semaine', `moi${g}`);
+      s = act(s, { type: 'launchCoin', name: 'MonCoin', emoji: '🧪', slogan: '' });
+      s = advance(s, 4 * HOUR);
+      seen += s.feed.filter((f) => /achète .*MonCoin/.test(f.text)).length;
+    }
+    expect(seen).toBeGreaterThanOrEqual(6);
+  });
+});

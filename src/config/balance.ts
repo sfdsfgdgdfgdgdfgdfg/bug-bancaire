@@ -121,7 +121,11 @@ const RAPIDE = {
     sideShare: 0,
     /** Course serrée : part de l'écart avec le patrimoine du joueur que les bots en retard rattrapent par jour, et cible selon le talent. */
     chase: 0, chaseMin: 0.5, chaseMax: 1.25,
+    /** Animation du marché des coins, par battement : chance d'un petit ordre, d'un post, d'un lancement tant qu'il y a moins de `coinsMin` coins de bots, et délai avant de supprimer un coin abandonné. */
+    buzz: { trade: 0.12, post: 0.05, launch: 0.05, coinsMin: 3, coinsMax: 5, closeAfter: 45, feed: 0.4 },
     chatterChance: 0.035,
+    /** Part des bugs qu'un bot remarque. */
+    bugNotice: { legale: 0, filou: 1, mixte: 0.65 },
     trapSpotting: { legale: 1, filou: 0.75, mixte: 0.35 },
     suspicionLimit: { legale: 0, filou: 100, mixte: 60 },
     robChance: { legale: 0, filou: 0.17, mixte: 0.006 },
@@ -214,7 +218,7 @@ const SEMAINE: Balance = {
   slots: { base: 2, more: [6, 14] },
   suspicion: { ...RAPIDE.suspicion, freezeTicks: 2 * H },
   rob: { ...RAPIDE.rob, cooldown: 8 * H, lootMax: 8000 },
-  reputation: { ...RAPIDE.reputation, incomeBonus: 0.14 },
+  reputation: { ...RAPIDE.reputation, incomeBonus: 0.18 },
   bugs: {
     ...RAPIDE.bugs, durationMin: 2 * H, durationMax: 3 * H, firstAt: H, marginEnd: 3 * H,
     doubleMaxBonus: 2000, swapMaxGain: 2000,
@@ -229,7 +233,9 @@ const SEMAINE: Balance = {
     reachDreamer: 1.3, investBase: 0.6, coinAppetite: 0.2, sideShare: 0.17, chase: 0.5,
     trapSpotting: { ...RAPIDE.bots.trapSpotting, filou: 0.9, mixte: 0.12 },
     robChance: { ...RAPIDE.bots.robChance, filou: 0.26 },
-    chatterChance: 1 / (3 * H),
+    bugNotice: { legale: 0, filou: 1, mixte: 0.3 },
+    buzz: { trade: 1 / 24, post: 1 / 40, launch: 1 / 25, coinsMin: 3, coinsMax: 5, closeAfter: 3 * H, feed: 0.35 },
+    chatterChance: 1 / (25 * MIN),
   },
   events: { ...RAPIDE.events, min: 20 * MIN, max: 50 * MIN, queue: 3, stakeShare: 0.012, stakeMin: 50 },
   missions: { ...RAPIDE.missions, perDay: 3, reward: 0.8 },
@@ -250,9 +256,9 @@ const INFINI: Balance = {
   control: { ...RAPIDE.control, days: 3, goalPower: 3 },
   cryptos: SEMAINE.cryptos.map((c) => ({ ...c, trend: c.trend * 0.6 })),
   // Sans fin, les fortunes grandissent : les plafonds suivent et un braquage prend une plus petite part.
-  rob: { ...SEMAINE.rob, lootMax: 200_000, lootRatio: 0.15 },
-  reputation: { ...SEMAINE.reputation, incomeBonus: 0.26 },
-  bots: { ...SEMAINE.bots, chase: 0.1, sideShare: 0.08, robChance: { ...SEMAINE.bots.robChance, filou: 0.11 } },
+  rob: { ...SEMAINE.rob, lootMax: 200_000, lootRatio: 0.25, fineRatio: 0.02 },
+  reputation: { ...SEMAINE.reputation, incomeBonus: 0.08 },
+  bots: { ...SEMAINE.bots, chase: 0.1, sideShare: 0.08, robChance: { ...SEMAINE.bots.robChance, filou: 0.2 } },
   bugs: { ...SEMAINE.bugs, doubleMaxBonus: 5000, swapMaxGain: 5000 },
 };
 

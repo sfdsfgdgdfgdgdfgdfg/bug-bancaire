@@ -19,7 +19,7 @@ Une partie par mode peut être en cours. Les 53 succès sont gardés d'une parti
 - **Ma rue** : tes business prennent vie et des passants défilent en continu. Tape-les pour leurs pourboires, enchaîne les séries, évite les inspecteurs.
 - **6 petits boulots** jouables à l'infini : chasse aux bugs, coup de feu au kebab, faux billets, livraison, trading éclair, code du coffre. Ils paient, donnent de l'expérience et accélèrent les chantiers. Quatre difficultés, de Facile à Infernal : 70 sur 100 ouvre la suivante, et sous 40 on n'est pas payé.
 - **Casino** : machine à sous, roulette et blackjack, avec de l'argent fictif. Mise maximale : un dixième du solde. Retour moyen affiché en jeu : 93, 97 et 98 € environ pour 100 € joués.
-- **Coin** : un public achète et vend en continu selon la taille du public, la hype et la réputation, et l'écran dit pourquoi. On publie selon l'envie du moment, on répond aux questions, on passe en direct (mini-jeu de modération), on détruit des jetons, on paie des pubs. On peut supprimer son coin et en relancer un autre, plus cher et avec moins de public. Existe aussi en partie rapide.
+- **Coin** : un public achète et vend en continu selon la taille du public, la hype et la réputation, et l'écran dit pourquoi. On publie selon l'envie du moment, on répond aux questions, on passe en direct (mini-jeu de modération), on détruit des jetons, on paie des pubs. On peut supprimer son coin et en relancer un autre, plus cher et avec moins de public. Existe aussi en partie rapide. Les bots lancent aussi les leurs dès les premières minutes, s'en échangent les jetons et achètent le tien.
 - **Entreprises** : jusqu'à 12 sociétés dans 10 secteurs. La création se paie, de plus en plus cher. Il faut embaucher, tenir le moral, suivre la conjoncture du secteur, développer (60 niveaux) et, dès le niveau 10, entrer en bourse. Une société peut perdre de l'argent, jamais créer de dette.
 - **Racheter la banque** (Carrière) : 1 % toutes les 20 h au plus, de 20 000 € à 392 M€, avec toujours plus de sociétés exigées. Un joueur automatique met 141 jours en passant 8 fois par jour, et n'a pas fini (93 %) après 220 jours en passant 3 fois.
 - **Niveaux** : chaque niveau donne un atout à choisir parmi trois (13 atouts en tout).
@@ -98,9 +98,9 @@ Parties de 8 bots, places et effectifs tournants :
 
 | Mode | Parties | Légale | Filou | Mixte | Score médian |
 |---|---|---|---|---|---|
-| Rapide | 1000 | 30 % | 28,6 % | 41,4 % | environ 4800 € |
-| Semaine | 1000 | 27,4 % | 28,1 % | 44,5 % | environ 20 000 € |
-| Carrière, après 21 jours | 60 | 43,3 % | 26,7 % | 30 % | environ 8 M€ |
+| Rapide | 1000 | 25,5 % | 27,2 % | 47,3 % | environ 4500 € |
+| Semaine | 1000 | 29,1 % | 24,3 % | 46,6 % | environ 22 800 € |
+| Carrière, après 21 jours | 100 | 35 % | 15 % | 50 % | environ 3 M€ |
 
 Dans Semaine et Carrière, les bots distancés par le joueur accélèrent (`bots.chase`), pour que la course reste serrée.
 

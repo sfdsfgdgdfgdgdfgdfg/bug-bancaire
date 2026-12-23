@@ -3,6 +3,7 @@ import { rules } from '../config/balance';
 import { cryptoRoom, HUMAN, cryptoSpec, poolPrice, quoteCoinSell, type Action, type GameState } from '../engine';
 import { PriceChart, Spark } from './Chart';
 import { percent, price, span } from './format';
+import { Orders } from './MyCoin';
 import { TradePanel } from './TradePanel';
 
 const KIND = { stable: 'Stable', classique: 'Classique', volatile: 'Très volatile' } as const;
@@ -38,6 +39,7 @@ export function Market({ game, act, frozen, start }: { game: GameState; act: (a:
         <TradePanel key={selected} cash={me.cash} value={value} cost={pos?.cost ?? 0} disabled={frozen}
           max={coin ? undefined : cryptoRoom(game, me, crypto.id)} onBuy={(e) => act(coin ? { type: 'buyCoin', coin: coin.id, euros: e } : { type: 'buyCrypto', crypto: crypto.id, euros: e })}
           onSell={(fraction) => act(coin ? { type: 'sellCoin', coin: coin.id, fraction } : { type: 'sellCrypto', crypto: crypto.id, fraction })} />
+        {coin && <div className="others"><h3>Derniers ordres</h3><Orders key={coin.id} coin={coin} /></div>}
       </section>
 
       <section>
