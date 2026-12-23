@@ -17,5 +17,5 @@ export { rules as rulesOf } from '../config/balance';
 export { crowdAppetite } from './crowd';
 export { handValue, maxBet, RED, REELS, roulettePays, slotPays, TWO_CHERRIES } from './casino';
 export { bankNeeds, bankOpen, bankPrice, bankReadyAt, bonusPrice, companiesProfit, foundPrice, growPrice, growTicks, hirePrice, listingPrice, potential, profit, resale, sales, sectorOf, sectorTrend, staffNeeded, wages } from './companies';
-export { postPower } from './coin';
+export { launchPrice, postPower } from './coin';
 export { QUESTIONS, THEMES, WISHES } from './coinTalk';

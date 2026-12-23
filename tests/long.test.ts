@@ -587,3 +587,36 @@ describe('salon du coin', () => {
     expect(me(b).tokens[HUMAN].qty).toBe(me(s).tokens[HUMAN].qty);
   });
 });
+
+describe('supprimer son coin', () => {
+  it('efface les jetons de tous, coûte de la réputation, et permet d’en relancer un plus cher et moins suivi', () => {
+    let s = game('semaine', 'sup');
+    me(s).cash = 3000;
+    const launch: Action = { type: 'launchCoin', name: 'Un', emoji: '🧪', slogan: '' };
+    s = advance(act(s, launch), 200);
+    const first = s.coins[0].audience;
+    const { cash, reputation } = me(s);
+    expect(applyAction(s, 0, launch).outcome.ok).toBe(false);
+    s = act(s, { type: 'closeCoin' });
+    expect(s.coins.some((c) => c.id === HUMAN)).toBe(false);
+    expect(s.players.some((p) => p.tokens[HUMAN])).toBe(false);
+    expect(me(s).cash).toBe(cash);
+    expect(me(s).reputation).toBeCloseTo(reputation - 12);
+    expect(applyAction(s, 0, { type: 'closeCoin' }).outcome.ok).toBe(false);
+    s = act(s, { ...launch, name: 'Deux' });
+    expect(me(s).cash).toBeCloseTo(cash - 300);
+    expect(s.coins.find((c) => c.id === HUMAN)!.audience).toBeLessThan(first * 0.6);
+    advance(s, s.t + 500);
+  });
+  it('lancer, vendre et supprimer en boucle ne rapporte rien', () => {
+    let s = game('semaine', 'boucle');
+    me(s).cash = 20_000;
+    for (let i = 0; i < 6; i++) {
+      s = act(s, { type: 'launchCoin', name: `C${i}`, emoji: '🧪', slogan: '' });
+      s = advance(s, s.t + 120);
+      s = act(s, { type: 'sellCoin', coin: HUMAN, fraction: 0.5 });
+      s = act(s, { type: 'closeCoin' });
+    }
+    expect(me(s).cash).toBeLessThan(20_000 + 400);
+  });
+});

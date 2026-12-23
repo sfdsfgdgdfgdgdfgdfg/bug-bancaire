@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { rules } from '../config/balance';
-import { BOT_COINS, creatorSoldShare, crowdAppetite, HUMAN, poolPrice, QUESTIONS, quoteCoinSell, THEMES, WISHES, wouldDump, type Action, type Coin, type GameState, type Outcome } from '../engine';
+import { BOT_COINS, creatorSoldShare, crowdAppetite, HUMAN, launchPrice, poolPrice, QUESTIONS, quoteCoinSell, THEMES, WISHES, wouldDump, type Action, type Coin, type GameState, type Outcome } from '../engine';
 import { PriceChart } from './Chart';
 import { Direct } from './Direct';
 import { euros, price, span } from './format';
@@ -17,11 +17,13 @@ export function MyCoin({ game, act, frozen, quiet }: Props) {
 }
 
 function Creator({ game, act, frozen }: { game: GameState; act: (a: Action) => boolean; frozen: boolean }) {
-  const { coin: C } = rules(game);
+  const me = game.players[HUMAN];
+  const cost = launchPrice(game, me);
+  const again = me.stats.coinsClosed ?? 0;
   const [name, setName] = useState('');
   const [emoji, setEmoji] = useState('🐸');
   const [slogan, setSlogan] = useState('');
-  const poor = game.players[HUMAN].cash < C.launchCost;
+  const poor = me.cash < cost;
   return (
     <section>
       <div className="token"><span>{emoji}</span><div><h2>{name || 'Ton coin'}</h2><p>{slogan || 'Slogan'}</p></div></div>
@@ -33,9 +35,9 @@ function Creator({ game, act, frozen }: { game: GameState; act: (a: Action) => b
         </fieldset>
         <label htmlFor="coin-slogan">Slogan</label>
         <input id="coin-slogan" maxLength={60} autoComplete="off" placeholder={`Ex. ${BOT_COINS[1].slogan}`} value={slogan} onChange={(e) => setSlogan(e.target.value)} />
-        <button className="primary" disabled={frozen || poor || !name.trim()}>Lancer pour {euros(C.launchCost)}</button>
+        <button className="primary" disabled={frozen || poor || !name.trim()}>Lancer pour {euros(cost)}</button>
       </form>
-      <p className="quiet">{poor ? `Il te manque ${euros(Math.ceil(C.launchCost - game.players[HUMAN].cash))} sur le compte.` : 'Les 200 € achètent tes premiers jetons. Un seul coin par partie.'}</p>
+      <p className="quiet">{poor ? `Il te manque ${euros(Math.ceil(cost - me.cash))} sur le compte.` : `${again ? 'Après une suppression, le lancement coûte plus cher et le public se méfie. ' : ''}Cette somme achète tes premiers jetons.`}</p>
     </section>
   );
 }
@@ -72,6 +74,7 @@ function Dashboard({ game, act, frozen, quiet }: Props) {
   const me = game.players[HUMAN];
   const coin = game.coins.find((c) => c.id === HUMAN)!;
   const [live, setLive] = useState(false);
+  const [closing, setClosing] = useState(false);
   const pos = me.tokens[HUMAN];
   const holders = game.players.filter((p) => p.id !== HUMAN && p.tokens[HUMAN]).length;
   const left = Math.max(0, C.dumpThreshold - creatorSoldShare(game, coin));
@@ -128,6 +131,11 @@ function Dashboard({ game, act, frozen, quiet }: Props) {
           <li><button className="shady" disabled={frozen || rumorWait > 0} onClick={() => act({ type: 'rumor' })}>
             <span><b>Fausse rumeur</b><small>Hype +{H.rumor.hype}, réputation {P.rumor}</small></span><em>{rumorWait ? lasts(rumorWait) : `+${S.rumor} suspicion`}</em></button></li>
         </ul>
+      </section>
+      <section>
+        {closing ? <div className="closing"><p>Supprimer {coin.name} ? Tu perds tes jetons{pos ? ` (${euros(quoteCoinSell(coin, pos.qty))})` : ''} et le public perd les siens. Réputation {C.closeReputation}. Tu pourras relancer un autre coin.</p>
+          <div className="duo"><button onClick={() => setClosing(false)}>Garder</button><button className="danger" disabled={frozen} onClick={() => act({ type: 'closeCoin' })}>Supprimer</button></div></div>
+          : <button className="link closecoin" onClick={() => setClosing(true)}>Supprimer ce coin</button>}
       </section>
       {live && createPortal(<Direct emoji={coin.emoji} onClose={() => setLive(false)} onEnd={(score) => quiet({ type: 'live', score })?.message ?? ''} />, document.querySelector('.app.play') ?? document.body)}
     </>

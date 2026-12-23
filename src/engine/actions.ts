@@ -2,7 +2,7 @@ import { rules } from '../config/balance';
 import { newPool, poolPrice, quoteBuy, quoteSell } from './amm';
 import { companyAction } from './companies';
 import { casinoAction } from './casino';
-import { coinAction, postPower } from './coin';
+import { coinAction, launchPrice, postPower } from './coin';
 import { gainAudience } from './crowd';
 import { chance, say } from './chat';
 import { resolveEvent } from './events';
@@ -184,9 +184,10 @@ export function performMut(s: GameState, playerId: number, action: Action): Outc
     }
     case 'launchCoin': {
       const name = action.name.trim().slice(0, 16);
-      if (own) return no('Un seul coin par partie.');
+      if (own) return no('Supprime d’abord ton coin actuel.');
       if (!name || !action.emoji) return no('Il manque un nom ou un emoji.');
-      if (p.cash + EPS < rules(s).coin.launchCost) return no(`Il te faut ${rules(s).coin.launchCost} €.`);
+      const cost = launchPrice(s, p);
+      if (p.cash + EPS < cost) return no(`Il te faut ${eur(cost)}.`);
       const coin: Coin = {
         id: p.id, name, emoji: action.emoji, slogan: action.slogan.trim().slice(0, 60), launchedAt: s.t,
         ...newPool(), hype: rules(s).coin.startHype, history: [], long: [], creatorSales: [], dumped: false,
@@ -195,10 +196,10 @@ export function performMut(s: GameState, playerId: number, action: Action): Outc
       coin.history.push(poolPrice(coin));
       if (rules(s).history.long) coin.long.push(poolPrice(coin));
       s.coins.push(coin);
-      buyCoinFor(p, coin, Math.min(p.cash, rules(s).coin.launchCost));
+      buyCoinFor(p, coin, Math.min(p.cash, cost));
       coin.history.push(poolPrice(coin));
       pushFeed(s, null, `${p.name} lance ${coin.emoji} ${coin.name}.`, 'info');
-      gainAudience(s, coin, rules(s).coin.crowd.launch);
+      gainAudience(s, coin, rules(s).coin.crowd.launch / (1 + (p.stats.coinsClosed ?? 0)));
       say(s, 'launch', { who: p.name, coin: name }, undefined, [p.id]);
       return yes(`${coin.name} est en ligne !`);
     }
@@ -341,7 +342,7 @@ export function performMut(s: GameState, playerId: number, action: Action): Outc
       return yes(action.on ? 'Tes revenus iront droit au coffre.' : 'Tes revenus restent sur ton compte.', 'info');
     case 'found': case 'hire': case 'fire': case 'bonus': case 'grow': case 'list': case 'sellCompany': case 'buyBank':
       return p.bot ? no('Réservé au joueur.') : companyAction(s, p, action);
-    case 'live': case 'answer': case 'burn':
+    case 'live': case 'answer': case 'burn': case 'closeCoin':
       return coinAction(s, p, action);
     case 'casino':
       return p.bot || !rules(s).life.on ? no('Pas dans cette partie.') : casinoAction(s, p, action.play);

@@ -23,7 +23,7 @@ export interface Crypto {
 export interface Position { qty: number; cost: number }
 
 export interface Coin {
-  /** Identifiant du créateur : un seul coin par participant. */
+  /** Identifiant du créateur : un seul coin à la fois par participant. */
   id: number;
   name: string;
   emoji: string;
@@ -83,6 +83,8 @@ export interface Hand { bet: number; player: number[]; dealer: number[]; result:
 export interface Flash { crypto: string; up: boolean; push: number; until: number }
 
 export interface Stats {
+  /** Coins supprimés. Absent des parties commencées avant cette possibilité. */
+  coinsClosed?: number;
   founded: number; casinoPlays: number; casinoNet: number;
   jobs: number; tips: number; duels: number; duelsLost: number;
   trades: number; bugs: number; traps: number; rumors: number; dumps: number;
@@ -192,6 +194,7 @@ export type Action =
   | { type: 'live'; score: number }
   | { type: 'answer'; choice: number }
   | { type: 'burn'; euros: number }
+  | { type: 'closeCoin' }
   | { type: 'partner'; tier: number }
   | { type: 'rumor' }
   | { type: 'buyBusiness'; business: BusinessId }

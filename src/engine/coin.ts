@@ -1,15 +1,23 @@
 import { rules } from '../config/balance';
-import { quoteBuy } from './amm';
+import { recordMove } from './actions';
+import { quoteBuy, quoteSell } from './amm';
 import { QUESTIONS } from './coinTalk';
 import { gainAudience } from './crowd';
 import { between, pick, rand } from './rng';
 import { coinOf } from './selectors';
+import { pushFeed } from './state';
 import type { Action, Coin, GameState, Outcome, Player } from './types';
 
-type CoinAction = Extract<Action, { type: 'live' | 'answer' | 'burn' }>;
+type CoinAction = Extract<Action, { type: 'live' | 'answer' | 'burn' | 'closeCoin' }>;
 const no = (message: string): Outcome => ({ ok: false, message });
 const eur = (n: number) => `${Math.round(n).toLocaleString('fr-FR')} €`;
 const clamp = (n: number) => Math.min(100, Math.max(0, n));
+
+/** Prix du prochain lancement, plus élevé après chaque coin supprimé. */
+export function launchPrice(s: GameState, p: Player): number {
+  const C = rules(s).coin;
+  return Math.min(C.launchMax, Math.round((C.launchCost * C.relaunchGrowth ** (p.stats.coinsClosed ?? 0)) / 10) * 10);
+}
 
 /** Force d'un post selon le thème : doublée s'il répond à l'envie du moment, réduite si on se répète. */
 export function postPower(c: Coin, theme: number | undefined): number {
@@ -43,6 +51,18 @@ export function coinAction(s: GameState, p: Player, a: CoinAction): Outcome {
       const bought = e.people ? gainAudience(s, c, e.people) : 0;
       const parts = [e.hype && `hype ${e.hype > 0 ? '+' : '−'}${Math.abs(e.hype)}`, e.reputation && `réputation ${e.reputation > 0 ? '+' : '−'}${Math.abs(e.reputation)}`, bought >= 1 && `${eur(bought)} d’achats`].filter(Boolean);
       return { ok: true, tone: (e.hype ?? 0) + (e.reputation ?? 0) < 0 ? 'bad' : 'good', message: `${e.text}${parts.length ? ` ${parts.join(', ')[0].toUpperCase()}${parts.join(', ').slice(1)}.` : ''}` };
+    }
+    case 'closeCoin': {
+      // Les jetons ne valent plus rien, pour le créateur comme pour ceux qui y ont cru.
+      const hurt = c.crowd.euros > 20 || s.players.some((x) => x.id !== p.id && x.tokens[c.id]);
+      const value = p.tokens[c.id] ? quoteSell(c, p.tokens[c.id].qty) : 0;
+      for (const x of s.players) delete x.tokens[c.id];
+      s.coins = s.coins.filter((x) => x !== c);
+      p.stats.coinsClosed = (p.stats.coinsClosed ?? 0) + 1;
+      if (hurt) p.reputation = clamp(p.reputation + rules(s).coin.closeReputation);
+      recordMove(s, p, `Suppression de ${c.name}`, -value);
+      pushFeed(s, null, `${p.name} supprime ${c.emoji} ${c.name}.`, 'bad');
+      return { ok: true, tone: 'info', message: `${c.name} n’existe plus.${hurt ? ` Réputation −${-rules(s).coin.closeReputation}.` : ''}` };
     }
     case 'burn': {
       if (!Number.isFinite(a.euros) || a.euros < 1) return no('Montant invalide.');

@@ -36,6 +36,8 @@ const RAPIDE = {
 
   coin: {
     launchCost: 200,
+    /** Après une suppression : chaque nouveau coin coûte plus cher, jusqu'à `launchMax`, et démarre avec moins de public. */
+    relaunchGrowth: 1.5, launchMax: 2000, closeReputation: -12,
     virtualEuros: 1000,
     virtualTokens: 1_000_000,
     startHype: 35,
