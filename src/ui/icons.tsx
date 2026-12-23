@@ -29,7 +29,7 @@ export function BusinessArt({ id }: { id: BusinessId }) {
   return (
     <svg viewBox="0 0 88 88" aria-hidden="true" className="art">
       {id === 'atm' && <>
-        <rect width="88" height="88" rx="20" fill="#ffe08a" />
+        <rect width="88" height="88" rx="4" fill="#ffe08a" />
         <path d="M22 14h44a5 5 0 0 1 5 5v69H17V19a5 5 0 0 1 5-5z" fill="#5a2355" />
         <path d="M60 14h6a5 5 0 0 1 5 5v69H60z" fill="#3b1238" />
         <rect x="25" y="23" width="29" height="20" rx="3" fill="#bdf3e6" />
@@ -39,7 +39,7 @@ export function BusinessArt({ id }: { id: BusinessId }) {
         <path d="M28 64h23v14l-4-3-4 3-4-3-4 3-4-3-3 3z" fill="#7ed9a8" />
       </>}
       {id === 'kebab' && <>
-        <rect width="88" height="88" rx="20" fill="#ffc9bd" />
+        <rect width="88" height="88" rx="4" fill="#ffc9bd" />
         <rect x="42" y="8" width="4" height="76" rx="2" fill="#6d5a6b" />
         <path d="M22 22c4-8 40-8 44 0 2 18-6 42-14 50H36C28 64 20 40 22 22z" fill="#a8482a" />
         <path d="M52 17c8 1 13 3 14 5 2 18-6 42-14 50h-6c8-14 10-38 6-55z" fill="#7c2f1c" />
@@ -48,7 +48,7 @@ export function BusinessArt({ id }: { id: BusinessId }) {
         <circle cx="44" cy="12" r="6" fill="#ff6b5e" />
       </>}
       {id === 'farm' && <>
-        <rect width="88" height="88" rx="20" fill="#bfe9ee" />
+        <rect width="88" height="88" rx="4" fill="#bfe9ee" />
         <path d="M10 42L44 16l34 26v46H10z" fill="#d8483b" />
         <path d="M44 16l34 26v46H60V29z" fill="#a92f2a" />
         <path d="M6 44L44 14l38 30" fill="none" stroke="#fff" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />
@@ -58,33 +58,33 @@ export function BusinessArt({ id }: { id: BusinessId }) {
         <g fill="#f7b916"><circle cx="39" cy="66.5" r="2" /><circle cx="39" cy="78.5" r="2" /></g>
       </>}
       {id === 'laundry' && <>
-        <rect width="88" height="88" rx="20" fill="#c5dcff" />
+        <rect width="88" height="88" rx="4" fill="#c5dcff" />
         <rect x="16" y="14" width="56" height="74" rx="6" fill="#fff" /><path d="M60 14h6a6 6 0 0 1 6 6v68H60z" fill="#d9dfee" />
         <rect x="22" y="20" width="16" height="7" rx="2" fill="#5a2355" /><circle cx="56" cy="23.5" r="3.5" fill="#ff6b5e" />
         <circle cx="44" cy="56" r="21" fill="#5a2355" /><circle cx="44" cy="56" r="16" fill="#8fd3f0" />
         <path d="M28 58c6-6 10 5 16 0s10-5 16 0a16 16 0 0 1-32 0z" fill="#3a8fbf" /><path d="M38 47l5 3 5-3 2 8-7 5-7-5z" fill="#f7b916" />
       </>}
       {id === 'truck' && <>
-        <rect width="88" height="88" rx="20" fill="#ffd9a8" />
+        <rect width="88" height="88" rx="4" fill="#ffd9a8" />
         <path d="M6 30h52v38H6z" fill="#0a8f7a" /><path d="M58 40h14l10 14v14H58z" fill="#076b5b" /><path d="M63 45h7l7 10H63z" fill="#d5f5ee" />
         <rect x="13" y="38" width="36" height="16" rx="2" fill="#2b0c29" /><path d="M10 38h42l-3-10H13z" fill="#fff" /><path d="M17 28h8l-2 10h-9zM33 28h8l1 10h-9z" fill="#e23d32" />
         <circle cx="22" cy="70" r="9" fill="#2b0c29" /><circle cx="68" cy="70" r="9" fill="#2b0c29" /><circle cx="22" cy="70" r="3.5" fill="#ffd9a8" /><circle cx="68" cy="70" r="3.5" fill="#ffd9a8" />
       </>}
       {id === 'gym' && <>
-        <rect width="88" height="88" rx="20" fill="#ffb3c4" />
+        <rect width="88" height="88" rx="4" fill="#ffb3c4" />
         <rect x="8" y="41" width="72" height="7" rx="3" fill="#6d5a6b" />
         <g fill="#3b1238"><rect x="16" y="22" width="12" height="45" rx="4" /><rect x="60" y="22" width="12" height="45" rx="4" /></g>
         <g fill="#e23d32"><rect x="10" y="30" width="8" height="29" rx="3" /><rect x="70" y="30" width="8" height="29" rx="3" /></g>
         <path d="M37 38h5v13h-5zM46 38h5v13h-5z" fill="#ffe08a" />
       </>}
       {id === 'club' && <>
-        <rect width="88" height="88" rx="20" fill="#2b0c4a" />
+        <rect width="88" height="88" rx="4" fill="#2b0c4a" />
         <path d="M44 40L8 88h30zM44 40l36 48H54z" fill="#ff2f92" opacity=".55" /><path d="M44 40l-9 48h20z" fill="#00d5c0" opacity=".6" />
         <path d="M44 0v16" stroke="#cdb6ea" strokeWidth="2.5" /><circle cx="44" cy="34" r="19" fill="#d8cdf0" /><path d="M44 53a19 19 0 0 0 14-32c0 16-9 27-25 29 3 2 7 3 11 3z" fill="#9d86cf" />
         <path d="M26 28h36M25 38h38M32 18c-5 9-5 23 0 32M44 15v38M56 18c5 9 5 23 0 32" stroke="#6b4fa8" strokeWidth="1.6" fill="none" />
       </>}
       {id === 'casino' && <>
-        <rect width="88" height="88" rx="20" fill="#0a6b55" />
+        <rect width="88" height="88" rx="4" fill="#0a6b55" />
         <rect x="14" y="18" width="54" height="58" rx="8" fill="#f7b916" /><path d="M58 18h2a8 8 0 0 1 8 8v42a8 8 0 0 1-8 8h-2z" fill="#dd9200" />
         <rect x="19" y="30" width="38" height="22" rx="3" fill="#fff" /><path d="M31.7 30v22M44.3 30v22" stroke="#cdb6ca" strokeWidth="1.5" />
         <g fill="#e23d32" fontSize="15" fontWeight="800" fontFamily="sans-serif" textAnchor="middle"><text x="25.3" y="46.5">7</text><text x="38" y="46.5">7</text><text x="50.6" y="46.5">7</text></g>
@@ -98,12 +98,12 @@ export function BusinessArt({ id }: { id: BusinessId }) {
 export function JobIcon({ id }: { id: JobId }) {
   return (
     <svg viewBox="0 0 88 66" aria-hidden="true">
-      {id === 'chasse' && <><rect width="88" height="66" rx="12" fill="#14051f" /><g stroke="#00d5c0" strokeWidth="4" strokeLinecap="round"><path d="M28 22l-9-7M25 35H13M29 46l-9 8M60 22l9-7M63 35h12M59 46l9 8" /></g><ellipse cx="44" cy="37" rx="18" ry="21" fill="#00d5c0" /><path d="M44 16v42" stroke="#14051f" strokeWidth="3" /><circle cx="38" cy="24" r="4" fill="#fff" /><circle cx="50" cy="24" r="4" fill="#fff" /></>}
-      {id === 'kebab' && <><rect width="88" height="66" rx="12" fill="#ffc9bd" /><path d="M10 38c0 16 12 22 34 22s34-6 34-22z" fill="#e9b872" /><path d="M12 38q8-9 16 0t16 0 16 0 16 0v6H12z" fill="#5aa845" /><path d="M16 31q7-8 14 0t14 0 14 0 14 0v7H16z" fill="#a8482a" /><path d="M20 25q6-7 12 0t12 0 12 0 12 0v7H20z" fill="#e23d32" /></>}
-      {id === 'billets' && <><rect width="88" height="66" rx="12" fill="#b9e8c4" /><g transform="rotate(-9 44 33)"><rect x="12" y="15" width="64" height="36" rx="4" fill="#0a6b3f" /><rect x="16" y="19" width="56" height="28" rx="2" fill="#d9f5df" /><circle cx="44" cy="33" r="10" fill="#f7b916" /><path d="M44 24c0-5 4-7 9-7 0 5-4 7-9 7z" fill="#ff6b5e" /></g></>}
-      {id === 'livraison' && <><rect width="88" height="66" rx="12" fill="#4b4358" /><path d="M29 0v66M59 0v66" stroke="#ffe08a" strokeWidth="3" strokeDasharray="11 9" /><rect x="35" y="12" width="18" height="40" rx="8" fill="#00a896" /><rect x="31" y="36" width="26" height="20" rx="4" fill="#f7b916" /><circle cx="44" cy="26" r="8" fill="#e23d32" /><rect x="64" y="6" width="17" height="28" rx="5" fill="#e23d32" /></>}
-      {id === 'eclair' && <><rect width="88" height="66" rx="12" fill="#ecdcea" /><path d="M8 50l14-14 10 8 14-24 12 10 20-20" stroke="#7b2f74" strokeWidth="5" fill="none" strokeLinecap="round" strokeLinejoin="round" /><path d="M52 34L38 54h11l-4 12 17-20H50z" fill="#f7b916" /></>}
-      {id === 'code' && <><rect width="88" height="66" rx="12" fill="#ffe08a" /><rect x="14" y="8" width="60" height="50" rx="7" fill="#54204f" /><circle cx="44" cy="33" r="16" fill="#d8cdf0" /><path d="M44 20v26M31 33h26" stroke="#54204f" strokeWidth="4" /><circle cx="44" cy="33" r="6" fill="#e23d32" /></>}
+      {id === 'chasse' && <><rect width="88" height="66" rx="3" fill="#14051f" /><g stroke="#00d5c0" strokeWidth="4" strokeLinecap="round"><path d="M28 22l-9-7M25 35H13M29 46l-9 8M60 22l9-7M63 35h12M59 46l9 8" /></g><ellipse cx="44" cy="37" rx="18" ry="21" fill="#00d5c0" /><path d="M44 16v42" stroke="#14051f" strokeWidth="3" /><circle cx="38" cy="24" r="4" fill="#fff" /><circle cx="50" cy="24" r="4" fill="#fff" /></>}
+      {id === 'kebab' && <><rect width="88" height="66" rx="3" fill="#ffc9bd" /><path d="M10 38c0 16 12 22 34 22s34-6 34-22z" fill="#e9b872" /><path d="M12 38q8-9 16 0t16 0 16 0 16 0v6H12z" fill="#5aa845" /><path d="M16 31q7-8 14 0t14 0 14 0 14 0v7H16z" fill="#a8482a" /><path d="M20 25q6-7 12 0t12 0 12 0 12 0v7H20z" fill="#e23d32" /></>}
+      {id === 'billets' && <><rect width="88" height="66" rx="3" fill="#b9e8c4" /><g transform="rotate(-9 44 33)"><rect x="12" y="15" width="64" height="36" rx="4" fill="#0a6b3f" /><rect x="16" y="19" width="56" height="28" rx="2" fill="#d9f5df" /><circle cx="44" cy="33" r="10" fill="#f7b916" /><path d="M44 24c0-5 4-7 9-7 0 5-4 7-9 7z" fill="#ff6b5e" /></g></>}
+      {id === 'livraison' && <><rect width="88" height="66" rx="3" fill="#4b4358" /><path d="M29 0v66M59 0v66" stroke="#ffe08a" strokeWidth="3" strokeDasharray="11 9" /><rect x="35" y="12" width="18" height="40" rx="8" fill="#00a896" /><rect x="31" y="36" width="26" height="20" rx="4" fill="#f7b916" /><circle cx="44" cy="26" r="8" fill="#e23d32" /><rect x="64" y="6" width="17" height="28" rx="5" fill="#e23d32" /></>}
+      {id === 'eclair' && <><rect width="88" height="66" rx="3" fill="#ecdcea" /><path d="M8 50l14-14 10 8 14-24 12 10 20-20" stroke="#7b2f74" strokeWidth="5" fill="none" strokeLinecap="round" strokeLinejoin="round" /><path d="M52 34L38 54h11l-4 12 17-20H50z" fill="#f7b916" /></>}
+      {id === 'code' && <><rect width="88" height="66" rx="3" fill="#ffe08a" /><rect x="14" y="8" width="60" height="50" rx="7" fill="#54204f" /><circle cx="44" cy="33" r="16" fill="#d8cdf0" /><path d="M44 20v26M31 33h26" stroke="#54204f" strokeWidth="4" /><circle cx="44" cy="33" r="6" fill="#e23d32" /></>}
     </svg>
   );
 }

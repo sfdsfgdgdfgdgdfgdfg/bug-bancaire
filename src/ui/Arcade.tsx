@@ -1,5 +1,5 @@
 import { useRef, useState, type ComponentType } from 'react';
-import { HUMAN, jobPay, jobTired, JOBS, robOdds, rulesOf, type GameState, type JobId } from '../engine';
+import { HUMAN, jobPay, jobTired, JOBS, robOdds, rulesOf, topTier, type GameState, type JobId } from '../engine';
 import { euros } from './format';
 import { JobIcon } from './icons';
 import { Billets } from './jeux/Billets';
@@ -13,24 +13,25 @@ import { bestScore, saveBest } from './storage';
 
 const GAMES: Record<JobId, ComponentType<GameProps>> = { chasse: Chasse, kebab: Kebab, billets: Billets, livraison: Livraison, eclair: Eclair, code: Code };
 const HOW: Record<JobId, string> = {
-  chasse: 'Tape les bugs avant qu’ils filent. Les dorés valent triple. Ne touche pas aux inspecteurs.',
-  kebab: 'Tape les ingrédients dans l’ordre du ticket. Après trois clients, le ticket s’efface : retiens-le. Une erreur coûte 2 secondes.',
-  billets: 'Un faux billet a un seul défaut : nom mal écrit, feuille verte, portrait qui boude, numéros ou valeurs différents.',
-  livraison: 'Tape à gauche ou à droite pour changer de voie. Ramasse les colis, évite les voitures. Trois vies.',
-  eclair: 'Garde le doigt appuyé quand la courbe monte, lâche quand elle descend. 35 secondes.',
-  code: 'Trouve les 4 couleurs dans le bon ordre. Une couleur peut revenir. Sept essais, sans chrono.',
+  chasse: 'Tape les bugs, pas les inspecteurs. Les bugs blindés demandent deux coups. Ceux que tu laisses filer font baisser ta note.',
+  kebab: 'Tape les ingrédients dans l’ordre du ticket. Il s’efface vite. Une erreur coûte 3 secondes et le client.',
+  billets: 'Un faux billet a un seul défaut. Vérifie le nom, la feuille, le visage, le cadre et les chiffres.',
+  livraison: 'Gauche ou droite pour changer de voie. Ramasse les colis, évite le reste.',
+  eclair: 'Appuie pour acheter, lâche pour vendre. En normal et plus, chaque achat coûte des frais.',
+  code: 'Trouve les couleurs et leur ordre. Une couleur peut revenir. Le temps est compté.',
 };
+export const TIERS = ['Facile', 'Normal', 'Dur', 'Infernal'];
 export const HEIST: JobId[] = ['code', 'chasse', 'livraison'];
 const HEIST_STEP = ['Ouvre le coffre', 'Coupe l’alarme', 'Prends la fuite'];
 
 /** Ce qui se joue : un boulot, un duel, ou un gros coup en trois manches. */
-export type Session = { kind: 'job'; job: JobId } | { kind: 'duel' } | { kind: 'heist'; target: number };
+export type Session = { kind: 'casino' } | { kind: 'job'; job: JobId } | { kind: 'duel' } | { kind: 'heist'; target: number };
 
 interface Props {
   game: GameState;
-  session: Session;
+  session: Exclude<Session, { kind: 'casino' }>;
   /** Remet le résultat au moteur. Renvoie le message à afficher. */
-  onResult: (score: number) => string;
+  onResult: (score: number, tier: number) => string;
   onClose: () => void;
 }
 
@@ -45,6 +46,12 @@ export function Arcade({ game, session, onResult, onClose }: Props) {
   const [score, setScore] = useState(0);
   const [message, setMessage] = useState('');
   const [record, setRecord] = useState(false);
+  const jobId = session.kind === 'job' ? session.job : null;
+  const top = jobId ? topTier(me, jobId) : 3;
+  const [chosen, setChosen] = useState(() => (jobId && bestScore(jobId, 1) >= 70 ? Math.min(2, top) : 1));
+  // Un duel impose sa difficulté. Un gros coup est plus dur quand le coffre est plein.
+  const [heistTier] = useState(() => (session.kind === 'heist' && game.players[session.target].vault > 5000 ? 2 : 1));
+  const tier = session.kind === 'job' ? chosen : session.kind === 'duel' ? duel?.tier ?? 1 : heistTier;
   const job: JobId = session.kind === 'job' ? session.job : session.kind === 'duel' ? duel?.job ?? 'chasse' : HEIST[round];
   const spec = JOBS.find((j) => j.id === job)!;
   const Game = GAMES[job];
@@ -55,11 +62,11 @@ export function Arcade({ game, session, onResult, onClose }: Props) {
   const end = (n: number) => {
     setScore(n);
     scores.current.push(n);
-    const better = n > bestScore(job);
-    if (better) saveBest(job, n);
+    const better = n > bestScore(job, tier);
+    if (better) saveBest(job, tier, n);
     setRecord(better && n > 0);
-    if (session.kind !== 'heist') setMessage(onResult(n));
-    else if (round === HEIST.length - 1) setMessage(onResult(average()));
+    if (session.kind !== 'heist') setMessage(onResult(n, tier));
+    else if (round === HEIST.length - 1) setMessage(onResult(average(), tier));
     setPhase('end');
   };
   const again = () => { setRun(run + 1); setPhase('play'); };
@@ -73,26 +80,28 @@ export function Arcade({ game, session, onResult, onClose }: Props) {
       {phase === 'intro' && (
         <div className="scene">
           <JobIcon id={job} />
-          <p className="best">{session.kind === 'job' && (bestScore(job) ? <>Record <b>{bestScore(job)}</b></> : 'Première fois ? Prends ton temps.')}
-            {session.kind === 'duel' && duel && <>Fais au moins <b>{duel.score}</b> pour gagner {euros(duel.bet)}</>}
-            {session.kind === 'heist' && target && <>Cible : <b>{target.name}</b>, {euros(target.vault)} au coffre</>}</p>
-          {session.kind !== 'job' && <h3>{spec.name}</h3>}
+          {session.kind !== 'job' && <h3>{spec.name}, {TIERS[tier].toLowerCase()}</h3>}
           <p>{HOW[job]}</p>
-          {session.kind === 'job' && <p className="quiet">{jobTired(game) ? 'Tu as déjà beaucoup travaillé aujourd’hui : paie réduite jusqu’à minuit, expérience entière.' : `Un score de 60 rapporte environ ${euros(jobPay(game, me, 60))}.`} À partir de 40, tes chantiers avancent.</p>}
-          {session.kind === 'heist' && round === 0 && <p className="quiet">Trois manches. Plus tu es adroit, plus tu as de chances : {Math.round(robOdds(me, 0) * 100)} % au pire, {Math.round(robOdds(me, 100) * 100)} % au mieux. Suspicion +{R.suspicion.rob} dans tous les cas.</p>}
-          <button className="primary" onClick={() => setPhase('play')}>C’est parti</button>
+          {session.kind === 'duel' && duel && <p>Il faut <b>{duel.score}</b> ou plus. Mise : {euros(duel.bet)}.</p>}
+          {session.kind === 'heist' && round === 0 && target && <p>{target.name} a {euros(target.vault)} au coffre. Trois manches, et ta moyenne donne tes chances : de {Math.round(robOdds(me, 0) * 100)} à {Math.round(robOdds(me, 100) * 100)} %. Suspicion +{R.suspicion.rob}.</p>}
+          {session.kind === 'job' && (
+            <div className="tiers" role="group" aria-label="Difficulté">
+              {TIERS.map((n, t) => <button key={n} aria-pressed={t === tier} disabled={t > top} onClick={() => setChosen(t)}><b>{n}</b><span>{t > top ? `${R.life.unlock} en ${TIERS[t - 1].toLowerCase()}` : `${euros(jobPay(game, me, 60, t))} pour 60`}</span><span>{t > top ? '' : bestScore(job, t) ? `Record ${bestScore(job, t)}` : ''}</span></button>)}
+            </div>
+          )}
+          {session.kind === 'job' && <p className="quiet">Sous {R.life.passMark}, tu n’es pas payé.{jobTired(game) && ' Paie réduite jusqu’à minuit.'}</p>}
+          <button className="primary" onClick={() => setPhase('play')}>Commencer</button>
         </div>
       )}
-      {phase === 'play' && <div className="scene" key={`${round}-${run}`}><Game onEnd={end} /></div>}
+      {phase === 'play' && <div className="scene" key={`${round}-${run}`}><Game tier={tier} onEnd={end} /></div>}
       {phase === 'end' && (
         <div className="scene">
-          <p className="note">{score}<small> sur 100</small></p>
-          {record && <p className="record">Nouveau record !</p>}
-          {session.kind === 'duel' && duel && <h3>{score >= duel.score ? `${rival?.name} fait semblant de n’avoir rien vu.` : `${rival?.name} danse sur le comptoir.`}</h3>}
+          <p className="note">{score}<small> / 100{session.kind === 'job' && `, ${TIERS[tier].toLowerCase()}`}</small></p>
+          {record && <p className="record">Record battu</p>}
           {message && <p className="gain">{message}</p>}
           {more ? <button className="primary" onClick={() => { setRound(round + 1); setPhase('intro'); }}>Manche suivante</button>
-            : session.kind === 'job' ? <><button className="primary" onClick={again}>Rejouer</button><button onClick={onClose}>Retour à la rue</button></>
-              : <button className="primary" onClick={onClose}>Continuer</button>}
+            : session.kind === 'job' ? <><button className="primary" onClick={again}>Rejouer</button><button onClick={() => setPhase('intro')}>Changer de difficulté</button><button onClick={onClose}>Quitter</button></>
+              : <button className="primary" onClick={onClose}>Quitter</button>}
         </div>
       )}
     </div>

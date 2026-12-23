@@ -29,9 +29,9 @@ export function Empire({ game, act, frozen }: { game: GameState; act: (a: Action
             {[0.25, 0.5, 1].map((f) => <button key={f} disabled={frozen || max < 1} onClick={() => act({ type: 'deposit', euros: Math.min(room, me.cash * f) })}>{f === 1 ? 'Tout déposer' : `${f * 100} %`}</button>)}
           </div>
         ) : null}
-        {R.realTime && cap > 0 && <label className="auto"><input type="checkbox" id="auto" checked={me.autoDeposit} disabled={frozen} onChange={(e) => act({ type: 'autoDeposit', on: e.target.checked })} /><span><b>Dépôt automatique</b><small>Tes revenus vont droit au coffre, même en ton absence.</small></span></label>}
+        {R.realTime && cap > 0 && <label className="auto"><input type="checkbox" id="auto" checked={me.autoDeposit} disabled={frozen} onChange={(e) => act({ type: 'autoDeposit', on: e.target.checked })} /><span><b>Dépôt automatique</b><small>Les revenus vont directement au coffre</small></span></label>}
         {game.control && me.vault >= 1 && <button className="out" disabled={frozen} onClick={() => act({ type: 'withdraw', euros: me.vault * 0.25 })}>Retirer {euros(me.vault * 0.25)}, moins {R.control.withdrawFee * 100} % de frais</button>}
-        <p>{!cap ? 'Pas de business, pas de coffre. Commence par un distributeur.' : room < 1 ? 'Coffre plein. Un autre business ajoutera de la place.' : game.control ? 'Ce que tu déposes échappe aux contrôles et aux gels.' : 'Ce que tu déposes est sauvé, mais bloqué jusqu’à la fin.'}</p>
+        <p>{!cap ? 'Il te faut un business pour avoir un coffre.' : room < 1 ? 'Plein. Un autre business agrandit le coffre.' : game.control ? 'À l’abri des contrôles et des gels.' : 'L’argent déposé reste bloqué jusqu’à la fin.'}</p>
       </section>
       {R.realTime && (
         <section>
@@ -39,7 +39,7 @@ export function Empire({ game, act, frozen }: { game: GameState; act: (a: Action
           {me.works.length ? <ul className="works">
             {me.works.map((w, i) => <li key={i}><p><b>{businessSpec(game, w.id).name}{w.site !== null && ' : travaux'}</b><span>{last(w.endsAt - game.t)}</span></p>
               <div className="gauge"><i style={{ width: `${((game.t - w.startsAt) / (w.endsAt - w.startsAt)) * 100}%` }} /></div></li>)}
-          </ul> : <p className="quiet">Aucun chantier. Ils avancent même quand l’appli est fermée, et plus vite si tu fais des petits boulots.</p>}
+          </ul> : <p className="quiet">Aucun chantier. Les petits boulots les font avancer plus vite.</p>}
           {R.slots.more.some((n) => me.sites.length < n) && <p className="quiet">Un chantier de plus à {R.slots.more.find((n) => me.sites.length < n)} business ouverts.</p>}
         </section>
       )}

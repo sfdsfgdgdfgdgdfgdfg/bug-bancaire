@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { clock, HUMAN, tipValue, type Action, type BusinessId, type GameState, type Outcome } from '../engine';
+import { Face } from './Face';
 import { euros } from './format';
 import { BusinessArt } from './icons';
 import { calm, roll, useLoop } from './jeux/outils';
@@ -11,8 +12,8 @@ interface Pop { id: number; x: number; row: number; text: string; bad?: boolean 
 const LOT = 124;
 const SKIN = ['#ffd9b8', '#e8b088', '#b97a50', '#7a4a2e'];
 const CLOTH = ['#e23d32', '#1467d6', '#0a8f7a', '#f7b916', '#ff8fc0', '#6b4fa8', '#ff7a2e'];
-const LINES = ['Il est ouvert, le kebab ?', 'J’ai plus de batterie.', 'C’est par où, la banque ?', 'Trop cher. J’en prends deux.', 'Il paraît que tout est gratuit.', 'Vous avez la monnaie sur 1000 ?', 'Je cherche Marcel.', 'Belle vitrine !', 'On m’a remboursé un pigeon.', 'C’était mieux avant hier.'];
-const TAUNTS = ['Ta rue est mignonne. Petite, mais mignonne.', 'Je passais compter ton argent.', 'Tu fais tout ça à la main ?', 'Je t’achète le trottoir ?', 'Sympa. J’ai la même en mieux.'];
+const LINES = ['C’est ouvert ?', 'Je suis pressé là', 'Vous prenez la carte ?', 'C’est où la gare ?', 'Encore en travaux…', 'Il reste des kebabs ?', 'On mange quoi ?', 'Salut chef', 'C’est cher ici', 'Je repasse demain'];
+const TAUNTS = ['Pas mal, ta rue.', 'Je suis devant toi au classement.', 'Je fais juste un tour.', 'T’as combien au coffre ?', 'On se fait un duel ?'];
 const WALL: Record<BusinessId, [string, string, string]> = {
   atm: ['#f3d27a', '#5a2355', 'BILLETS'], laundry: ['#b9d3f7', '#2b5fa8', 'LAVERIE'], kebab: ['#f4a58f', '#a8321f', 'KEBAB'], truck: ['#8fd6c8', '#076b5b', 'FOOD'],
   gym: ['#f79fb6', '#9c1f45', 'MUSCU'], farm: ['#a9dfe6', '#a92f2a', 'MINAGE'], club: ['#4a2a86', '#ff2f92', 'LE CLUB'], casino: ['#157a62', '#f7b916', 'CASINO'],
@@ -61,12 +62,19 @@ function Person({ w }: { w: Walker }) {
   );
 }
 
+/** Le casino du quartier, ouvert à tous. Celui que l'on construit est un site en ligne. */
+const Hall = () => (
+  <svg viewBox="0 0 138 176" aria-hidden="true"><path d="M4 40h130v136H4z" fill="#7d1a22" /><path d="M112 40h22v136h-22z" fill="#5c1118" /><path d="M0 34h138v10H0z" fill="#d9a520" /><path d="M22 34l47-30 47 30z" fill="#9b232d" /><circle cx="69" cy="22" r="7" fill="#d9a520" />
+    <rect x="12" y="56" width="114" height="28" fill="#14051f" /><text x="69" y="77" fontSize="20" fontWeight="800" textAnchor="middle" fill="#ffd55c">CASINO</text>{Array.from({ length: 10 }, (_, i) => <circle key={i} cx={18 + i * 11.3} cy="89" r="2.2" fill="#ffd55c" />)}
+    {[16, 34, 98, 116].map((x) => <rect key={x} x={x} y="96" width="7" height="80" fill="#e9dcc0" />)}<rect x="47" y="104" width="44" height="72" fill="#2b0c29" /><path d="M69 104v72" stroke="#d9a520" strokeWidth="2" /><circle cx="64" cy="142" r="2.5" fill="#d9a520" /><circle cx="74" cy="142" r="2.5" fill="#d9a520" /><path d="M40 170h58v6H40z" fill="#c22b22" /></svg>
+);
+
 let uid = 1;
 
-interface Props { game: GameState; quiet: (a: Action) => Outcome | null; say: (text: string) => void; paused: boolean }
+interface Props { game: GameState; quiet: (a: Action) => Outcome | null; say: (text: string) => void; paused: boolean; casino: () => void }
 
 /** La rue du joueur : ses business, ses chantiers et des passants à attraper. Toujours en mouvement. */
-export function Street({ game, quiet, say, paused }: Props) {
+export function Street({ game, quiet, say, paused, casino }: Props) {
   const me = game.players[HUMAN];
   const box = useRef<HTMLDivElement>(null);
   const [walkers, setWalkers] = useState<Walker[]>([]);
@@ -83,8 +91,8 @@ export function Street({ game, quiet, say, paused }: Props) {
   // Au plus 14 façades : les mieux équipées d'abord.
   const sites = me.sites.map((x, i) => ({ ...x, i })).sort((a, b) => b.level - a.level || a.i - b.i).slice(0, 14).sort((a, b) => a.i - b.i);
   const works = me.works.filter((w) => w.site === null);
-  const lots = Math.max(3, sites.length + works.length + 1);
-  const width = lots * LOT + 20;
+  const lots = Math.max(2, sites.length + works.length + 1);
+  const width = (lots + 1) * LOT + 34;
   const hour = clock(game, game.t).hour;
   const sky = hour < 7 || hour >= 21 ? 'nuit' : hour < 9 ? 'aube' : hour >= 18 ? 'soir' : 'jour';
   const value = tipValue(game, me);
@@ -159,14 +167,15 @@ export function Street({ game, quiet, say, paused }: Props) {
           <div className="row">
             {sites.map((x) => <div key={x.i} className="lot"><Facade id={x.id} level={x.level} /></div>)}
             {works.map((w, i) => <div key={`w${i}`} className="lot"><Site share={(game.t - w.startsAt) / Math.max(1, w.endsAt - w.startsAt)} /></div>)}
-            {Array.from({ length: lots - sites.length - works.length }, (_, i) => <div key={`v${i}`} className="lot vide"><span>Terrain à bâtir</span></div>)}
+            {Array.from({ length: lots - sites.length - works.length }, (_, i) => <div key={`v${i}`} className="lot vide"><span>À construire</span></div>)}
+            <button className="lot hall" onClick={casino} aria-label="Entrer au casino"><Hall /></button>
           </div>
           <div className="walk" aria-hidden="true" />
           {walkers.map((w) => (
             <button key={w.id} ref={(n) => { if (n) nodes.current.set(w.id, n); else nodes.current.delete(w.id); }} className={`walker r${w.row} ${w.kind}`} style={{ transform: `translateX(${w.x}px)` }}
               onPointerDown={() => tap(w)} onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && tap(w)} aria-label={label[w.kind]}>
               {w.line && <q>{w.line}</q>}
-              {w.kind === 'rival' && <span className="tag">{game.players[w.rival].avatar}</span>}
+              {w.kind === 'rival' && <span className="tag"><Face id={w.rival} /></span>}
               <Person w={w} />
             </button>
           ))}

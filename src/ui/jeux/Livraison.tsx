@@ -2,12 +2,20 @@ import { useEffect, useRef, useState } from 'react';
 import { calm, cap, roll, useLoop, type GameProps } from './outils';
 
 const W = 330; const H = 430; const LANE = W / 3;
+/** Vitesse de départ et accélération, écart entre obstacles (début, fin), vies, chance d'un second obstacle et moment où il apparaît, colis pour le maximum. */
+const LEVELS = [
+  { speed: 170, gain: 4, every: [1.1, 0.78], lives: 3, twin: 0.12, from: 12, goal: 11 },
+  { speed: 210, gain: 6, every: [0.92, 0.58], lives: 3, twin: 0.35, from: 7, goal: 16 },
+  { speed: 250, gain: 8, every: [0.8, 0.48], lives: 3, twin: 0.45, from: 5, goal: 20 },
+  { speed: 290, gain: 10, every: [0.7, 0.42], lives: 2, twin: 0.55, from: 3, goal: 23 },
+];
 interface Thing { lane: number; y: number; kind: 'car' | 'cone' | 'box'; color: string; gone?: boolean }
 
-export function Livraison({ onEnd }: GameProps) {
+export function Livraison({ tier, onEnd }: GameProps) {
+  const L = LEVELS[tier];
   const canvas = useRef<HTMLCanvasElement>(null);
-  const s = useRef({ lane: 1, x: LANE * 1.5, things: [] as Thing[], next: 0.6, lives: 3, boxes: 0, hurt: 0, road: 0, over: false });
-  const [hud, setHud] = useState({ lives: 3, boxes: 0, left: 35 });
+  const s = useRef({ lane: 1, x: LANE * 1.5, things: [] as Thing[], next: 0.6, lives: L.lives, boxes: 0, hurt: 0, road: 0, over: false });
+  const [hud, setHud] = useState({ lives: L.lives, boxes: 0, left: 35 });
   const steer = (d: number) => { s.current.lane = Math.max(0, Math.min(2, s.current.lane + d)); };
   useEffect(() => {
     const key = (e: KeyboardEvent) => { if (e.key === 'ArrowLeft') steer(-1); if (e.key === 'ArrowRight') steer(1); };
@@ -19,17 +27,17 @@ export function Livraison({ onEnd }: GameProps) {
   useLoop((dt, t) => {
     const g = s.current; const x = canvas.current?.getContext('2d');
     if (!x || g.over) return;
-    const speed = (180 + t * 6) * (calm() ? 0.75 : 1);
+    const speed = (L.speed + t * L.gain) * (calm() ? 0.75 : 1);
     g.road = (g.road + speed * dt) % 60;
     g.hurt = Math.max(0, g.hurt - dt);
     g.x += (LANE * (g.lane + 0.5) - g.x) * Math.min(1, dt * 16);
     if (t >= g.next) {
-      g.next = t + Math.max(0.5, 0.95 - t * 0.012);
+      g.next = t + L.every[0] + (L.every[1] - L.every[0]) * Math.min(1, t / 28);
       const free = [0, 1, 2].filter((l) => !g.things.some((o) => o.lane === l && o.y < 60));
       const lane = free[roll(free.length)] ?? 1;
       g.things.push({ lane, y: -60, kind: Math.random() < 0.42 ? 'box' : Math.random() < 0.75 ? 'car' : 'cone', color: ['#e23d32', '#1467d6', '#6b4fa8', '#fff'][roll(4)] });
       // Jamais trois voies bouchées : un second obstacle au plus.
-      if (t > 8 && Math.random() < 0.4) { const l2 = (lane + 1 + roll(2)) % 3; g.things.push({ lane: l2, y: -60, kind: Math.random() < 0.4 ? 'box' : 'car', color: '#8d7889' }); }
+      if (t > L.from && Math.random() < L.twin) { const l2 = (lane + 1 + roll(2)) % 3; g.things.push({ lane: l2, y: -60, kind: Math.random() < 0.4 ? 'box' : 'car', color: '#8d7889' }); }
     }
     for (const o of g.things) {
       o.y += speed * dt;
@@ -57,7 +65,7 @@ export function Livraison({ onEnd }: GameProps) {
     }
     const left = Math.max(0, 35 - t);
     if (g.lives !== hud.lives || g.boxes !== hud.boxes || Math.ceil(left) !== hud.left) setHud({ lives: g.lives, boxes: g.boxes, left: Math.ceil(left) });
-    if (g.lives <= 0 || left <= 0) { g.over = true; onEnd(cap((Math.min(35, t) / 35) * 40 + g.boxes * 2.9)); }
+    if (g.lives <= 0 || left <= 0) { g.over = true; onEnd(cap((Math.min(35, t) / 35) * 35 + (g.boxes / L.goal) * 65)); }
   });
   return (
     <>

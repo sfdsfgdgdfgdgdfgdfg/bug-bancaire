@@ -18,12 +18,22 @@ export const clear = (mode: Mode) => safe(() => localStorage.removeItem(key(mode
 export const load = (mode: Mode): Save | null => safe(() => {
   const x = JSON.parse(localStorage.getItem(key(mode)) ?? 'null') as Save | null;
   if (x?.game?.version === 2) upgrade(x.game);
+  if (x?.game?.version === 3) upgradeCrowd(x.game);
   return x && x.game?.version === STATE_VERSION && x.game.mode === mode ? x : null;
 }, null);
 
+/** Ajoute le casino, les difficultés et les petits acheteurs. Un coin déjà lancé reçoit son premier public. */
+function upgradeCrowd(g: GameState): void {
+  g.version = STATE_VERSION;
+  g.casino = { reels: [4, 4, 4], numbers: [], hand: null };
+  if (g.duel) g.duel.tier = 1;
+  for (const c of g.coins) { c.audience = BALANCES[g.mode].coin.crowd.on ? 200 : 0; c.crowd = { tokens: 0, euros: 0 }; c.orders = []; c.lastPartner = -1e6; }
+  for (const p of g.players) { p.tiers = {}; p.stats = { ...p.stats, casinoPlays: 0, casinoNet: 0 }; }
+}
+
 /** Ajoute la vie de quartier à une partie commencée avant elle, sans rien perdre. */
 function upgrade(g: GameState): void {
-  g.version = STATE_VERSION;
+  g.version = 3;
   g.today = { jobs: 0, tips: 0, missions: 0 };
   g.offer = []; g.lastJobAt = -1; g.duel = null; g.nextDuelAt = g.t + 30; g.flash = null; g.nextFlashAt = g.t + 60;
   g.nextEventAt = Math.min(g.nextEventAt, g.t + 60);
@@ -56,9 +66,10 @@ export const tutorialSeen = (long: boolean) => safe(() => localStorage.getItem(t
 export const markTutorial = (long: boolean) => safe(() => localStorage.setItem(tutoKey(long), '1'), undefined);
 
 const BEST = 'bug-bancaire/records';
+/** Les records d'avant les difficultés comptent comme faciles. */
 const bests = (): Record<string, number> => safe(() => JSON.parse(localStorage.getItem(BEST) ?? '{}') ?? {}, {});
-export const bestScore = (job: string) => bests()[job] ?? 0;
-export const saveBest = (job: string, score: number) => safe(() => localStorage.setItem(BEST, JSON.stringify({ ...bests(), [job]: score })), undefined);
+export const bestScore = (job: string, tier: number) => bests()[`${job}-${tier}`] ?? (tier === 0 ? bests()[job] : 0) ?? 0;
+export const saveBest = (job: string, tier: number, score: number) => safe(() => localStorage.setItem(BEST, JSON.stringify({ ...bests(), [`${job}-${tier}`]: score })), undefined);
 
 export const loadAchievements = (): string[] => safe(() => {
   const x = JSON.parse(localStorage.getItem(ACHIEVEMENTS) ?? '[]');

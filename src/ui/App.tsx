@@ -5,8 +5,10 @@ import { Arcade, type Session } from './Arcade';
 import { AbsenceSummary } from './Absence';
 import { Badges } from './Badges';
 import { BugAlert, bugText } from './BugAlert';
+import { Casino } from './Casino';
 import { Empire } from './Empire';
 import { End } from './End';
+import { Face } from './Face';
 import { FeedList } from './Feed';
 import { euros, span, timer } from './format';
 import { Home } from './Home';
@@ -100,7 +102,7 @@ export function App() {
         </div>
       </header>
       <button className="ticker" onClick={() => setSheet('fil')} aria-label="Ouvrir le fil d’actualité">
-        <span className="face" aria-hidden="true">{last?.who == null ? '📰' : game.players[last.who].avatar}</span><span>{last?.text}</span>
+        {last?.who != null && <Face id={last.who} />}<span>{last?.who != null && <b>{game.players[last.who].name} </b>}{last?.text}</span>
       </button>
 
       {frozen && <p className="ice" role="status">Compte gelé, encore {span((me.frozenUntil - game.t) * R.tickSeconds)}. Tes business continuent de tourner.</p>}
@@ -132,7 +134,7 @@ export function App() {
       </nav>
 
       {sheet === 'fil' && <Sheet title="Fil d’actualité" onClose={() => setSheet(null)}><FeedList game={game} limit={80} /></Sheet>}
-      {absence && !paused && <Sheet title="Pendant ton absence" onClose={closeAbsence}><AbsenceSummary {...absence} /><button className="primary" onClick={closeAbsence}>Reprendre les affaires</button></Sheet>}
+      {absence && !paused && <Sheet title="Pendant ton absence" onClose={closeAbsence}><AbsenceSummary {...absence} /><button className="primary" onClick={closeAbsence}>Continuer</button></Sheet>}
       {paused && (
         <Sheet title={long ? 'Menu' : 'Pause'} onClose={closeMenu}>
           {leaving ? <>
@@ -140,7 +142,7 @@ export function App() {
             <button className="danger" onClick={() => { closeMenu(); if (game.total === null) act({ type: 'retire' }); else home(true); }}>{game.total === null ? 'Arrêter et voir le score' : 'Effacer la partie'}</button>
             <button onClick={() => setLeaving(false)}>Garder la partie</button>
           </> : <>
-            <p>{long ? 'Tu peux fermer l’appli quand tu veux : les chantiers et les business continuent.' : 'La banque ne voit rien, prends ton temps. La partie est sauvegardée.'}</p>
+            <p>{long ? 'Tu peux fermer l’appli, la partie continue.' : 'La partie est sauvegardée.'}</p>
             <p className="quiet">Code de cette partie : <b>{game.seed}</b></p>
             <button className="primary" onClick={closeMenu}>Reprendre</button>
             <button onClick={() => { closeMenu(); setSheet('succes'); }}>Succès, {badges.length} débloqués</button>
@@ -150,9 +152,10 @@ export function App() {
         </Sheet>
       )}
       {sheet === 'album' && <Sheet title="Collection" onClose={() => setSheet(null)}><Album game={game} /></Sheet>}
-      {session && !paused && (
+      {session?.kind === 'casino' && !paused && <Casino game={game} quiet={quiet} frozen={blocked} onClose={() => setSession(null)} />}
+      {session && session.kind !== 'casino' && !paused && (
         <Arcade key={JSON.stringify(session)} game={game} session={session} onClose={() => setSession(null)}
-          onResult={(score) => quiet(session.kind === 'job' ? { type: 'job', job: session.job, score } : session.kind === 'duel' ? { type: 'duel', score } : { type: 'rob', target: session.target, skill: score })?.message ?? ''} />
+          onResult={(score, tier) => quiet(session.kind === 'job' ? { type: 'job', job: session.job, score, tier } : session.kind === 'duel' ? { type: 'duel', score } : { type: 'rob', target: session.target, skill: score })?.message ?? ''} />
       )}
       {badgeSheet}
     </div>

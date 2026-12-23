@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 
-/** Chaque mini-jeu appelle `onEnd` une seule fois, avec un score de 0 à 100. */
-export interface GameProps { onEnd: (score: number) => void }
+/** Chaque mini-jeu appelle `onEnd` une seule fois, avec un score de 0 à 100. `tier` : 0 facile, 1 normal, 2 dur, 3 infernal. */
+export interface GameProps { tier: number; onEnd: (score: number) => void }
 
 export const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 export const roll = (n: number) => Math.floor(Math.random() * n);

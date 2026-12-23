@@ -12,12 +12,14 @@ Argent 100 % fictif : aucune vraie crypto, aucun paiement, aucun compte, aucun s
 | **Infini** | Aucune fin | Contrôle de la banque tous les 3 jours, paliers, retraits du coffre avec 10 % de frais, score selon le patrimoine |
 | **Rapide** | Environ 10 minutes | La partie d'origine : 3 business, ni chantier, ni événement, ni mission |
 
-Une partie par mode peut être en cours. Les 42 succès sont gardés d'une partie à l'autre.
+Une partie par mode peut être en cours. Les 44 succès sont gardés d'une partie à l'autre.
 
 ## Quoi faire dans Semaine et Infini
 
 - **Ma rue** : tes business prennent vie et des passants défilent en continu. Tape-les pour leurs pourboires, enchaîne les séries, évite les inspecteurs.
-- **6 petits boulots** jouables à l'infini : chasse aux bugs, coup de feu au kebab, faux billets, livraison, trading éclair, code du coffre. Ils paient, donnent de l'expérience et accélèrent les chantiers.
+- **6 petits boulots** jouables à l'infini : chasse aux bugs, coup de feu au kebab, faux billets, livraison, trading éclair, code du coffre. Ils paient, donnent de l'expérience et accélèrent les chantiers. Quatre difficultés, de Facile à Infernal : 70 sur 100 ouvre la suivante, et sous 40 on n'est pas payé.
+- **Casino** : machine à sous, roulette et blackjack, avec de l'argent fictif. Mise maximale : un dixième du solde. Retour moyen affiché en jeu : 93, 97 et 98 € environ pour 100 € joués.
+- **Coin** : un public de petits acheteurs réagit tout de suite aux posts et aux pubs, selon la hype et la réputation, puis revend quand la hype retombe. Une pub touche entre 0,35 et 1,6 fois son public prévu.
 - **Niveaux** : chaque niveau donne un atout à choisir parmi trois (13 atouts en tout).
 - **Duels** : les bots te défient sur un boulot, avec une mise.
 - **Gros coup** : braquer un bot se joue en trois manches, et l'adresse compte.
@@ -55,7 +57,8 @@ npm run dev
 - `src/engine/eventsContent.ts` : les événements à choix, en données. En ajouter un se fait ici.
 - `src/engine/achievements.ts` et `missions.ts` : succès et missions.
 - `src/engine/life.ts`, `levels.ts`, `items.ts` : boulots, rue, duels, flash info, niveaux et collection.
-- `src/ui/jeux` : les six mini-jeux. Chacun reçoit `onEnd(score)`, de 0 à 100, et le moteur décide seul de la paie.
+- `src/engine/crowd.ts` : le public des coins. `src/engine/casino.ts` : tirages et règlements.
+- `src/ui/jeux` : les six mini-jeux, avec leurs réglages par difficulté en tête de fichier. Chacun reçoit `onEnd(score)`, de 0 à 100, et le moteur décide seul de la paie.
 - `src/engine` : le moteur, sans React ni navigateur. `newGame({ seed })`, `tick(état)` et `applyAction(état, joueur, action)` renvoient un nouvel état et ne modifient jamais celui reçu. L'état est du JSON pur.
 - `src/ui` : l'interface React. `useGame.ts` tient l'horloge et la sauvegarde.
 - `scripts/simulate.ts` : la simulation.
@@ -91,10 +94,10 @@ Parties de 8 bots, places et effectifs tournants :
 | Mode | Parties | Légale | Filou | Mixte | Score médian |
 |---|---|---|---|---|---|
 | Rapide | 1000 | 33,2 % | 24,3 % | 42,5 % | environ 4800 € |
-| Semaine | 500 | 33,2 % | 27,4 % | 39,4 % | environ 22 500 € |
-| Infini, après 21 jours | 80 | 40,0 % | 36,3 % | 23,8 % | environ 9,2 M€ |
+| Semaine | 500 | 31,8 % | 22,0 % | 46,2 % | environ 22 500 € |
+| Infini, après 21 jours | 80 | 40,0 % | 30,0 % | 30,0 % | environ 8,2 M€ |
 
-Dans Semaine et Infini, les bots distancés par le joueur accélèrent (`bots.chase`), pour que la course reste serrée. Avec 14 parties Semaine par profil de joueur automatique : 3 visites par jour sans boulot, 7 % de victoires ; 3 visites avec boulots et rue, 36 % ; 8 visites avec boulots et rue, 93 %.
+Dans Semaine et Infini, les bots distancés par le joueur accélèrent (`bots.chase`), pour que la course reste serrée. Avec 12 parties Semaine par profil de joueur automatique : 3 visites par jour sans boulot, 0 % de victoires ; 3 visites avec boulots et rue, 42 % ; 8 visites avec boulots et rue, 100 %.
 
 Ces chiffres comparent des bots entre eux. Ils ne mesurent pas la difficulté pour un humain.
 

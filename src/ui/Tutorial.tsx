@@ -3,18 +3,18 @@ import type { Tab } from './App';
 
 type Step = { text: string; tab?: Tab; focus: string };
 const LONG: Step[] = [
-  { focus: 'rue', tab: 'rue', text: 'Voici ta rue. Tape les passants pour leurs pourboires, sauf les inspecteurs en costume gris.' },
-  { focus: 'empire', tab: 'empire', text: 'Construis un distributeur : il rapporte et ouvre ton coffre. Tout continue quand tu fermes l’appli.' },
-  { focus: 'rue', tab: 'rue', text: 'Les petits boulots se jouent à l’infini : ils paient, te font monter de niveau et accélèrent les chantiers.' },
+  { focus: 'rue', tab: 'rue', text: 'Ta rue. Tape les passants pour leurs pourboires, sauf ceux en costume gris.' },
+  { focus: 'empire', tab: 'empire', text: 'Construis un distributeur. Il rapporte de l’argent et te donne un coffre.' },
+  { focus: 'rue', tab: 'rue', text: 'Les petits boulots paient et avancent tes chantiers. Sous 40 sur 100, rien.' },
   { focus: 'suspicion', text: 'Tricher fait monter la suspicion. À 100, ton compte gèle et tu perds 40 % du reste.' },
-  { focus: 'bug', tab: 'rue', text: 'Si l’appli déraille, tu as au moins deux heures pour en profiter. Mais un vrai bug ne te vouvoie jamais.' },
+  { focus: 'bug', tab: 'rue', text: 'Quand l’appli bugue, tu peux en profiter. S’il te vouvoie, c’est un piège.' },
 ];
 const SHORT: Step[] = [
   { focus: 'solde', text: 'La banque t’a versé 1000 € par erreur. Dimanche à 20 h, tout ce qui n’est pas au coffre disparaît.' },
   { focus: 'marche', tab: 'marche', text: 'Achète une crypto quand sa courbe monte. Revends avant qu’elle retombe.' },
   { focus: 'empire', tab: 'empire', text: 'Un business rapporte chaque jour et ouvre un coffre. L’argent au coffre est sauvé, mais bloqué.' },
   { focus: 'suspicion', text: 'Tricher fait monter la suspicion. À 100, ton compte gèle et tu perds 40 % du reste.' },
-  { focus: 'bug', tab: 'marche', text: 'Si l’appli déraille, profites-en vite. Mais un vrai bug ne te vouvoie jamais.' },
+  { focus: 'bug', tab: 'marche', text: 'Quand l’appli bugue, tu peux en profiter. S’il te vouvoie, c’est un piège.' },
 ];
 const STEP_MS = 5200;
 
@@ -35,7 +35,7 @@ export function Tutorial({ long, paused, setTab, onFocus, onDone }: { long: bool
   return (
     <aside className="tuto" aria-live="polite">
       <p>{step.text}</p>
-      <div><span>{i + 1} sur {STEPS.length}</span><button onClick={onDone}>Passer</button><button className="primary" onClick={() => (i + 1 < STEPS.length ? setI(i + 1) : onDone())}>{i + 1 < STEPS.length ? 'Suivant' : 'C’est parti'}</button></div>
+      <div><span>{i + 1} sur {STEPS.length}</span><button onClick={onDone}>Passer</button><button className="primary" onClick={() => (i + 1 < STEPS.length ? setI(i + 1) : onDone())}>{i + 1 < STEPS.length ? 'Suivant' : 'Jouer'}</button></div>
     </aside>
   );
 }

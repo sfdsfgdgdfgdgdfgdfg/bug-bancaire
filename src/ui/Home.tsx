@@ -2,13 +2,13 @@ import { useState } from 'react';
 import { rules, type Mode } from '../config/balance';
 import { ACHIEVEMENTS, clock, type GameState } from '../engine';
 import { Plum } from './icons';
-import { MODES, tutorialSeen } from './storage';
+import { MODES } from './storage';
 import type { Slots } from './useGame';
 
 const TEXT: Record<Mode, [string, string]> = {
-  semaine: ['Semaine', '7 vrais jours. Tape, joue, construis. Le reste continue sans toi.'],
-  infini: ['Infini', 'Aucune fin. Un contrôle de la banque tous les 3 jours, et des paliers toujours plus hauts.'],
-  rapide: ['Rapide', 'Toute la semaine en 10 minutes, d’une seule traite.'],
+  semaine: ['Semaine', 'Sept vrais jours, la partie continue appli fermée'],
+  infini: ['Infini', 'Sans fin, avec un contrôle de la banque tous les 3 jours'],
+  rapide: ['Rapide', 'La semaine en 10 minutes, sans mini-jeux'],
 };
 
 function status(g: GameState): string {
@@ -20,13 +20,12 @@ function status(g: GameState): string {
 
 export function Home({ slots, badges, onStart, onResume, onBadges }: { slots: Slots; badges: string[]; onStart: (m: Mode, seed: string) => void; onResume: (m: Mode) => void; onBadges: () => void }) {
   const [seed, setSeed] = useState('');
-  const fresh = !tutorialSeen(true) && !tutorialSeen(false);
   return (
     <div className="home">
       <div className="poster" aria-hidden="true"><Plum size={330} /><i><Plum size={330} /></i><i><Plum size={330} /></i></div>
       <div className="notif"><Plum size={34} /><p><b>Banque Mirabelle</b>Virement reçu : +1000,00 €<br />Motif : « test ne pas valider »</p></div>
       <h1>Bug bancaire</h1>
-      <p className="pitch">Tout le monde a reçu 1000 € par erreur. Fais-les grossir et mets-les à l’abri, face à 7 bots sans scrupules.</p>
+      <p className="pitch">La banque t’a versé 1000 € par erreur. Mets-en le plus possible au coffre avant les 7 autres.</p>
       <ul className="modes">
         {MODES.map((m) => {
           const g = slots[m];
@@ -39,14 +38,13 @@ export function Home({ slots, badges, onStart, onResume, onBadges }: { slots: Sl
           );
         })}
       </ul>
-      {fresh && <p className="hint">Première fois ? Une partie rapide suffit pour comprendre les règles.</p>}
       <button className="wide" onClick={onBadges}>Succès <b>{badges.length} sur {ACHIEVEMENTS.length}</b></button>
-      <details><summary>Rejouer une partie précise</summary>
+      <details><summary>J’ai un code de partie</summary>
         <label htmlFor="seed">Code de la partie</label>
         <input id="seed" value={seed} maxLength={24} autoComplete="off" autoCapitalize="characters" placeholder="Ex. K7X2QP" onChange={(e) => setSeed(e.target.value)} />
-        <p>Le code sert à la prochaine partie que tu lances. {seed && 'Choisis un mode au-dessus.'}</p>
+        <p>Puis choisis un mode au-dessus.</p>
       </details>
-      <small>Argent 100 % fictif. Aucun paiement, aucune vraie crypto. Les parties sont gardées sur cet appareil.</small>
+      <small>Argent fictif, casino compris. Parties gardées sur cet appareil.</small>
     </div>
   );
 }

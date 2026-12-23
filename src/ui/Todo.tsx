@@ -14,7 +14,7 @@ function describe(e: Effect, stake: number): string {
     e.boost && `revenus ${sign(Math.round((e.boost[0] - 1) * 100))} % pendant ${e.boost[1]} h`,
     e.rush && 'chantier terminé',
   ].filter(Boolean);
-  return parts.join(', ') || 'rien';
+  return parts.join(', ') || 'sans effet';
 }
 
 const MISSIONS: Record<string, (n: number) => string> = {
@@ -32,7 +32,7 @@ const MISSIONS: Record<string, (n: number) => string> = {
   duel: () => 'Gagne un duel',
   niveau: () => 'Passe un niveau',
   objet: () => 'Trouve un nouvel objet',
-  sage: () => 'Reste sage jusqu’à minuit',
+  sage: () => 'Aucune triche jusqu’à minuit',
 };
 const MONEY = new Set(['depot', 'gain']);
 const prize = (m: Mission) => (m.reward.kind === 'cash' ? euros(m.reward.amount) : m.reward.kind === 'reputation' ? `Réputation +${m.reward.amount}` : `Suspicion −${-m.reward.amount}`);
@@ -60,7 +60,7 @@ export function Todo({ game, act, frozen }: Props) {
               if (!e) return null;
               return (
                 <li key={p.key}>
-                  <header><span aria-hidden="true">{e.from}</span><h3>{e.title}</h3></header>
+                  <h3>{e.title}</h3>
                   <p>{e.text}</p>
                   {e.choices.map((o, i) => {
                     const poor = choiceCost(o.outcomes, p.stake) > me.cash;
@@ -75,7 +75,7 @@ export function Todo({ game, act, frozen }: Props) {
               );
             })}
           </ul>
-        ) : <p className="quiet">Rien pour l’instant. Le prochain événement arrive dans moins d’une heure.</p>}
+        ) : <p className="quiet">Rien pour l’instant, le prochain arrive dans moins d’une heure.</p>}
       </section>
       <section>
         <h2>Missions</h2>
@@ -92,7 +92,6 @@ export function Todo({ game, act, frozen }: Props) {
             );
           })}
         </ul>
-        <p className="quiet">Une mission réussie est aussitôt remplacée. Les trois premières du jour paient plein tarif.</p>
       </section>
     </>
   );

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { rules } from '../config/balance';
-import { HUMAN, coinsValue, cryptoSpec, poolPrice, quoteCoinSell, type Action, type GameState } from '../engine';
+import { HUMAN, cryptoSpec, poolPrice, quoteCoinSell, type Action, type GameState } from '../engine';
 import { PriceChart, Spark } from './Chart';
 import { percent, price, span } from './format';
 import { TradePanel } from './TradePanel';
@@ -28,7 +28,7 @@ export function Market({ game, act, frozen, start }: { game: GameState; act: (a:
 
   return (
     <>
-      {game.flash && <button className="flash slim" onClick={() => choose(game.flash!.crypto)}><b>Flash info : {cryptoSpec(game, game.flash.crypto).name} devrait {game.flash.up ? 'grimper' : 'chuter'}</b><small>Encore {span((game.flash.until - game.t) * rules(game).tickSeconds)}. Vrai environ deux fois sur trois.</small></button>}
+      {game.flash && <button className="flash slim" onClick={() => choose(game.flash!.crypto)}><b>Flash info : {cryptoSpec(game, game.flash.crypto).name} devrait {game.flash.up ? 'grimper' : 'chuter'}</b><small>{span((game.flash.until - game.t) * rules(game).tickSeconds)} restantes. Vrai deux fois sur trois.</small></button>}
       <section className="quote">
         <div className="title">
           <div><h2>{item.name}</h2><p>{item.sub}</p></div>
@@ -56,10 +56,9 @@ export function Market({ game, act, frozen, start }: { game: GameState; act: (a:
         {coins.length ? (
           <ul className="list">
             {coins.map((c) => <Row key={c.id} on={c === coin} pick={() => choose(`coin${c.id}`)} badge={c.emoji} kind="meme" name={c.name}
-              sub={c.dumped ? 'Créateur parti avec la caisse' : `Hype ${Math.round(c.hype)}, par ${game.players[c.id].name}`} {...recent(game, c)} price={poolPrice(c)} />)}
+              sub={c.dumped ? 'Abandonné' : `Hype ${Math.round(c.hype)}, par ${game.players[c.id].name}`} {...recent(game, c)} price={poolPrice(c)} />)}
           </ul>
         ) : <p className="quiet">Aucun bot n’a encore lancé son coin.</p>}
-        {coinsValue(game, me) > 0 && <p className="quiet">Un coin peut s’effondrer si son créateur vend tout. Garde un œil sur sa hype.</p>}
       </section>
     </>
   );
