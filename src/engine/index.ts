@@ -10,3 +10,7 @@ export type { Effect, GameEvent } from './eventsContent';
 export { missionProgress } from './missions';
 export { ACHIEVEMENTS, unlocked } from './achievements';
 export { BOT_COINS, DAY_NAMES } from './content';
+export { ITEMS, SETS, fullSets } from './items';
+export { JOBS, PERKS, levelInfo, levelOf } from './levels';
+export { jobPay, jobTired, robOdds, tipValue, wageOf } from './life';
+export { rules as rulesOf } from '../config/balance';

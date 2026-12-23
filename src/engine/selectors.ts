@@ -1,6 +1,7 @@
 import { rules } from '../config/balance';
 import { quoteBuy, quoteSell } from './amm';
 import { DAY_NAMES } from './content';
+import { fullSets } from './items';
 import type { Bug, BusinessId, Coin, Crypto, GameState, Player } from './types';
 
 export const cryptoOf = (s: GameState, id: string): Crypto | undefined => s.cryptos.find((c) => c.id === id);
@@ -11,9 +12,13 @@ export const businessSpec = (s: GameState, id: BusinessId) => rules(s).businesse
 /** Exemplaires possédés, chantiers de construction compris. */
 export const countOf = (p: Player, id: BusinessId) =>
   p.sites.filter((x) => x.id === id).length + p.works.filter((w) => w.id === id && w.site === null).length;
+/** Rang d'un atout. Les bots n'en ont pas. */
+export const perk = (p: Player, id: string) => p.perks[id] ?? 0;
+/** Durée d'un chantier pour ce joueur. */
+export const buildTicks = (p: Player, ticks: number) => Math.max(1, Math.round(ticks * (1 - 0.12 * perk(p, 'vitesse'))));
 /** Prix du prochain exemplaire, arrondi à 10 €. */
 export const businessPrice = (s: GameState, p: Player, id: BusinessId) =>
-  Math.round((businessSpec(s, id).price * (1 + rules(s).businessPriceGrowth * countOf(p, id))) / 10) * 10;
+  Math.round((businessSpec(s, id).price * (1 + rules(s).businessPriceGrowth * countOf(p, id)) * (1 - 0.04 * perk(p, 'negoce'))) / 10) * 10;
 /** Effet des améliorations sur le revenu et le coffre. */
 export const levelFactor = (s: GameState, level: number) => 1 + rules(s).upgrade.gain * level;
 export const upgradePrice = (s: GameState, id: BusinessId, level: number) =>
@@ -30,13 +35,13 @@ export function nextUpgrade(s: GameState, p: Player, id: BusinessId): number {
   return best;
 }
 export const workSlots = (s: GameState, p: Player) =>
-  rules(s).slots.base + rules(s).slots.more.filter((n) => p.sites.length >= n).length;
+  rules(s).slots.base + rules(s).slots.more.filter((n) => p.sites.length >= n).length + perk(p, 'contremaitre');
 
 export const isFrozen = (s: GameState, p: Player) => p.frozenUntil > s.t;
 export const activeBug = (s: GameState): Bug | null => s.bugs.find((b) => s.t >= b.startsAt && s.t < b.endsAt) ?? null;
 
 export const vaultCapacity = (s: GameState, p: Player) =>
-  p.sites.reduce((sum, x) => sum + businessSpec(s, x.id).capacity * levelFactor(s, x.level), 0);
+  (1 + 0.1 * perk(p, 'coffre')) * p.sites.reduce((sum, x) => sum + businessSpec(s, x.id).capacity * levelFactor(s, x.level), 0);
 export const vaultRoom = (s: GameState, p: Player) => Math.max(0, vaultCapacity(s, p) - p.vault);
 
 /** La ferme suit la moyenne des cryptos classiques par rapport au départ. */
@@ -55,7 +60,8 @@ export function businessIncome(s: GameState, id: BusinessId): number {
 export const customerFactor = (s: GameState, p: Player) => 1 + ((p.reputation - 50) / 50) * rules(s).reputation.incomeBonus;
 /** Événements en cours et paliers du mode infini. */
 export const boostFactor = (s: GameState, p: Player) =>
-  p.boosts.reduce((f, b) => (b.until > s.t ? f * b.factor : f), 1) * (p.bot || !s.control ? 1 : 1 + rules(s).control.bonus * (s.control.stage - 1));
+  p.boosts.reduce((f, b) => (b.until > s.t ? f * b.factor : f), 1)
+  * (1 + 0.04 * perk(p, 'vitrine')) * (1 + rules(s).life.setBonus * fullSets(p)) * (p.bot || !s.control ? 1 : 1 + rules(s).control.bonus * (s.control.stage - 1));
 export function dailyIncome(s: GameState, p: Player): number {
   if (!p.sites.length) return 0;
   return customerFactor(s, p) * boostFactor(s, p) * p.sites.reduce((sum, x) => sum + levelFactor(s, x.level) * businessIncome(s, x.id), 0);

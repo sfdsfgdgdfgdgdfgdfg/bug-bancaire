@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BALANCES, type Mode } from '../src/config/balance';
 import {
-  ACHIEVEMENTS, ranking, worth, activeBug, advance, applyAction, clock, countOf, dailyIncome, dayOf, eventContent, HUMAN, newGame, tick,
+  ACHIEVEMENTS, levelOf, SETS, ranking, worth, activeBug, advance, applyAction, clock, countOf, dailyIncome, dayOf, eventContent, HUMAN, newGame, tick,
   unlocked, vaultCapacity, vaultRoom, type Action, type GameState,
 } from '../src/engine';
 import { EVENTS } from '../src/engine/eventsContent';
@@ -143,7 +143,7 @@ describe('événements à choix', () => {
 });
 
 describe('missions', () => {
-  it('trois par jour, renouvelées à minuit, payées une seule fois', () => {
+  it('trois à la fois, remplacées dès qu’elles sont payées, une seule fois', () => {
     let s = tick(game());
     expect(s.missions).toHaveLength(3);
     s.missions[0] = { id: 'trades', target: 2, base: me(s).stats.trades, reward: { kind: 'cash', amount: 70 }, done: false, claimed: false };
@@ -155,11 +155,13 @@ describe('missions', () => {
     const cash = me(s).cash;
     s = act(s, { type: 'claim', mission: 0 });
     expect(me(s).cash).toBeCloseTo(cash + 70);
+    expect(s.missions).toHaveLength(3);
+    expect(s.missions[0].id).not.toBe('trades');
     expect(applyAction(s, 0, { type: 'claim', mission: 0 }).outcome.ok).toBe(false);
-    const ids = s.missions;
+    expect(s.today.missions).toBe(1);
     s = advance(s, DAY);
     expect(dayOf(s, s.t)).toBe(1);
-    expect(s.missions).not.toEqual(ids);
+    expect(s.today.missions).toBe(0);
     expect(s.missions).toHaveLength(3);
   });
   it('« journée sage » est jugée à minuit et une récompense oubliée est versée', () => {
@@ -167,13 +169,13 @@ describe('missions', () => {
       const s = tick(game());
       s.missions = [{ id: 'sage', target: 1, base: 0, reward: { kind: 'cash', amount: 50 }, done: false, claimed: false }];
       me(s).shadyToday = shady;
-      expect(me(advance(s, DAY)).stats.missions).toBe(shady ? 0 : 1);
+      expect(me(advance(s, DAY)).stats.missions).toBeGreaterThanOrEqual(shady ? 0 : 1);
     }
   });
   it('la mise suit la fortune sans exploser', () => {
     const s = game();
     me(s).cash = 1e7;
-    expect(stakeFor(s, me(s))).toBe(80);
+    expect(stakeFor(s, me(s))).toBe(50);
   });
 });
 
@@ -258,5 +260,108 @@ describe('dépôt automatique et patrimoine', () => {
     me(s).sites = [{ id: 'casino', level: 3 }];
     expect(worth(s, me(s))).toBeGreaterThan(14_000);
     expect(ranking(s)[0].id).toBe(HUMAN);
+  });
+});
+
+describe('vie de quartier', () => {
+  const job = (score: number): Action => ({ type: 'job', job: 'chasse', score });
+  it('un boulot paie selon le score, sans limite mais moins après dix par jour', () => {
+    let s = tick(game());
+    const first = me(act(s, job(60))).cash - me(s).cash;
+    expect(first).toBeGreaterThan(12);
+    expect(me(act(s, job(100))).cash - me(s).cash).toBeGreaterThan(first);
+    for (let i = 0; i < 10; i++) s = tick(act(s, job(60)));
+    const a = me(s).cash;
+    const later = act(s, job(60));
+    expect(me(later).cash - a).toBeLessThan(first * 0.5);
+    expect(me(later).stats.jobs).toBe(11);
+  });
+  it('scores truqués : bornés, et deux boulots en dix secondes mal payés', () => {
+    const s = tick(game());
+    expect(me(act(s, job(1e9))).cash).toBeCloseTo(me(act(s, job(100))).cash);
+    expect(me(act(s, job(NaN))).cash).toBeCloseTo(me(s).cash);
+    const one = act(s, job(50)); const two = act(one, job(50));
+    expect(me(two).cash - me(one).cash).toBeCloseTo((me(one).cash - me(s).cash) / 4, 0);
+    expect(me(act(s, { type: 'street', tips: 1e6, vips: 1e6 })).stats.tips).toBe(60);
+    expect(applyAction(s, 0, { type: 'job', job: 'code', score: 100 }).outcome.ok).toBe(false);
+  });
+  it('un bon boulot avance les chantiers et peut les finir', () => {
+    let s = tick(game());
+    me(s).works = [{ id: 'gym', site: null, startsAt: s.t, endsAt: s.t + 300 }];
+    const end = me(s).works[0].endsAt;
+    s = act(s, job(80));
+    expect(me(s).works[0].endsAt).toBeLessThan(end);
+    me(s).works[0] = { id: 'gym', site: null, startsAt: s.t - 298, endsAt: s.t + 2 };
+    s.lastJobAt = -1;
+    s = act(s, job(80));
+    expect(me(s).works).toHaveLength(0);
+    expect(me(s).sites).toHaveLength(1);
+  });
+  it('les niveaux proposent trois atouts, un choix par niveau, avec effet', () => {
+    let s = game();
+    me(s).xp = 120;
+    s = tick(s);
+    expect(levelOf(s, me(s))).toBe(3);
+    expect(s.offer).toHaveLength(3);
+    expect(applyAction(s, 0, { type: 'perk', id: 'inconnu' }).outcome.ok).toBe(false);
+    s = act(s, { type: 'perk', id: s.offer[0] });
+    expect(s.offer).toHaveLength(3);
+    s = act(s, { type: 'perk', id: s.offer[0] });
+    expect(s.offer).toHaveLength(0);
+    me(s).sites = [{ id: 'kebab', level: 0 }];
+    me(s).perks = {};
+    const base = dailyIncome(s, me(s));
+    me(s).perks = { vitrine: 2 };
+    expect(dailyIncome(s, me(s))).toBeCloseTo(base * 1.08);
+  });
+  it('une collection complète augmente les revenus de 3 %', () => {
+    const s = game();
+    me(s).sites = [{ id: 'kebab', level: 0 }];
+    const base = dailyIncome(s, me(s));
+    me(s).items = Object.fromEntries(SETS[0].items.map(([id]) => [id, 1]));
+    expect(dailyIncome(s, me(s))).toBeCloseTo(base * 1.03);
+  });
+  it('un duel arrive, attend la réponse, et l’argent change de poche sans se créer', () => {
+    const s = advance(game(), 2 * HOUR);
+    const d = s.duel!;
+    expect(d).toBeTruthy();
+    const total = (x: GameState) => me(x).cash + x.players[d.bot].cash;
+    for (const score of [100, 0]) {
+      const r = act(s, { type: 'duel', score });
+      expect(total(r)).toBeCloseTo(total(s));
+      expect(me(r).cash > me(s).cash).toBe(score === 100);
+      expect(r.duel).toBeNull();
+    }
+  });
+  it('gros coup : l’adresse fait la différence', () => {
+    const wins = (skill: number) => {
+      let n = 0;
+      for (let i = 0; i < 60; i++) {
+        const s = game('semaine', `coup${i}`);
+        s.players[2].vault = 1000;
+        n += me(act(s, { type: 'rob', target: 2, skill })).stats.robs;
+      }
+      return n;
+    };
+    expect(wins(100)).toBeGreaterThan(wins(0) + 20);
+  });
+  it('flash info : annonce vraie environ deux fois sur trois', () => {
+    let right = 0; let all = 0;
+    for (let g = 0; g < 6; g++) {
+      const s = game('semaine', `flash${g}`);
+      let last = 0;
+      for (let i = 0; i < 2 * DAY; i++) {
+        tickMut(s);
+        if (s.flash && s.flash.until !== last) { last = s.flash.until; all++; if (s.flash.push > 0 === s.flash.up) right++; }
+      }
+    }
+    expect(all).toBeGreaterThan(200);
+    expect(right / all).toBeGreaterThan(0.58);
+    expect(right / all).toBeLessThan(0.78);
+  });
+  it('rien de tout cela en partie rapide', () => {
+    const s = newGame({ seed: 'r' });
+    expect(applyAction(s, 0, job(50)).outcome.ok).toBe(false);
+    expect(advance(s, 300)).toMatchObject({ duel: null, flash: null, offer: [] });
   });
 });

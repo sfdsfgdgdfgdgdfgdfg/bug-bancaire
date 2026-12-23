@@ -2,7 +2,7 @@ import { rules } from '../config/balance';
 import { addSuspicion, changeReputation, completeWork, recordMove } from './actions';
 import { EVENTS, type Effect } from './eventsContent';
 import { between, pick, rand } from './rng';
-import { coinOf, dailyIncome, fortune } from './selectors';
+import { coinOf, dailyIncome, fortune, perk } from './selectors';
 import { HUMAN, pushFeed } from './state';
 import type { GameState, Outcome, Player } from './types';
 
@@ -26,7 +26,7 @@ export function eventsTick(s: GameState): void {
   if (!options.length) return;
   const event = pick(s.rng, 'actions', options);
   s.events.push({ key: s.t, id: event.id, stake: stakeFor(s, p), at: s.t });
-  s.recentEvents = [...s.recentEvents, event.id].slice(-10);
+  s.recentEvents = [...s.recentEvents, event.id].slice(-22);
 }
 
 export const eventContent = (id: string) => EVENTS.find((e) => e.id === id);
@@ -44,13 +44,17 @@ export function resolveEvent(s: GameState, p: Player, key: number, choice: numbe
   const effect = option.outcomes.find((o) => (r -= o.p ?? 1) < 0) ?? option.outcomes[option.outcomes.length - 1];
   s.events = s.events.filter((e) => e !== pending);
   p.stats.choices++;
+  p.xp += rules(s).life.xp.choice;
 
-  const cash = Math.max(-p.cash, (effect.cash ?? 0) * pending.stake);
+  const share = (effect.cash ?? 0) * (1 + ((effect.cash ?? 0) > 0 ? 0.25 * perk(p, 'impresario') : 0));
+  const cash = Math.max(-p.cash, share * pending.stake);
   p.cash += cash;
   if (cash) recordMove(s, p, event.title, cash);
   if (effect.reputation) changeReputation(p, effect.reputation);
   const coin = coinOf(s, p.id);
   if (effect.hype && coin) coin.hype = Math.min(100, Math.max(0, coin.hype + effect.hype));
+  // Trois effets à la fois au plus : le plus ancien s'efface.
+  if (effect.boost && p.boosts.length >= 3) p.boosts.shift();
   if (effect.boost) p.boosts.push({ factor: effect.boost[0], until: s.t + Math.round((effect.boost[1] / 24) * rules(s).time.dayTicks) });
   if (effect.rush && p.works.length) {
     const first = p.works.reduce((a, b) => (b.endsAt < a.endsAt ? b : a));

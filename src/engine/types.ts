@@ -55,7 +55,14 @@ export interface Mission { id: string; target: number; base: number; reward: { k
 /** Suivi du mode infini. */
 export interface Control { nextAt: number; stage: number; goal: number; last: { ok: boolean; taken: number } | null }
 
+export type JobId = 'chasse' | 'kebab' | 'billets' | 'livraison' | 'eclair' | 'code';
+/** Un bot te défie sur un petit boulot : fais au moins `score` pour empocher `bet`. */
+export interface Duel { bot: number; job: JobId; score: number; bet: number }
+/** Annonce sur une crypto. `push` est le vrai mouvement par battement : l'interface ne doit pas le montrer. */
+export interface Flash { crypto: string; up: boolean; push: number; until: number }
+
 export interface Stats {
+  jobs: number; tips: number; duels: number; duelsLost: number;
   trades: number; bugs: number; traps: number; rumors: number; dumps: number;
   robs: number; robFails: number; freezes: number; stolenFrom: number; income: number;
   deposited: number; tradeGain: number; built: number; upgraded: number; posts: number; choices: number; missions: number; controls: number;
@@ -92,6 +99,9 @@ export interface Player {
   best: Move | null;
   worst: Move | null;
   stats: Stats;
+  xp: number;
+  perks: Record<string, number>;
+  items: Record<string, number>;
 }
 
 export interface Bug {
@@ -134,6 +144,15 @@ export interface GameState {
   recentEvents: string[];
   missions: Mission[];
   control: Control | null;
+  /** Compteurs remis à zéro à minuit. */
+  today: { jobs: number; tips: number; missions: number };
+  /** Atouts proposés au passage de niveau. */
+  offer: string[];
+  lastJobAt: number;
+  duel: Duel | null;
+  nextDuelAt: number;
+  flash: Flash | null;
+  nextFlashAt: number;
 }
 
 export type Action =
@@ -153,7 +172,12 @@ export type Action =
   | { type: 'claim'; mission: number }
   | { type: 'autoDeposit'; on: boolean }
   | { type: 'retire' }
-  | { type: 'rob'; target: number }
+  | { type: 'rob'; target: number; /** Adresse montrée pendant le gros coup, de 0 à 100. */ skill?: number }
+  | { type: 'job'; job: JobId; score: number }
+  | { type: 'street'; tips: number; vips: number }
+  | { type: 'duel'; score: number }
+  | { type: 'dodgeDuel' }
+  | { type: 'perk'; id: string }
   | { type: 'exploitBug'; crypto?: string };
 
 /** `gain` : effet immédiat en euros, quand il y en a un. */

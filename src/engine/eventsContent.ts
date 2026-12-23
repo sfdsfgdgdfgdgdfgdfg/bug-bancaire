@@ -111,4 +111,53 @@ export const EVENTS: GameEvent[] = [
     { label: 'Acheter le dossier', outcomes: [{ p: 0.7, cash: -1, suspicion: -25, text: 'Tu brûles tout. Ça sent le toner.' }, { p: 0.3, cash: -1, text: 'C’était le dossier de Marcel.' }] },
     { label: 'Refuser', outcomes: [{ text: 'Il part le proposer à un autre.' }] },
   ] },
+  { id: 'pigeon', from: '🐦', title: 'Pigeon installé', when: open, text: 'Un pigeon a fait son nid dans ta caisse. Il a l’air de tenir les comptes.', choices: [
+    { label: 'Le garder', outcomes: [{ p: 0.7, reputation: 4, text: 'Les clients viennent le voir. Il ne rend pas la monnaie.' }, { p: 0.3, cash: -0.5, text: 'Il est parti avec un billet de 50.' }] },
+    { label: 'Le déménager', outcomes: [{ cash: -0.15, text: 'Il revient déjà, avec des amis.' }] },
+  ] },
+  { id: 'gps', from: '🛰️', title: 'GPS farceur', when: open, text: 'Un GPS envoie 40 camions par jour devant ta porte.', choices: [
+    { label: 'Leur vendre à manger', outcomes: [{ cash: 1.1, text: 'Quarante cafés, quarante demi-tours.' }] },
+    { label: 'Installer un péage', outcomes: [{ p: 0.6, cash: 2, text: 'Ils ont payé. Sans discuter. Incroyable.' }, { p: 0.4, cash: 0.5, suspicion: 12, text: 'Le trente-neuvième était un camion de police.' }] },
+  ] },
+  { id: 'jumeau', from: '👯', title: 'Ton sosie', text: 'Quelqu’un se fait passer pour toi et signe des autographes.', choices: [
+    { label: 'L’engager', outcomes: [{ cash: -0.4, reputation: 6, text: 'Il est plus sympa que toi. Tout le monde y gagne.' }] },
+    { label: 'Lui prendre ses recettes', outcomes: [{ p: 0.6, cash: 1.4, text: 'Il ne peut pas porter plainte contre lui-même.' }, { p: 0.4, reputation: -5, text: 'Le public a choisi son camp. C’est l’autre.' }] },
+  ] },
+  { id: 'podcast', from: '🎙️', title: 'Invité d’un podcast', text: '« L’argent, tabou ou tas de billets ? » Ils veulent ton avis pendant 3 heures.', choices: [
+    { label: 'Tout raconter', outcomes: [{ p: 0.6, reputation: 7, text: 'Onze auditeurs, tous conquis.' }, { p: 0.4, suspicion: 10, reputation: 3, text: 'Le douzième travaillait à la banque.' }] },
+    { label: 'Parler de ton coin', outcomes: [{ hype: 20, reputation: -2, text: 'Tu as dit son nom 212 fois.' }] },
+  ] },
+  { id: 'robot', from: '🤖', title: 'Caisse automatique', when: open, text: 'Un vendeur te propose une caisse qui « ressent les clients ».', choices: [
+    { label: 'L’installer', outcomes: [{ p: 0.65, cash: -0.6, boost: [1.3, 8], text: 'Elle complimente les gens. Ils reviennent.' }, { p: 0.35, cash: -0.6, boost: [0.85, 4], text: 'Elle a dit la vérité à une cliente sur sa coupe.' }] },
+    { label: 'Garder l’ancienne', outcomes: [{ reputation: 2, text: 'Elle fait toujours « ding ». C’est rassurant.' }] },
+  ] },
+  { id: 'mariage', from: '💒', title: 'Mariage surprise', when: open, text: 'Un couple veut se marier dans ton local, entre deux clients.', choices: [
+    { label: 'Dire oui', outcomes: [{ cash: 0.9, reputation: 3, text: 'Tu as pleuré. C’était les oignons.' }] },
+    { label: 'Vendre les photos', outcomes: [{ p: 0.5, cash: 1.8, text: 'Belle lumière, bon prix.' }, { p: 0.5, reputation: -7, text: 'La belle-mère est avocate.' }] },
+  ] },
+  { id: 'marcel', from: '🧔', title: 'Marcel a une idée', text: 'Marcel veut lancer « le Uber des brouettes ». Il lui manque juste l’argent.', choices: [
+    { label: 'Investir', outcomes: [{ p: 0.35, cash: 3, text: 'Contre toute attente, la brouette décolle.' }, { p: 0.65, cash: -1, text: 'Il a acheté une brouette. Une.' }] },
+    { label: 'Le décourager', outcomes: [{ reputation: 1, text: 'Il pense déjà au « Netflix du parpaing ».' }] },
+  ] },
+  { id: 'pluie', from: '🌧️', title: 'Pluie de grenouilles', when: open, text: 'La météo annonçait « variable ». C’est vrai, elles sont de tailles différentes.', choices: [
+    { label: 'Vendre des parapluies', outcomes: [{ cash: 1.2, text: 'Rupture de stock en six minutes.' }] },
+    { label: 'Adopter une grenouille', outcomes: [{ reputation: 5, hype: 10, text: 'Elle s’appelle Dividende. Elle juge tout le monde.' }] },
+  ] },
+  { id: 'panneaux', from: '🪧', title: 'Manif devant chez toi', when: open, text: 'Ils protestent, mais personne ne sait contre quoi.', choices: [
+    { label: 'Offrir à boire', outcomes: [{ cash: -0.3, reputation: 7, text: 'La manif est devenue un apéro.' }] },
+    { label: 'Manifester avec eux', outcomes: [{ p: 0.6, reputation: 5, text: 'Tu as obtenu gain de cause. Laquelle ?' }, { p: 0.4, boost: [0.8, 3], text: 'Tu as bloqué ta propre entrée.' }] },
+  ] },
+  { id: 'heritage', from: '📜', title: 'Héritage étrange', text: 'Un grand-oncle inconnu te lègue 400 kilos de timbres.', choices: [
+    { label: 'Tout vendre', outcomes: [{ cash: 1, text: 'Le philatéliste a pleuré, puis payé.' }] },
+    { label: 'Chercher le timbre rare', outcomes: [{ p: 0.3, cash: 3.5, text: 'Il était là, collé sous ta chaussure.' }, { p: 0.7, cash: 0.2, text: 'Quatre heures plus tard, tu détestes les timbres.' }] },
+  ] },
+  { id: 'code', from: '🔐', title: 'Mot de passe oublié', when: suspect, text: 'La banque a oublié le mot de passe de ton dossier. Elle te le demande.', choices: [
+    { label: 'Proposer « 1234 »', outcomes: [{ p: 0.6, suspicion: -15, text: 'C’était ça. Dossier « nettoyé par erreur ».' }, { p: 0.4, suspicion: 8, text: 'C’était un test. Tu l’as raté.' }] },
+    { label: 'Faire l’innocent', outcomes: [{ suspicion: -4, text: 'Ton sourcil gauche a été très convaincant.' }] },
+  ] },
+  { id: 'chantier2', from: '🏺', title: 'Trouvaille au chantier', when: building, text: 'La pelleteuse a déterré un vase. Ou un très vieux seau.', choices: [
+    { label: 'Appeler un musée', outcomes: [{ reputation: 8, text: 'C’était un seau, mais du 3e siècle.' }] },
+    { label: 'Le vendre discrètement', outcomes: [{ p: 0.6, cash: 1.9, text: 'Un collectionneur de seaux. Ça existe.' }, { p: 0.4, cash: 0.6, suspicion: 10, text: 'Le musée collectionne aussi les factures.' }] },
+    { label: 'Continuer à creuser', outcomes: [{ rush: true, reputation: -3, text: 'Chantier fini. L’Histoire te jugera.' }] },
+  ] },
 ];

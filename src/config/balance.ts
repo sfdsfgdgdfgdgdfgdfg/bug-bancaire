@@ -110,6 +110,8 @@ const RAPIDE = {
     investBase: 0.3, investTalent: 0.4,
     /** Les bots ont aussi leurs petites affaires, comme tes événements et missions : part de leur fortune par jour. */
     sideShare: 0,
+    /** Course serrée : part de l'écart avec le patrimoine du joueur que les bots en retard rattrapent par jour, et cible selon le talent. */
+    chase: 0, chaseMin: 0.5, chaseMax: 1.25,
     chatterChance: 0.035,
     trapSpotting: { legale: 1, filou: 0.5, mixte: 0.4 },
     suspicionLimit: { legale: 0, filou: 100, mixte: 60 },
@@ -117,8 +119,25 @@ const RAPIDE = {
   },
   /** Événements à choix : un toutes les `min` à `max` durées, `queue` en attente au plus. Mise = part de la fortune. */
   events: { min: 0, max: 0, queue: 0, stakeShare: 0.05, stakeMin: 40 },
-  /** Missions proposées chaque jour. `reward` : part de la mise versée. */
-  missions: { perDay: 0, reward: 0.8, reputation: 4, suspicion: -8 },
+  /** Missions proposées en même temps, remplacées dès qu'elles sont réussies. Les `fullPerDay` premières du jour paient plein tarif. */
+  missions: { perDay: 0, fullPerDay: 3, reward: 0.8, reputation: 4, suspicion: -8 },
+  /** Vie de quartier (modes longs) : petits boulots, rue, niveaux, duels, collection. Tout est coupé en partie rapide. */
+  life: {
+    on: false,
+    /** Paie de base : fixe + part de la fortune. Un score de 60 la paie en entier. */
+    wageBase: 25, wageShare: 0.007,
+    /** Boulots et pourboires payés plein tarif chaque jour, puis à taux réduit. On peut jouer sans limite. */
+    fullJobs: 10, fullTips: 200, tiredRate: 0.25,
+    tipShare: 0.05,
+    /** Un boulot noté 40 ou plus avance chaque chantier de cette part de sa durée. */
+    speedUp: 0.03,
+    itemJob: 0.2, itemVip: 0.35,
+    setBonus: 0.03,
+    xp: { base: 40, perLevel: 35, job: 10, build: 20, mission: 20, choice: 12, bug: 20, duel: 15 },
+    duel: { min: 1, max: 1, bet: 3 },
+    /** Flash info : une crypto bouge de `move`, dans le sens annoncé avec la probabilité `truth`. */
+    flash: { min: 0, max: 0, lengthMin: 1, lengthMax: 1, moveMin: 0.015, moveMax: 0.04, truth: 0.68 },
+  },
   /** Contrôle de la banque (mode infini) : tous les `days` jours, prend `seizure` de ce qui n'est pas au coffre. */
   control: { days: 0, hour: 20, seizure: 0.25, goalBase: 1500, goalPower: 1.7, bonus: 0.03, withdrawFee: 0.1 },
 };
@@ -146,14 +165,14 @@ const SEMAINE: Balance = {
     rumor: { ...RAPIDE.hype.rumor, cooldown: 7 * H },
   },
   businesses: [
-    { id: 'atm', name: 'Distributeur', price: 300, income: 220, capacity: 500, marketLinked: false, build: 10 * MIN },
-    { id: 'laundry', name: 'Laverie', price: 800, income: 620, capacity: 1400, marketLinked: false, build: 30 * MIN },
-    { id: 'kebab', name: 'Kebab', price: 1500, income: 1250, capacity: 3000, marketLinked: false, build: H },
-    { id: 'truck', name: 'Food truck', price: 2500, income: 2300, capacity: 4500, marketLinked: false, build: 2 * H },
-    { id: 'gym', name: 'Salle de sport', price: 4000, income: 4000, capacity: 8000, marketLinked: false, build: 3 * H },
-    { id: 'farm', name: 'Ferme de minage', price: 6000, income: 6400, capacity: 13000, marketLinked: true, build: 5 * H },
-    { id: 'club', name: 'Boîte de nuit', price: 9000, income: 10000, capacity: 20000, marketLinked: false, build: 7 * H },
-    { id: 'casino', name: 'Casino en ligne', price: 14000, income: 16000, capacity: 34000, marketLinked: false, build: 10 * H },
+    { id: 'atm', name: 'Distributeur', price: 300, income: 220, capacity: 500, marketLinked: false, build: 1 * MIN },
+    { id: 'laundry', name: 'Laverie', price: 800, income: 620, capacity: 1400, marketLinked: false, build: 4 * MIN },
+    { id: 'kebab', name: 'Kebab', price: 1500, income: 1250, capacity: 3000, marketLinked: false, build: 10 * MIN },
+    { id: 'truck', name: 'Food truck', price: 2500, income: 2300, capacity: 4500, marketLinked: false, build: 25 * MIN },
+    { id: 'gym', name: 'Salle de sport', price: 4000, income: 4000, capacity: 8000, marketLinked: false, build: 50 * MIN },
+    { id: 'farm', name: 'Ferme de minage', price: 6000, income: 6400, capacity: 13000, marketLinked: true, build: 100 * MIN },
+    { id: 'club', name: 'Boîte de nuit', price: 9000, income: 10000, capacity: 20000, marketLinked: false, build: 3 * H },
+    { id: 'casino', name: 'Casino en ligne', price: 14000, income: 16000, capacity: 34000, marketLinked: false, build: 5 * H },
   ],
   businessPriceGrowth: 0.6,
   upgrade: { ...RAPIDE.upgrade, max: 3, cost: 0.8 },
@@ -172,13 +191,18 @@ const SEMAINE: Balance = {
     look: 18, lookStep: 10 * MIN, readNoise: RAPIDE.bots.readNoise / Math.sqrt(K),
     launchFrom: DAY, launchTo: Math.round(2.7 * DAY),
     exitMin: 10 * H, exitMax: 22 * H,
-    reachDreamer: 1.3, investBase: 0.6, coinAppetite: 0.2, sideShare: 0.17,
+    reachDreamer: 1.3, investBase: 0.6, coinAppetite: 0.2, sideShare: 0.17, chase: 0.5,
     trapSpotting: { ...RAPIDE.bots.trapSpotting, filou: 0.65 },
     robChance: { ...RAPIDE.bots.robChance, filou: 0.2 },
     chatterChance: 1 / (3 * H),
   },
-  events: { ...RAPIDE.events, min: 3 * H, max: 6 * H, queue: 3, stakeShare: 0.04, stakeMin: 80 },
-  missions: { ...RAPIDE.missions, perDay: 3, reward: 0.6 },
+  events: { ...RAPIDE.events, min: 20 * MIN, max: 50 * MIN, queue: 3, stakeShare: 0.012, stakeMin: 50 },
+  missions: { ...RAPIDE.missions, perDay: 3, reward: 0.8 },
+  life: {
+    ...RAPIDE.life, on: true,
+    duel: { ...RAPIDE.life.duel, min: 12 * MIN, max: 35 * MIN },
+    flash: { ...RAPIDE.life.flash, min: 20 * MIN, max: 50 * MIN, lengthMin: 8 * MIN, lengthMax: 18 * MIN },
+  },
 };
 
 const INFINI: Balance = {
@@ -189,7 +213,7 @@ const INFINI: Balance = {
   // Sans fin, les fortunes grandissent : les plafonds suivent et un braquage prend une plus petite part.
   rob: { ...SEMAINE.rob, lootMax: 200_000, lootRatio: 0.15 },
   reputation: { ...SEMAINE.reputation, incomeBonus: 0.26 },
-  bots: { ...SEMAINE.bots, robChance: { ...SEMAINE.bots.robChance, filou: 0.08 } },
+  bots: { ...SEMAINE.bots, chase: 0.1, sideShare: 0.08, robChance: { ...SEMAINE.bots.robChance, filou: 0.08 } },
   bugs: { ...SEMAINE.bugs, doubleMaxBonus: 5000, swapMaxGain: 5000 },
 };
 

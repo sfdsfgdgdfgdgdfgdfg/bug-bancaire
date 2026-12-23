@@ -3,7 +3,7 @@ import { BOT_CAST } from './content';
 import { between, createRng, intBetween, pick, rand } from './rng';
 import type { Bug, BugKind, GameState, Player, Strategy, Tone, TrapHint } from './types';
 
-export const STATE_VERSION = 2;
+export const STATE_VERSION = 3;
 export const HUMAN = 0;
 
 export interface GameOptions {
@@ -67,6 +67,7 @@ export function newGame({ seed, mode = 'rapide', playerName = 'Client n° 8', st
     cryptos: R.cryptos.map((c) => ({ id: c.id, price: c.price, trend: 0, regimeUntil: 0, history: [c.price], long: R.history.long ? [c.price] : [] })),
     players: [], coins: [], bugs: [], feed: [], nextFeedId: 1,
     events: [], nextEventAt: Math.round(R.events.min / 6), recentEvents: [], missions: [], control: null,
+    today: { jobs: 0, tips: 0, missions: 0 }, offer: [], lastJobAt: -1, duel: null, nextDuelAt: 30, flash: null, nextFlashAt: 60,
   };
   const B = R.bots;
   const horizon = total ?? Infinity;
@@ -89,7 +90,9 @@ export function newGame({ seed, mode = 'rapide', playerName = 'Client n° 8', st
     stats: {
       trades: 0, bugs: 0, traps: 0, rumors: 0, dumps: 0, robs: 0, robFails: 0, freezes: 0, stolenFrom: 0, income: 0,
       deposited: 0, tradeGain: 0, built: 0, upgraded: 0, posts: 0, choices: 0, missions: 0, controls: 0,
+      jobs: 0, tips: 0, duels: 0, duelsLost: 0,
     },
+    xp: 0, perks: {}, items: {},
   }));
   if (R.control.days) {
     const hour = Math.round((R.control.hour / 24) * time.dayTicks);

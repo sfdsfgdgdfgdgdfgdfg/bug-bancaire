@@ -4,6 +4,7 @@ import { poolPrice } from './amm';
 import { botTurn } from './bots';
 import { chance, say } from './chat';
 import { eventsTick } from './events';
+import { flashTick, lifeTick } from './life';
 import { missionsMidnight, missionsTick } from './missions';
 import { between, gaussian, rand } from './rng';
 import { activeBug, businessSpec, cryptoSpec, dailyIncome, dayOf, liquid, vaultRoom } from './selectors';
@@ -30,7 +31,8 @@ function market(s: GameState): void {
       c.regimeUntil = s.t + Math.round(between(s.rng, 'market', M.regimeMin, M.regimeMax));
     }
     const pull = spec.kind === 'stable' ? M.stablePull * Math.log((spec.price * Math.exp(spec.drift * s.t)) / c.price) : 0;
-    const step = spec.drift + c.trend + pull + spec.vol * gaussian(s.rng, 'market') - spec.vol ** 2 / 2;
+    const flash = s.flash?.crypto === c.id ? s.flash.push : 0;
+    const step = flash + spec.drift + c.trend + pull + spec.vol * gaussian(s.rng, 'market') - spec.vol ** 2 / 2;
     c.price = Math.max(spec.price * M.floorRatio, c.price * Math.exp(step));
     record(s, c, c.price);
   }
@@ -47,17 +49,20 @@ function endOfDay(s: GameState): void {
     p.shadyToday = false;
   }
   if (R.realTime) {
+    s.today = { jobs: 0, tips: 0, missions: 0 };
     s.bugs = s.bugs.slice(-4);
     planBugs(s, dayOf(s, s.t));
   }
 }
 
 function works(s: GameState): void {
+  const R = rules(s);
   for (const p of s.players) {
     if (p.boosts.length) p.boosts = p.boosts.filter((b) => b.until > s.t);
     if (!p.works.some((w) => w.endsAt <= s.t)) continue;
     for (const w of p.works.filter((x) => x.endsAt <= s.t)) {
       completeWork(p, w);
+      p.xp += R.life.xp.build;
       if (p.id === HUMAN && !p.bot) pushFeed(s, null, w.site === null ? `Ton chantier est fini : ${businessSpec(s, w.id).name} ouvert.` : `Travaux finis : ${businessSpec(s, w.id).name} amélioré.`, 'good');
     }
     p.works = p.works.filter((w) => w.endsAt > s.t);
@@ -105,6 +110,7 @@ export function tickMut(s: GameState): void {
   if (s.finished) return;
   const R = rules(s);
   s.t++;
+  if (R.life.on) flashTick(s);
   market(s);
 
   for (const p of s.players) {
@@ -145,6 +151,7 @@ export function tickMut(s: GameState): void {
   if (R.events.queue && !s.players[HUMAN].bot) {
     eventsTick(s);
     missionsTick(s);
+    lifeTick(s);
   }
   if (s.total !== null && s.t >= s.total) finish(s);
 }

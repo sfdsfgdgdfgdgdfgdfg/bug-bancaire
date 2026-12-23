@@ -4,7 +4,8 @@ import { quoteSell } from './amm';
 import { paceOf } from './events';
 import { BOT_COINS } from './content';
 import { between, pick, rand } from './rng';
-import { activeBug, businessIncome, businessPrice, businessSpec, coinOf, cryptoOf, cryptoValue, customerFactor, countOf, isFrozen, levelFactor, nextUpgrade, upgradePrice, upgradeTicks, vaultRoom, workSlots, wouldDump } from './selectors';
+import { activeBug, businessIncome, businessPrice, businessSpec, coinOf, cryptoOf, cryptoValue, customerFactor, countOf, isFrozen, levelFactor, nextUpgrade, upgradePrice, upgradeTicks, vaultRoom, workSlots, worth, wouldDump } from './selectors';
+import { HUMAN } from './state';
 import type { BusinessId, GameState, Player } from './types';
 
 const roll = (s: GameState, p: number) => rand(s.rng, 'bots') < p;
@@ -15,6 +16,7 @@ export function botTurn(s: GameState, p: Player): void {
   if (isFrozen(s, p) || (s.t + p.id * rules(s).bots.stagger) % rules(s).bots.every !== 0) return;
   const { sideShare, every } = rules(s).bots;
   if (sideShare) p.cash += (paceOf(s, p) * sideShare * every) / rules(s).time.dayTicks;
+  chase(s, p);
   bug(s, p);
   if (isFrozen(s, p)) return;
   if (s.t >= mind.exitAt) return exit(s, p);
@@ -28,6 +30,16 @@ export function botTurn(s: GameState, p: Player): void {
   if (roll(s, 0.015) && vaultRoom(s, p) > 50 && p.cash > 200) {
     performMut(s, p.id, { type: 'deposit', euros: Math.min(vaultRoom(s, p), p.cash * 0.35) });
   }
+}
+
+/** Un bot distancé par le joueur redouble d'efforts, pour que la course reste serrée quel que soit ton rythme. */
+function chase(s: GameState, p: Player): void {
+  const { chase: rate, chaseMin, chaseMax, every } = rules(s).bots;
+  const human = s.players[HUMAN];
+  if (!rate || human.bot) return;
+  const goal = worth(s, human) * (chaseMin + (chaseMax - chaseMin) * p.bot!.talent);
+  const gap = goal - worth(s, p);
+  if (gap > 0) p.cash += (gap * rate * every) / rules(s).time.dayTicks;
 }
 
 const canRisk = (s: GameState, p: Player, cost: number) => p.suspicion + cost < rules(s).bots.suspicionLimit[p.strategy];

@@ -1,3 +1,5 @@
+import { fullSets } from './items';
+import { levelOf } from './levels';
 import { countOf, ranking, worth } from './selectors';
 import { HUMAN } from './state';
 import type { GameState, Player } from './types';
@@ -42,6 +44,16 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: 'semaine', name: 'Sept jours plus tard', text: 'Terminer une partie Semaine avec de l’argent au coffre.', test: (s, p) => s.finished && s.mode === 'semaine' && p.vault > 0 },
   { id: 'palier-5', name: 'Client à surveiller', text: 'Atteindre le palier 5 du mode infini.', test: (s) => (s.control?.stage ?? 0) >= 5 },
   { id: 'palier-10', name: 'La banque, c’est toi', text: 'Atteindre le palier 10 du mode infini.', test: (s) => (s.control?.stage ?? 0) >= 10 },
+  { id: 'boulots', name: 'Intérimaire de choc', text: 'Finir 25 petits boulots dans une partie.', test: (_, p) => p.stats.jobs >= 25 },
+  { id: 'boulots-100', name: 'Bourreau de travail', text: 'Finir 100 petits boulots dans une partie.', test: (_, p) => p.stats.jobs >= 100 },
+  { id: 'rue', name: 'Maire officieux', text: 'Récolter 300 pourboires dans la rue.', test: (_, p) => p.stats.tips >= 300 },
+  { id: 'rue-2000', name: 'Pouce en feu', text: 'Récolter 2000 pourboires dans la rue.', test: (_, p) => p.stats.tips >= 2000 },
+  { id: 'duel', name: 'Gant jeté', text: 'Gagner un duel contre un bot.', test: (_, p) => p.stats.duels >= 1 },
+  { id: 'dix-duels', name: 'Terreur du quartier', text: 'Gagner 10 duels dans une partie.', test: (_, p) => p.stats.duels >= 10 },
+  { id: 'niveau-10', name: 'Personne à connaître', text: 'Atteindre le niveau 10.', test: (s, p) => s.mode !== 'rapide' && levelOf(s, p) >= 10 },
+  { id: 'niveau-20', name: 'Légende locale', text: 'Atteindre le niveau 20.', test: (s, p) => s.mode !== 'rapide' && levelOf(s, p) >= 20 },
+  { id: 'collection', name: 'Collectionneur', text: 'Compléter une collection.', test: (_, p) => fullSets(p) >= 1 },
+  { id: 'toutes-collections', name: 'Brocanteur suprême', text: 'Compléter les six collections.', test: (_, p) => fullSets(p) >= 6 },
 ];
 
 export const unlocked = (s: GameState): string[] => ACHIEVEMENTS.filter((a) => a.test(s, s.players[HUMAN])).map((a) => a.id);

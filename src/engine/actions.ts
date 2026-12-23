@@ -3,8 +3,9 @@ import { newPool, poolPrice, quoteBuy, quoteSell } from './amm';
 import { chance, say } from './chat';
 import { resolveEvent } from './events';
 import { claimMission } from './missions';
+import { lifeAction, robOdds } from './life';
 import { rand } from './rng';
-import { activeBug, businessPrice, businessSpec, coinOf, cryptoOf, cryptoSpec, isFrozen, isUpgrading, levelFactor, upgradePrice, upgradeTicks, vaultCapacity, vaultRoom, workSlots, wouldDump } from './selectors';
+import { activeBug, buildTicks, businessPrice, businessSpec, coinOf, cryptoOf, cryptoSpec, isFrozen, isUpgrading, levelFactor, perk, upgradePrice, upgradeTicks, vaultCapacity, vaultRoom, workSlots, wouldDump } from './selectors';
 import { cloneState, pushFeed } from './state';
 import type { Action, BusinessId, Coin, GameState, Outcome, Player, Tone, Work } from './types';
 
@@ -29,16 +30,17 @@ export function changeReputation(p: Player, delta: number): void {
 export function addSuspicion(s: GameState, p: Player, amount: number): void {
   const S = rules(s).suspicion;
   p.shadyToday = true;
-  p.suspicion = clamp(p.suspicion + amount);
+  p.suspicion = clamp(p.suspicion + amount * (1 - 0.12 * perk(p, 'avocat')));
   if (p.suspicion < 100) return;
 
-  const keep = 1 - S.seizure;
-  let lost = p.cash * S.seizure;
+  const seizure = S.seizure * (1 - 0.25 * perk(p, 'banquier'));
+  const keep = 1 - seizure;
+  let lost = p.cash * seizure;
   p.cash *= keep;
   for (const c of s.cryptos) {
     const pos = p.crypto[c.id];
     if (!pos) continue;
-    lost += pos.qty * c.price * S.seizure;
+    lost += pos.qty * c.price * seizure;
     pos.qty *= keep;
     pos.cost *= keep;
   }
@@ -63,7 +65,7 @@ export function completeWork(p: Player, w: Work): void {
 }
 
 function startBuild(s: GameState, p: Player, id: BusinessId): void {
-  const work: Work = { id, site: null, startsAt: s.t, endsAt: s.t + businessSpec(s, id).build };
+  const work: Work = { id, site: null, startsAt: s.t, endsAt: businessSpec(s, id).build ? s.t + buildTicks(p, businessSpec(s, id).build) : s.t };
   if (work.endsAt === s.t) completeWork(p, work); else p.works.push(work);
 }
 
@@ -137,6 +139,7 @@ function exploit(s: GameState, p: Player, cryptoId?: string): Outcome {
   }
   bug.exploitedBy.push(p.id);
   p.stats.bugs++;
+  p.xp += rules(s).life.xp.bug;
   recordMove(s, p, bug.kind === 'prix' ? `${businessSpec(s, bug.business).name} à prix cassé` : bug.kind === 'double' ? 'Vente payée double' : 'Échange de soldes', gain);
   changeReputation(p, rules(s).reputation.bug);
   addSuspicion(s, p, rules(s).suspicion.bug);
@@ -307,7 +310,7 @@ export function performMut(s: GameState, playerId: number, action: Action): Outc
       const price = upgradePrice(s, site.id, site.level);
       if (p.cash + EPS < price) return no(`Il te faut ${eur(price)} sur le compte.`);
       p.cash = Math.max(0, p.cash - price);
-      p.works.push({ id: site.id, site: action.site, startsAt: s.t, endsAt: s.t + upgradeTicks(s, site.id, site.level) });
+      p.works.push({ id: site.id, site: action.site, startsAt: s.t, endsAt: s.t + buildTicks(p, upgradeTicks(s, site.id, site.level)) });
       return yes(`Travaux lancés : ${businessSpec(s, site.id).name}, revenu x${levelFactor(s, site.level + 1).toLocaleString('fr-FR')}.`);
     }
     case 'choose':
@@ -318,6 +321,12 @@ export function performMut(s: GameState, playerId: number, action: Action): Outc
       if (!rules(s).realTime) return no('Réservé aux parties en temps réel.');
       p.autoDeposit = action.on;
       return yes(action.on ? 'Tes revenus iront droit au coffre.' : 'Tes revenus restent sur ton compte.', 'info');
+    case 'job':
+    case 'street':
+    case 'duel':
+    case 'dodgeDuel':
+    case 'perk':
+      return p.bot || !rules(s).life.on ? no('Pas dans cette partie.') : lifeAction(s, p, action);
     case 'retire':
       if (p.bot || s.total !== null) return no('Cette partie a une date de fin.');
       s.finished = true;
@@ -330,7 +339,9 @@ export function performMut(s: GameState, playerId: number, action: Action): Outc
       if (s.t < p.lastRob + R.cooldown) return no('Fais-toi oublier un moment.');
       if (target.vault < R.minVault) return no('Ce coffre est presque vide.');
       p.lastRob = s.t;
-      const success = rand(s.rng, 'actions') < R.success;
+      // Dans les modes longs, un gros coup se joue : l'adresse compte plus que la chance.
+      const odds = rules(s).life.on && action.skill !== undefined ? robOdds(p, action.skill) : R.success;
+      const success = rand(s.rng, 'actions') < odds;
       changeReputation(p, rules(s).reputation.rob);
       let gain: number;
       if (success) {
