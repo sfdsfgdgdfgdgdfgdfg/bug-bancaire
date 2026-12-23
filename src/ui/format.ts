@@ -8,3 +8,14 @@ export function price(n: number): string {
   return `${n.toLocaleString('fr-FR', { minimumFractionDigits: digits, maximumFractionDigits: digits })} €`;
 }
 export const timer = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
+const two = (n: number) => String(n).padStart(2, '0');
+/** Durée lisible : « 50 s », « 12 min », « 3 h 20 », « 2 j 4 h ». */
+export function span(seconds: number): string {
+  const s = Math.max(0, Math.round(seconds));
+  if (s < 60) return `${s} s`;
+  const min = Math.floor(s / 60);
+  if (min < 60) return `${min} min`;
+  const h = Math.floor(min / 60);
+  if (h < 24) return min % 60 ? `${h} h ${two(min % 60)}` : `${h} h`;
+  return h % 24 ? `${Math.floor(h / 24)} j ${h % 24} h` : `${h / 24} j`;
+}

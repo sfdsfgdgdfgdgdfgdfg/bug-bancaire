@@ -1,73 +1,147 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { applyAction, HUMAN, newGame, tick, type Action, type GameState, type Tone } from '../engine';
-import { clearGame, loadGame, saveGame } from './storage';
+import { rules, type Mode } from '../config/balance';
+import { ACHIEVEMENTS, advance, applyAction, HUMAN, newGame, tick, unlocked, type Action, type GameState, type Tone } from '../engine';
+import { clear, load, loadAchievements, migrate, MODES, save, saveAchievements } from './storage';
 
 export interface Toast { id: number; text: string; tone: Tone }
+export interface Absence { before: GameState; after: GameState }
+export type Slots = Record<Mode, GameState | null>;
 
 const randomSeed = () => Math.random().toString(36).slice(2, 8).toUpperCase();
+/** Au-delà de dix minutes, le retour affiche un résumé. */
+const ABSENCE_SECONDS = 600;
+
+function readSlots(): Slots {
+  migrate();
+  return Object.fromEntries(MODES.map((m) => [m, load(m)?.game ?? null])) as Slots;
+}
 
 export function useGame() {
   const [game, setGame] = useState<GameState | null>(null);
-  const [saved, setSaved] = useState<GameState | null>(loadGame);
+  const [slots, setSlots] = useState<Slots>(readSlots);
   const [paused, setPaused] = useState(false);
   const [speed, setSpeed] = useState<1 | 2>(1);
   const [toast, setToast] = useState<Toast | null>(null);
-  // La référence évite qu'une action et un battement d'horloge partent du même état.
+  const [absence, setAbsence] = useState<Absence | null>(null);
+  const [badges, setBadges] = useState<string[]>(loadAchievements);
+  // Les références évitent qu'une action et un battement d'horloge partent du même état.
   const ref = useRef<GameState | null>(null);
+  const startedAt = useRef(0);
+  const savedAt = useRef(0);
+  const known = useRef(badges);
 
-  const commit = useCallback((g: GameState | null) => { ref.current = g; setGame(g); }, []);
+  const say = useCallback((text: string, tone: Tone) => setToast({ id: Date.now() + Math.random(), text, tone }), []);
+  const store = useCallback(() => {
+    if (!ref.current) return;
+    savedAt.current = Date.now();
+    save({ game: ref.current, startedAt: startedAt.current, savedAt: savedAt.current });
+  }, []);
+  const commit = useCallback((g: GameState | null) => {
+    ref.current = g;
+    setGame(g);
+    if (!g) return;
+    const fresh = unlocked(g).filter((id) => !known.current.includes(id));
+    if (!fresh.length) return;
+    known.current = [...known.current, ...fresh];
+    saveAchievements(known.current);
+    setBadges(known.current);
+    const first = ACHIEVEMENTS.find((a) => a.id === fresh[0])!;
+    say(`Succès débloqué : ${first.name}${fresh.length > 1 ? ` et ${fresh.length - 1} de plus` : ''}`, 'good');
+  }, [say]);
 
+  /** Temps réel : amène la partie à l'heure qu'il est. Une horloge reculée ne fait rien revenir en arrière. */
+  const sync = useCallback(() => {
+    let g = ref.current;
+    if (!g || g.finished || !rules(g).realTime) return;
+    // Une autre fenêtre a pu continuer la même partie.
+    const other = load(g.mode);
+    if (other && other.startedAt === startedAt.current && other.savedAt > savedAt.current && other.game.t >= g.t) {
+      g = other.game;
+      savedAt.current = other.savedAt;
+    }
+    const { tickSeconds } = rules(g);
+    const target = Math.floor((Date.now() - startedAt.current) / 1000 / tickSeconds);
+    if (target <= g.t) { if (g !== ref.current) commit(g); return; }
+    const next = advance(g, target);
+    if ((next.t - g.t) * tickSeconds >= ABSENCE_SECONDS && !next.finished) setAbsence((a) => ({ before: a?.before ?? g, after: next }));
+    commit(next);
+    store();
+  }, [commit, store]);
+
+  const realTime = !!game && rules(game).realTime;
   const running = !!game && !game.finished && !paused;
   useEffect(() => {
     if (!running) return;
     const id = setInterval(() => {
       if (!ref.current) return;
+      if (realTime) { sync(); return; }
       const next = tick(ref.current);
       commit(next);
-      if (next.t % 3 === 0 || next.finished) saveGame(next);
-    }, 1000 / speed);
+      if (next.t % 3 === 0 || next.finished) store();
+    }, 1000 / (realTime ? 1 : speed));
     return () => clearInterval(id);
-  }, [running, speed, commit]);
+  }, [running, realTime, speed, commit, store, sync]);
 
   useEffect(() => {
-    const leave = () => {
+    const change = () => {
       if (!ref.current) return;
-      saveGame(ref.current);
-      if (document.hidden && !ref.current.finished) setPaused(true);
+      if (!document.hidden) { sync(); return; }
+      if (rules(ref.current).realTime) return;
+      store();
+      if (!ref.current.finished) setPaused(true);
     };
-    document.addEventListener('visibilitychange', leave);
-    window.addEventListener('pagehide', leave);
-    return () => { document.removeEventListener('visibilitychange', leave); window.removeEventListener('pagehide', leave); };
-  }, []);
+    document.addEventListener('visibilitychange', change);
+    window.addEventListener('pagehide', change);
+    return () => { document.removeEventListener('visibilitychange', change); window.removeEventListener('pagehide', change); };
+  }, [store, sync]);
 
   useEffect(() => {
     if (!toast) return;
-    const id = setTimeout(() => setToast(null), 2800);
+    const id = setTimeout(() => setToast(null), 3200);
     return () => clearTimeout(id);
   }, [toast]);
 
   const act = useCallback((action: Action): boolean => {
     if (!ref.current) return false;
+    sync();
     const { state, outcome } = applyAction(ref.current, HUMAN, action);
-    if (outcome.ok) { commit(state); saveGame(state); }
-    setToast({ id: Date.now(), text: outcome.message, tone: outcome.ok ? outcome.tone : 'bad' });
+    say(outcome.message, outcome.ok ? outcome.tone : 'bad');
+    if (outcome.ok) { commit(state); store(); }
     return outcome.ok;
-  }, [commit]);
+  }, [commit, say, store, sync]);
 
-  const start = useCallback((seed?: string) => {
-    const g = newGame({ seed: seed?.trim().toUpperCase() || randomSeed() });
-    saveGame(g);
-    commit(g);
+  const start = useCallback((mode: Mode, seed?: string) => {
+    const now = new Date();
+    startedAt.current = Math.floor(now.getTime() / 60_000) * 60_000;
+    const g = newGame({
+      seed: seed?.trim().toUpperCase() || randomSeed(), mode,
+      start: { weekday: (now.getDay() + 6) % 7, hour: now.getHours(), minute: now.getMinutes() },
+    });
     setToast(null);
+    setAbsence(null);
     setPaused(false);
-  }, [commit]);
-  const resume = useCallback(() => { commit(saved); setPaused(false); }, [commit, saved]);
-  /** Retour à l'accueil. La partie en cours reste sauvegardée, une partie finie est effacée. */
-  const home = useCallback(() => {
+    commit(g);
+    store();
+  }, [commit, store]);
+  const resume = useCallback((mode: Mode) => {
+    const x = load(mode);
+    if (!x) return;
+    startedAt.current = x.startedAt;
+    savedAt.current = x.savedAt;
+    setAbsence(null);
+    setPaused(false);
+    commit(x.game);
+    sync();
+  }, [commit, sync]);
+  /** Retour à l'accueil. La partie en cours reste enregistrée, une partie finie ou abandonnée est effacée. */
+  const home = useCallback((drop = false) => {
     const g = ref.current;
-    if (g && !g.finished) { saveGame(g); setSaved(g); } else { clearGame(); setSaved(null); }
+    if (g && (g.finished || drop)) clear(g.mode); else store();
+    setSlots(readSlots());
+    setPaused(false);
+    setAbsence(null);
     commit(null);
-  }, [commit]);
+  }, [commit, store]);
 
-  return { game, saved, paused, setPaused, speed, setSpeed, toast, act, start, resume, home };
+  return { game, slots, paused, setPaused, speed, setSpeed, toast, act, start, resume, home, absence, closeAbsence: () => setAbsence(null), badges };
 }

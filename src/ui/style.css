@@ -59,7 +59,7 @@ main section:last-child { border: 0; }
 .title p { color: var(--soft); font-size: 14.5px; overflow-wrap: anywhere; }
 .now { text-align: right; flex: none; } .now strong { display: block; font-size: 21px; line-height: 1.15; } .now span { font-weight: 650; font-size: 14.5px; }
 .chart { position: relative; margin: 10px 0 6px; touch-action: pan-y; cursor: crosshair; }
-.chart svg { display: block; overflow: visible; }
+.chart svg { display: block; overflow: visible; max-width: 100%; }
 .chart .grid path { stroke: var(--line); } .chart .wash { fill: var(--plum); opacity: .07; }
 .chart .line { fill: none; stroke: #7b2f74; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
 .chart .cross { stroke: var(--soft); } .chart .tip { fill: #7b2f74; stroke: #fff; stroke-width: 2; }
@@ -175,3 +175,36 @@ nav .focus { outline-color: var(--coral); outline-offset: -3px; }
 @media (min-width: 700px) { .app { height: min(100%, 900px); top: max(0px, calc((100% - 900px) / 2)); } }
 @media (max-width: 374px) { .brand { font-size: 0; } .money strong { font-size: 30px; } .money dl { gap: 9px; } .asset { grid-template-columns: 48px 1fr auto; } .spark { display: none; } .ranks li { grid-template-columns: 16px 26px 1fr auto auto; gap: 6px; } .exact { grid-template-columns: 1fr 90px auto; } .bug footer { flex-wrap: wrap; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } button:active:not(:disabled) { transform: none; } }
+
+/* Modes longs */
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+nav.five { grid-template-columns: repeat(5, 1fr); padding-inline: 2px; } nav button { position: relative; } nav.five button { font-size: 12.5px; }
+nav mark { position: absolute; top: 2px; left: calc(50% + 10px); min-width: 20px; height: 20px; border-radius: 10px; padding: 0 5px; background: var(--coral); color: #fff; font-size: 13px; line-height: 20px; font-weight: 700; }
+.reopen { border-radius: 0; background: #14051f; color: #c8fff6; text-align: left; padding: 0 16px; flex: none; }
+.modes { display: grid; gap: 8px; }
+.modes button { width: 100%; display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; align-items: center; text-align: left; padding: 13px 14px 13px 16px; background: var(--plum2); border-radius: 16px; }
+.modes li:first-child button { background: var(--gold); color: var(--ink); }
+.modes b { display: block; font-size: 20px; line-height: 1.2; } .modes small { font-weight: 450; font-size: 14.5px; line-height: 1.35; display: block; }
+.modes em { font-style: normal; padding: 9px 13px; border-radius: 10px; background: #fff; color: var(--ink); } .modes i { grid-column: 1 / -1; font-style: normal; font-weight: 700; font-size: 14.5px; }
+.home > .wide { min-height: 50px; display: flex; justify-content: space-between; align-items: center; } .home details p, .hint { font-size: 14.5px; color: #dcc8d9; margin-top: 6px; } .hint { margin: 0; }
+.home .poster { flex-basis: 170px; max-height: 250px; }
+.events { display: grid; gap: 14px; margin-top: 12px; }
+.events li { background: var(--tint); border-radius: 18px; padding: 16px; display: grid; gap: 8px; }
+.events header { display: flex; align-items: center; gap: 12px; } .events header span { font-size: 34px; line-height: 1; } .events h3 { font-size: 19px; line-height: 1.2; }
+.events button { background: #fff; box-shadow: inset 0 0 0 1.5px #b9a5b6; text-align: left; padding: 10px 14px; } .events button b { display: block; } .events button small { display: block; font-weight: 450; font-size: 14px; color: #55404f; }
+.missions { display: grid; gap: 6px; margin: 10px 0; }
+.missions li { display: grid; grid-template-columns: 1fr auto; gap: 14px; align-items: center; min-height: 64px; } .missions b, .missions small { display: block; } .missions small { color: var(--soft); font-size: 14px; }
+.missions em { font-style: normal; font-weight: 650; } .missions .claimed { opacity: .6; } .missions button { font-size: 15px; }
+.missions .gauge, .works .gauge { height: 8px; margin: 5px 0 0; background: var(--line); } .missions .gauge i { background: var(--up); } .works .gauge i { background: var(--gold); }
+.works { display: grid; gap: 12px; margin: 10px 0; } .works p { display: flex; justify-content: space-between; }
+.vault .out { width: 100%; margin-bottom: 8px; background: #ffe28d; }
+.shops li { align-items: start; } .shops li + li { border-top: 1px solid var(--line); }
+.shops .buttons { display: grid; gap: 6px; } .shops .buttons button { line-height: 1.2; min-width: 84px; min-height: 48px; } .shops .buttons small { display: block; font-weight: 500; font-size: 13px; max-width: 92px; }
+.levels { display: flex; flex-wrap: wrap; gap: 4px 9px; margin-top: 5px; } .levels span { display: flex; gap: 2px; } .levels i { width: 7px; height: 11px; border-radius: 2px; background: var(--line); } .levels i.on { background: #7b2f74; }
+.sheet .big { font-size: 40px; font-weight: 750; letter-spacing: -.03em; line-height: 1.1; } .sheet .big small { display: block; font-size: 16px; font-weight: 450; letter-spacing: 0; line-height: 1.4; }
+.recap { display: grid; gap: 8px; border-top: 1px solid var(--line); padding-top: 12px; } .recap small { display: block; color: var(--soft); }
+.badges { display: grid; gap: 14px; } .badges li { display: grid; grid-template-columns: 44px 1fr; gap: 12px; align-items: center; position: relative; } .badges b, .badges small { display: block; } .badges small { color: var(--soft); font-size: 14.5px; }
+.badges svg { width: 44px; } .badges circle { fill: var(--line); } .badges path { fill: none; stroke: #8d7889; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; } .badges .on circle { fill: var(--gold); } .badges .on path { stroke: var(--plum); }
+@media (max-width: 374px) { .shops li { grid-template-columns: 56px 1fr auto; gap: 9px; } .art { width: 56px; height: 56px; } nav.five button { font-size: 12px; } nav.five svg { padding: 3px 10px; } }
+.auto { display: flex; gap: 12px; align-items: center; min-height: 48px; margin-bottom: 6px; } .auto input { flex: none; width: 24px; height: 24px; accent-color: var(--plum); margin: 0; } .auto b, .auto small { display: block; line-height: 1.3; }
+.shops .soon { color: #7b2f74; font-weight: 650; }

@@ -5,6 +5,7 @@ const line = { fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinec
 export function TabIcon({ name }: { name: string }) {
   return (
     <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" {...line}>
+      {name === 'afaire' && <path d="M8 6h12M8 12h12M8 18h12M3 6l1 1 1.8-2M3 12l1 1 1.8-2M3 18l1 1 1.8-2" />}
       {name === 'marche' && <path d="M3 17l5-6 4 3 8-9M15 5h5v5" />}
       {name === 'coin' && <><circle cx="12" cy="12" r="9" /><path d="M9 14.5c1.6 1.8 4.4 1.8 6 0M9.5 9.5v.2M14.5 9.5v.2" /></>}
       {name === 'empire' && <path d="M4 10l1.5-5h13L20 10M4 10c0 3 4 3 4 0 0 3 4 3 4 0 0 3 4 3 4 0 0 3 4 3 4 0M6 13v7h12v-7M10 20v-4h4v4" />}
@@ -54,6 +55,39 @@ export function BusinessArt({ id }: { id: BusinessId }) {
         <g fill="#5a2355"><rect x="28" y="50" width="32" height="9" rx="2" /><rect x="28" y="62" width="32" height="9" rx="2" /><rect x="28" y="74" width="32" height="9" rx="2" /></g>
         <g fill="#7ef0c4"><circle cx="33" cy="54.5" r="2" /><circle cx="33" cy="66.5" r="2" /><circle cx="39" cy="54.5" r="2" /><circle cx="33" cy="78.5" r="2" /></g>
         <g fill="#f7b916"><circle cx="39" cy="66.5" r="2" /><circle cx="39" cy="78.5" r="2" /></g>
+      </>}
+      {id === 'laundry' && <>
+        <rect width="88" height="88" rx="20" fill="#c5dcff" />
+        <rect x="16" y="14" width="56" height="74" rx="6" fill="#fff" /><path d="M60 14h6a6 6 0 0 1 6 6v68H60z" fill="#d9dfee" />
+        <rect x="22" y="20" width="16" height="7" rx="2" fill="#5a2355" /><circle cx="56" cy="23.5" r="3.5" fill="#ff6b5e" />
+        <circle cx="44" cy="56" r="21" fill="#5a2355" /><circle cx="44" cy="56" r="16" fill="#8fd3f0" />
+        <path d="M28 58c6-6 10 5 16 0s10-5 16 0a16 16 0 0 1-32 0z" fill="#3a8fbf" /><path d="M38 47l5 3 5-3 2 8-7 5-7-5z" fill="#f7b916" />
+      </>}
+      {id === 'truck' && <>
+        <rect width="88" height="88" rx="20" fill="#ffd9a8" />
+        <path d="M6 30h52v38H6z" fill="#0a8f7a" /><path d="M58 40h14l10 14v14H58z" fill="#076b5b" /><path d="M63 45h7l7 10H63z" fill="#d5f5ee" />
+        <rect x="13" y="38" width="36" height="16" rx="2" fill="#2b0c29" /><path d="M10 38h42l-3-10H13z" fill="#fff" /><path d="M17 28h8l-2 10h-9zM33 28h8l1 10h-9z" fill="#e23d32" />
+        <circle cx="22" cy="70" r="9" fill="#2b0c29" /><circle cx="68" cy="70" r="9" fill="#2b0c29" /><circle cx="22" cy="70" r="3.5" fill="#ffd9a8" /><circle cx="68" cy="70" r="3.5" fill="#ffd9a8" />
+      </>}
+      {id === 'gym' && <>
+        <rect width="88" height="88" rx="20" fill="#ffb3c4" />
+        <rect x="8" y="41" width="72" height="7" rx="3" fill="#6d5a6b" />
+        <g fill="#3b1238"><rect x="16" y="22" width="12" height="45" rx="4" /><rect x="60" y="22" width="12" height="45" rx="4" /></g>
+        <g fill="#e23d32"><rect x="10" y="30" width="8" height="29" rx="3" /><rect x="70" y="30" width="8" height="29" rx="3" /></g>
+        <path d="M37 38h5v13h-5zM46 38h5v13h-5z" fill="#ffe08a" />
+      </>}
+      {id === 'club' && <>
+        <rect width="88" height="88" rx="20" fill="#2b0c4a" />
+        <path d="M44 40L8 88h30zM44 40l36 48H54z" fill="#ff2f92" opacity=".55" /><path d="M44 40l-9 48h20z" fill="#00d5c0" opacity=".6" />
+        <path d="M44 0v16" stroke="#cdb6ea" strokeWidth="2.5" /><circle cx="44" cy="34" r="19" fill="#d8cdf0" /><path d="M44 53a19 19 0 0 0 14-32c0 16-9 27-25 29 3 2 7 3 11 3z" fill="#9d86cf" />
+        <path d="M26 28h36M25 38h38M32 18c-5 9-5 23 0 32M44 15v38M56 18c5 9 5 23 0 32" stroke="#6b4fa8" strokeWidth="1.6" fill="none" />
+      </>}
+      {id === 'casino' && <>
+        <rect width="88" height="88" rx="20" fill="#0a6b55" />
+        <rect x="14" y="18" width="54" height="58" rx="8" fill="#f7b916" /><path d="M58 18h2a8 8 0 0 1 8 8v42a8 8 0 0 1-8 8h-2z" fill="#dd9200" />
+        <rect x="19" y="30" width="38" height="22" rx="3" fill="#fff" /><path d="M31.7 30v22M44.3 30v22" stroke="#cdb6ca" strokeWidth="1.5" />
+        <g fill="#e23d32" fontSize="15" fontWeight="800" fontFamily="sans-serif" textAnchor="middle"><text x="25.3" y="46.5">7</text><text x="38" y="46.5">7</text><text x="50.6" y="46.5">7</text></g>
+        <rect x="24" y="60" width="28" height="7" rx="3" fill="#3b1238" /><path d="M68 50h7V30" stroke="#d8cdf0" strokeWidth="4" fill="none" strokeLinecap="round" /><circle cx="75" cy="27" r="6" fill="#e23d32" />
       </>}
     </svg>
   );

@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
-import { clock } from '../engine';
+import { rules } from '../config/balance';
+import { clock, type GameState } from '../engine';
 import { price } from './format';
 
-interface Props { history: number[]; /** Seconde de jeu du premier point. */ from: number; span: number; label: string }
+interface Props { game: GameState; points: number[]; /** Battements entre deux points. Le dernier est l'instant présent. */ step: number; label: string }
 
 const H = 170;
 
 /** Courbe de prix d'une seule série, avec lecture au doigt ou au clavier. */
-export function Chart({ history, from, span, label }: Props) {
+export function Chart({ game, points: pts, step, label }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const [w, setW] = useState(358);
   const [hover, setHover] = useState<number | null>(null);
@@ -17,8 +18,6 @@ export function Chart({ history, from, span, label }: Props) {
     return () => ro.disconnect();
   }, []);
 
-  const start = Math.max(0, history.length - span);
-  const pts = history.slice(start);
   const lo = Math.min(...pts); const hi = Math.max(...pts);
   // Un minimum d'amplitude empêche les stables de paraître aussi agitées que les autres.
   const pad = Math.max((hi - lo) * 0.08, hi * 0.004);
@@ -29,7 +28,7 @@ export function Chart({ history, from, span, label }: Props) {
   const d = pts.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join('');
   const last = pts.length - 1;
   const at = hover === null ? null : Math.min(last, hover);
-  const c = at === null ? null : clock(from + start + at);
+  const c = at === null ? null : clock(game, Math.max(0, game.t - (last - at) * step));
 
   const move = (clientX: number) => {
     const r = box.current!.getBoundingClientRect();
@@ -60,6 +59,23 @@ export function Chart({ history, from, span, label }: Props) {
         <output style={{ left: Math.max(0, Math.min(w - 132, x(at) - 66)) }}><b>{price(pts[at])}</b><span>{c.dayName} {c.label}</span></output>
       )}
     </div>
+  );
+}
+
+type Range = 'courte' | 'jour' | 'tout';
+/** Courbe avec choix de la période : la partie rapide n'a que deux échelles. */
+export function PriceChart({ game, item, current, label }: { game: GameState; item: { history: number[]; long: number[] }; current: number; label: string }) {
+  const { realTime, history: H, time } = rules(game);
+  const [range, setRange] = useState<Range>('jour');
+  const perDay = time.dayTicks / H.every;
+  const [points, step] = !realTime ? [range === 'tout' ? item.history : item.history.slice(-86), 1]
+    : range === 'courte' ? [item.history, 1] : [[...item.long.slice(range === 'jour' ? -perDay : 0), current], H.every];
+  const names: [Range, string][] = realTime ? [['courte', '1 heure'], ['jour', '24 heures'], ['tout', '7 jours']] : [['jour', '1 jour'], ['tout', 'Semaine']];
+  return (
+    <>
+      <Chart game={game} points={points} step={step} label={label} />
+      <div className="range" role="group" aria-label="Période">{names.map(([id, name]) => <button key={id} aria-pressed={range === id} onClick={() => setRange(id)}>{name}</button>)}</div>
+    </>
   );
 }
 
