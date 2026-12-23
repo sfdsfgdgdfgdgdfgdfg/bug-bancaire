@@ -3,6 +3,8 @@ import { changeReputation, completeWork, recordMove } from './actions';
 import { poolPrice } from './amm';
 import { botTurn } from './bots';
 import { chance, say } from './chat';
+import { coinTick } from './coin';
+import { companiesTick } from './companies';
 import { crowdTick } from './crowd';
 import { eventsTick } from './events';
 import { flashTick, lifeTick } from './life';
@@ -115,7 +117,9 @@ export function tickMut(s: GameState): void {
   market(s);
 
   for (const p of s.players) {
-    const income = dailyIncome(s, p) / R.time.dayTicks;
+    if (p.companies.length) companiesTick(s, p);
+    // Des sociétés en perte vident le compte, mais ne créent jamais de dette.
+    const income = Math.max(-p.cash, dailyIncome(s, p) / R.time.dayTicks);
     p.cash += income;
     p.stats.income += income;
     if (p.autoDeposit && income > 0) {
@@ -150,6 +154,7 @@ export function tickMut(s: GameState): void {
     record(s, c, poolPrice(c));
   }
   if (R.coin.crowd.on) crowdTick(s);
+  coinTick(s);
   if (R.events.queue && !s.players[HUMAN].bot) {
     eventsTick(s);
     missionsTick(s);

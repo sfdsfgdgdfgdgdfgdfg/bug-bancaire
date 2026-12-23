@@ -7,6 +7,9 @@
 export type Mode = 'rapide' | 'semaine' | 'infini';
 export type BusinessId = 'atm' | 'laundry' | 'kebab' | 'truck' | 'gym' | 'farm' | 'club' | 'casino';
 export interface BusinessSpec { id: BusinessId; name: string; price: number; income: number; capacity: number; marketLinked: boolean; /** Durée de construction. */ build: number }
+export type SectorId = 'menage' | 'livraison' | 'immo' | 'jeux' | 'mode' | 'transport' | 'energie' | 'pharma' | 'spatial' | 'media';
+/** `revenue` : chiffre d'affaires par jour au niveau 1. `swing` : ampleur des hauts et des bas du secteur. */
+export interface SectorSpec { id: SectorId; name: string; price: number; revenue: number; swing: number }
 export interface CryptoSpec { id: string; name: string; symbol: string; kind: 'stable' | 'classique' | 'volatile'; price: number; drift: number; vol: number; trend: number }
 
 const RAPIDE = {
@@ -40,8 +43,10 @@ const RAPIDE = {
     /** Les ventes du créateur sont cumulées sur cette durée pour détecter une vente massive. */
     dumpWindow: 60,
     dumpThreshold: 0.5,
-    /** Petits acheteurs (modes longs). `pace` : chance d'un ordre par battement, puis part de l'écart achetée ou vendue. Public gagné au lancement et par post. Une pub touche entre `luckMin` et `luckMax` fois son public prévu. */
-    crowd: { on: false, pace: 0.45, buy: 0.05, sell: 0.03, panic: 0.35, launch: 70, post: 15, rumor: 450, luckMin: 0.35, luckMax: 1.6 },
+    /** Salon du coin : envies du public, questions et directs. */
+    talk: { wishMin: 22, wishMax: 45, questionMin: 18, questionMax: 40, liveCooldown: 75, livePeople: 160 },
+    /** Petits acheteurs (modes longs). `pace` : chance d'un ordre par battement, puis part de l'écart achetée ou vendue. `floor` : hype minimale qui fait encore acheter les fidèles, `fade` : part du public perdue par battement. Public gagné au lancement et par post. Une pub touche entre `luckMin` et `luckMax` fois son public prévu. */
+    crowd: { on: true, pace: 0.6, buy: 0.05, sell: 0.03, panic: 0.35, floor: 14, fade: 0, launch: 700, post: 45, rumor: 450, luckMin: 0.35, luckMax: 1.6 },
   },
 
   hype: {
@@ -76,7 +81,7 @@ const RAPIDE = {
 
   reputation: {
     /** Effet sur les clients des business : revenu x (1 ± bonus) entre 0 et 100 de réputation, neutre à 50. */
-    incomeBonus: 0.35,
+    incomeBonus: 0.31,
     cleanDay: 10, business: 2, bug: -7, trap: -8, rumor: -8, dump: -40, rob: -5, freeze: -10,
   },
 
@@ -115,9 +120,9 @@ const RAPIDE = {
     /** Course serrée : part de l'écart avec le patrimoine du joueur que les bots en retard rattrapent par jour, et cible selon le talent. */
     chase: 0, chaseMin: 0.5, chaseMax: 1.25,
     chatterChance: 0.035,
-    trapSpotting: { legale: 1, filou: 0.5, mixte: 0.4 },
+    trapSpotting: { legale: 1, filou: 0.75, mixte: 0.35 },
     suspicionLimit: { legale: 0, filou: 100, mixte: 60 },
-    robChance: { legale: 0, filou: 0.1, mixte: 0.006 },
+    robChance: { legale: 0, filou: 0.17, mixte: 0.006 },
   },
   /** Événements à choix : un toutes les `min` à `max` durées, `queue` en attente au plus. Mise = part de la fortune. */
   events: { min: 0, max: 0, queue: 0, stakeShare: 0.05, stakeMin: 40 },
@@ -142,6 +147,29 @@ const RAPIDE = {
     /** Flash info : une crypto bouge de `move`, dans le sens annoncé avec la probabilité `truth`. */
     flash: { min: 0, max: 0, lengthMin: 1, lengthMax: 1, moveMin: 0.015, moveMax: 0.04, truth: 0.68 },
   },
+  /** Entreprises (modes longs). Croissances par niveau, `wageShare` : salaires d'une équipe complète en part du chiffre d'affaires. */
+  companies: {
+    on: false, max: 12, maxLevel: 60, priceGrowth: 1.4,
+    revenueGrowth: 1.15, costGrowth: 1.21, wageShare: 0.42, growTicks: 60,
+    moraleLoss: 9, bonusDays: 0.4, resale: 0.5,
+    listing: { level: 10, share: 0.35, days: 12 },
+    sectors: <SectorSpec[]>[
+      { id: 'menage', name: 'Nettoyage', price: 4000, revenue: 1700, swing: 0.15 },
+      { id: 'livraison', name: 'Livraison', price: 9000, revenue: 3900, swing: 0.25 },
+      { id: 'immo', name: 'Immobilier', price: 20000, revenue: 8600, swing: 0.45 },
+      { id: 'jeux', name: 'Jeux vidéo', price: 45000, revenue: 20000, swing: 0.55 },
+      { id: 'mode', name: 'Vêtements', price: 100000, revenue: 42000, swing: 0.35 },
+      { id: 'transport', name: 'Transport', price: 250000, revenue: 102000, swing: 0.25 },
+      { id: 'energie', name: 'Énergie', price: 700000, revenue: 280000, swing: 0.4 },
+      { id: 'pharma', name: 'Médicaments', price: 2000000, revenue: 800000, swing: 0.3 },
+      { id: 'spatial', name: 'Fusées', price: 8000000, revenue: 3300000, swing: 0.6 },
+      { id: 'media', name: 'Télévision', price: 30000000, revenue: 12000000, swing: 0.45 },
+    ],
+  },
+  /** Rachat de la banque, but final du mode infini : un pour cent à la fois, de plus en plus cher. */
+  bank: { on: false, price: 20000, growth: 1.105, cooldown: 0 },
+  /** Placement maximal par crypto : fixe + jours de revenus. 0 : sans limite. */
+  cryptoCap: { base: 0, days: 0 },
   /** Contrôle de la banque (mode infini) : tous les `days` jours, prend `seizure` de ce qui n'est pas au coffre. */
   control: { days: 0, hour: 20, seizure: 0.25, goalBase: 1500, goalPower: 1.7, bonus: 0.03, withdrawFee: 0.1 },
 };
@@ -161,11 +189,12 @@ const SEMAINE: Balance = {
   // Tendances et agitation étalées sur la journée : une crypto varie autant en un jour réel qu'en un jour de partie rapide.
   cryptos: RAPIDE.cryptos.map((c) => ({ ...c, drift: c.drift / K, trend: c.trend / K, vol: c.vol / Math.sqrt(K) })),
   market: { ...RAPIDE.market, regimeMin: 5 * H, regimeMax: 13 * H, stablePull: RAPIDE.market.stablePull / K },
-  coin: { ...RAPIDE.coin, hypeDecay: RAPIDE.coin.hypeDecay / K, dumpWindow: 12 * H, crowd: { ...RAPIDE.coin.crowd, on: true } },
+  coin: { ...RAPIDE.coin, hypeDecay: 22 / DAY, dumpWindow: 12 * H, crowd: { ...RAPIDE.coin.crowd, pace: 0.85, buy: 0.045, sell: 0.02, fade: 0.06 / DAY },
+    talk: { wishMin: 8 * MIN, wishMax: 20 * MIN, questionMin: 90 / 10, questionMax: 5 * MIN, liveCooldown: 6 * MIN, livePeople: 160 } },
   hype: {
     ...RAPIDE.hype,
-    post: { ...RAPIDE.hype.post, cooldown: H },
-    partnerCooldown: 2 * H,
+    post: { ...RAPIDE.hype.post, cooldown: 2 * MIN },
+    partnerCooldown: 40 * MIN,
     rumor: { ...RAPIDE.hype.rumor, cooldown: 7 * H },
   },
   businesses: [
@@ -183,7 +212,7 @@ const SEMAINE: Balance = {
   slots: { base: 2, more: [6, 14] },
   suspicion: { ...RAPIDE.suspicion, freezeTicks: 2 * H },
   rob: { ...RAPIDE.rob, cooldown: 8 * H, lootMax: 8000 },
-  reputation: { ...RAPIDE.reputation, incomeBonus: 0.2 },
+  reputation: { ...RAPIDE.reputation, incomeBonus: 0.14 },
   bugs: {
     ...RAPIDE.bugs, durationMin: 2 * H, durationMax: 3 * H, firstAt: H, marginEnd: 3 * H,
     doubleMaxBonus: 2000, swapMaxGain: 2000,
@@ -196,12 +225,13 @@ const SEMAINE: Balance = {
     launchFrom: DAY, launchTo: Math.round(2.7 * DAY),
     exitMin: 10 * H, exitMax: 22 * H,
     reachDreamer: 1.3, investBase: 0.6, coinAppetite: 0.2, sideShare: 0.17, chase: 0.5,
-    trapSpotting: { ...RAPIDE.bots.trapSpotting, filou: 0.65 },
-    robChance: { ...RAPIDE.bots.robChance, filou: 0.2 },
+    trapSpotting: { ...RAPIDE.bots.trapSpotting, filou: 0.9, mixte: 0.12 },
+    robChance: { ...RAPIDE.bots.robChance, filou: 0.26 },
     chatterChance: 1 / (3 * H),
   },
   events: { ...RAPIDE.events, min: 20 * MIN, max: 50 * MIN, queue: 3, stakeShare: 0.012, stakeMin: 50 },
   missions: { ...RAPIDE.missions, perDay: 3, reward: 0.8 },
+  companies: { ...RAPIDE.companies, on: true, growTicks: 10 * MIN },
   life: {
     ...RAPIDE.life, on: true,
     duel: { ...RAPIDE.life.duel, min: 12 * MIN, max: 35 * MIN },
@@ -212,12 +242,15 @@ const SEMAINE: Balance = {
 const INFINI: Balance = {
   ...SEMAINE,
   time: { ...SEMAINE.time, days: 0 },
+  bank: { ...RAPIDE.bank, on: true, cooldown: 20 * H },
+  // Sans plafond, l'argent placé en crypto doublerait sans fin et rendrait tout le reste inutile.
+  cryptoCap: { base: 20000, days: 2 },
   control: { ...RAPIDE.control, days: 3, goalPower: 3 },
   cryptos: SEMAINE.cryptos.map((c) => ({ ...c, trend: c.trend * 0.6 })),
   // Sans fin, les fortunes grandissent : les plafonds suivent et un braquage prend une plus petite part.
   rob: { ...SEMAINE.rob, lootMax: 200_000, lootRatio: 0.15 },
   reputation: { ...SEMAINE.reputation, incomeBonus: 0.26 },
-  bots: { ...SEMAINE.bots, chase: 0.1, sideShare: 0.08, robChance: { ...SEMAINE.bots.robChance, filou: 0.08 } },
+  bots: { ...SEMAINE.bots, chase: 0.1, sideShare: 0.08, robChance: { ...SEMAINE.bots.robChance, filou: 0.11 } },
   bugs: { ...SEMAINE.bugs, doubleMaxBonus: 5000, swapMaxGain: 5000 },
 };
 

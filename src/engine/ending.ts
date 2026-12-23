@@ -6,7 +6,8 @@ export function endTitle(s: GameState, p: Player): string {
   const x = p.stats;
   const rank = ranking(s).findIndex((q) => q.id === p.id) + 1;
   const shady = x.bugs + x.traps + x.rumors + x.dumps + x.robs + x.robFails;
-  if (p.vault < 1) return 'Tout laissé à la banque';
+  if (s.bank.percent >= 100) return 'Propriétaire de la banque';
+  if (s.total !== null && p.vault < 1) return 'Tout laissé à la banque';
   if (x.freezes >= 2) return 'Compte gelé, plusieurs fois';
   if (x.traps >= 2) return 'Tombé dans tous les pièges';
   if (x.robs >= 2 && rank <= 3) return 'Perceur de coffres';

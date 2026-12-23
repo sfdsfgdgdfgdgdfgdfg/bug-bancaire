@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BALANCES, type Mode } from '../src/config/balance';
 import {
-  ACHIEVEMENTS, levelOf, SETS, ranking, worth, activeBug, advance, applyAction, clock, countOf, dailyIncome, dayOf, eventContent, HUMAN, newGame, tick,
+  ACHIEVEMENTS, bankPrice, foundPrice, profit, staffNeeded, levelOf, SETS, ranking, worth, activeBug, advance, applyAction, clock, countOf, dailyIncome, dayOf, eventContent, HUMAN, newGame, tick,
   unlocked, vaultCapacity, vaultRoom, type Action, type GameState,
 } from '../src/engine';
 import { EVENTS } from '../src/engine/eventsContent';
@@ -452,5 +452,138 @@ describe('difficultés', () => {
     const later = tick(open);
     expect(me(go(2, 60, later).state).cash - me(later).cash).toBeGreaterThan((me(go(1, 60, later).state).cash - me(later).cash) * 1.8);
     for (const tier of [NaN, -1, 9]) expect(go(tier, 90).outcome.ok).toBe(false);
+  });
+});
+
+describe('entreprises', () => {
+  const rich = (mode: Mode = 'infini') => { const s = game(mode, 'boite'); me(s).cash = 1e7; return s; };
+  const found = (s: GameState, sector: 'menage' | 'jeux' = 'menage') => act(s, { type: 'found', sector, name: 'Test SARL' });
+  it('la création se paie, et la suivante coûte plus cher', () => {
+    const poor = game('infini');
+    expect(applyAction(poor, 0, { type: 'found', sector: 'menage', name: 'X' }).outcome.ok).toBe(false);
+    const s = found(rich());
+    expect(me(s).cash).toBe(1e7 - 4000);
+    expect(foundPrice(s, me(s), 'menage')).toBe(5600);
+    expect(applyAction(s, 0, { type: 'found', sector: 'menage', name: '  ' }).outcome.ok).toBe(false);
+  });
+  it('douze sociétés au plus, et aucune en partie rapide', () => {
+    let s = rich();
+    me(s).cash = 1e12;
+    for (let i = 0; i < 12; i++) s = found(s);
+    expect(applyAction(s, 0, { type: 'found', sector: 'menage', name: 'X' }).outcome.ok).toBe(false);
+    const r = newGame({ seed: 'r' });
+    r.players[0].cash = 1e6;
+    expect(applyAction(r, 0, { type: 'found', sector: 'menage', name: 'X' }).outcome.ok).toBe(false);
+  });
+  it('équipe complète et moral haut rapportent, moral à zéro fait perdre de l’argent', () => {
+    let s = found(rich());
+    s = act(s, { type: 'hire', company: 1, count: 99 });
+    const c = me(s).companies[0];
+    expect(c.staff).toBe(staffNeeded(c));
+    const full = profit(s, c);
+    expect(full).toBeGreaterThan(0);
+    c.morale = 0;
+    expect(profit(s, c)).toBeLessThan(full * 0.5);
+    expect(applyAction(s, 0, { type: 'hire', company: 1, count: 1 }).outcome.ok).toBe(false);
+  });
+  it('le moral s’use, une prime le remonte, un développement finit pendant une absence', () => {
+    let s = act(found(rich()), { type: 'hire', company: 1, count: 99 });
+    s = act(s, { type: 'grow', company: 1 });
+    s = advance(s, 2 * DAY);
+    expect(me(s).companies[0].level).toBe(2);
+    expect(me(s).companies[0].morale).toBeLessThan(60);
+    const before = me(s).companies[0].morale;
+    expect(me(act(s, { type: 'bonus', company: 1 })).companies[0].morale).toBeCloseTo(before + 30);
+  });
+  it('des pertes vident le compte sans créer de dette', () => {
+    const s = act(found(rich(), 'jeux'), { type: 'hire', company: 1, count: 99 });
+    me(s).cash = 5;
+    me(s).companies[0].morale = 10;
+    for (let i = 0; i < DAY; i++) { me(s).companies[0].morale = 10; tickMut(s); expect(me(s).cash).toBeGreaterThanOrEqual(0); }
+  });
+  it('bourse à partir du niveau 10, une seule fois, contre une part des bénéfices', () => {
+    const s = act(found(rich()), { type: 'hire', company: 1, count: 99 });
+    expect(applyAction(s, 0, { type: 'list', company: 1 }).outcome.ok).toBe(false);
+    const c = me(s).companies[0];
+    c.level = 10; c.staff = 12; c.morale = 90;
+    const net = profit(s, c);
+    const r = act(s, { type: 'list', company: 1 });
+    expect(me(r).cash).toBeGreaterThan(me(s).cash);
+    expect(profit(r, me(r).companies[0])).toBeCloseTo(net * 0.65);
+    expect(applyAction(r, 0, { type: 'list', company: 1 }).outcome.ok).toBe(false);
+  });
+  it('revendre rend moins que ce qui a été investi', () => {
+    const s = found(rich());
+    expect(me(act(s, { type: 'sellCompany', company: 1 })).cash).toBe(1e7 - 2000);
+  });
+});
+
+describe('rachat de la banque', () => {
+  it('exige des sociétés, 1 % à la fois, prix croissant, et finit la partie à 100 %', () => {
+    let s = game('infini', 'banque');
+    me(s).cash = 1e15;
+    expect(applyAction(s, 0, { type: 'buyBank' }).outcome.ok).toBe(false);
+    for (let i = 0; i < 10; i++) s = act(s, { type: 'found', sector: 'menage', name: `S${i}` });
+    for (const c of me(s).companies) c.level = 60;
+    const first = bankPrice(s);
+    s = act(s, { type: 'buyBank' });
+    expect(s.bank.percent).toBe(1);
+    expect(bankPrice(s)).toBeGreaterThan(first);
+    expect(applyAction(s, 0, { type: 'buyBank' }).outcome.ok).toBe(false);
+    s.bank.percent = 99;
+    s.t += DAY;
+    s = act(s, { type: 'buyBank' });
+    expect(s.finished).toBe(true);
+    expect(unlocked(s)).toContain('banque-100');
+  });
+  it('impossible à finir en moins de 80 jours, même avec un argent sans limite', () => {
+    const { cooldown } = BALANCES.infini.bank;
+    expect((99 * cooldown) / DAY).toBeGreaterThan(80);
+  });
+  it('pas de rachat en mode Semaine', () => { const s = game(); me(s).cash = 1e9; expect(applyAction(s, 0, { type: 'buyBank' }).outcome.ok).toBe(false); });
+});
+
+describe('salon du coin', () => {
+  const start = (mode: Mode = 'semaine') => { const s = game(mode, 'salon'); me(s).cash = 3000; return act(s, { type: 'launchCoin', name: 'Test', emoji: '🧪', slogan: '' }); };
+  const own = (s: GameState) => s.coins.find((c) => c.id === HUMAN)!;
+  it('le public achète dans tous les modes, y compris en partie rapide', () => {
+    for (const mode of ['rapide', 'semaine', 'infini'] as const) {
+      const s = start(mode);
+      const later = advance(s, s.t + 30);
+      expect(own(later).crowd.euros, mode).toBeGreaterThan(25);
+      expect(own(later).orders.length, mode).toBeGreaterThan(5);
+    }
+  });
+  it('des ordres continuent d’arriver un jour après, même sans hype', () => {
+    const s = advance(start(), 1.5 * DAY);
+    const last = own(s).orders.at(-1)!.id;
+    expect(own(advance(s, s.t + 60)).orders.at(-1)!.id).toBeGreaterThan(last + 10);
+    expect(own(s).crowd.euros).toBeGreaterThan(10);
+  });
+  it('un post dans l’air du temps vaut plus, se répéter vaut moins', () => {
+    const s = start();
+    own(s).hype = 30;
+    const hype = (theme: number, from = s) => own(act(from, { type: 'post', theme })).hype - own(from).hype;
+    const wish = own(s).wish;
+    expect(hype(wish)).toBeGreaterThan(hype((wish + 1) % 3) * 2);
+    const again = structuredClone(s);
+    own(again).lastTheme = wish;
+    expect(hype(wish, again)).toBeLessThan(hype(wish));
+    expect(applyAction(s, 0, { type: 'post', theme: 7 }).outcome.ok).toBe(false);
+  });
+  it('questions, direct et destruction de jetons', () => {
+    let s = advance(start(), 60);
+    expect(own(s).question).toBeTruthy();
+    const r = act(s, { type: 'answer', choice: 0 });
+    expect(own(r).question).toBeNull();
+    expect(applyAction(s, 0, { type: 'answer', choice: 9 }).outcome.ok).toBe(false);
+    expect(own(act(s, { type: 'live', score: 90 })).audience).toBeGreaterThan(own(s).audience + 100);
+    expect(own(act(s, { type: 'live', score: 10 })).hype).toBeLessThan(own(s).hype);
+    s = act(s, { type: 'live', score: 90 });
+    expect(applyAction(s, 0, { type: 'live', score: 90 }).outcome.ok).toBe(false);
+    const b = act(s, { type: 'burn', euros: 100 });
+    expect(own(b).euros / own(b).tokens).toBeGreaterThan(own(s).euros / own(s).tokens);
+    expect((own(b).euros * own(b).tokens) / 1e9).toBeCloseTo(1, 5);
+    expect(me(b).tokens[HUMAN].qty).toBe(me(s).tokens[HUMAN].qty);
   });
 });

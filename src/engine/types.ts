@@ -1,6 +1,6 @@
-import type { BusinessId, Mode } from '../config/balance';
+import type { BusinessId, Mode, SectorId } from '../config/balance';
 
-export type { BusinessId, Mode };
+export type { BusinessId, Mode, SectorId };
 
 /** L'état complet d'une partie : du JSON pur, sans classe ni fonction. */
 export type Strategy = 'legale' | 'filou' | 'mixte';
@@ -42,7 +42,10 @@ export interface Coin {
   /** Petits acheteurs : public touché, jetons détenus et euros placés. */
   audience: number;
   crowd: { tokens: number; euros: number };
-  orders: { t: number; who: string; euros: number }[];
+  orders: { id: number; t: number; who: string; euros: number }[];
+  /** Salon : thème demandé (0 mème, 1 annonce, 2 coulisses), dernier thème publié, question en attente. */
+  wish: number; wishUntil: number; lastTheme: number; question: string | null; nextQuestionAt: number; asked: string[];
+  lastLive: number; burned: number;
 }
 
 export interface Move { t: number; label: string; gain: number }
@@ -59,6 +62,12 @@ export interface Mission { id: string; target: number; base: number; reward: { k
 /** Suivi du mode infini. */
 export interface Control { nextAt: number; stage: number; goal: number; last: { ok: boolean; taken: number } | null }
 
+/** Une société du joueur. `invested` : tout ce qu'elle a coûté, création comprise. */
+export interface Company {
+  id: number; sector: SectorId; name: string; foundedAt: number; level: number; staff: number; morale: number;
+  growth: { startsAt: number; endsAt: number } | null; listed: boolean; invested: number;
+}
+
 export type JobId = 'chasse' | 'kebab' | 'billets' | 'livraison' | 'eclair' | 'code';
 /** Un bot te défie sur un petit boulot : fais au moins `score` pour empocher `bet`. */
 export interface Duel { bot: number; job: JobId; score: number; bet: number; tier: number }
@@ -74,7 +83,7 @@ export interface Hand { bet: number; player: number[]; dealer: number[]; result:
 export interface Flash { crypto: string; up: boolean; push: number; until: number }
 
 export interface Stats {
-  casinoPlays: number; casinoNet: number;
+  founded: number; casinoPlays: number; casinoNet: number;
   jobs: number; tips: number; duels: number; duelsLost: number;
   trades: number; bugs: number; traps: number; rumors: number; dumps: number;
   robs: number; robFails: number; freezes: number; stolenFrom: number; income: number;
@@ -97,6 +106,7 @@ export interface Player {
   cash: number;
   crypto: Record<string, Position>;
   tokens: Record<number, Position>;
+  companies: Company[];
   sites: Site[];
   works: Work[];
   boosts: Boost[];
@@ -158,6 +168,8 @@ export interface GameState {
   recentEvents: string[];
   missions: Mission[];
   control: Control | null;
+  bank: { percent: number; spent: number; boughtAt: number };
+  nextCompanyId: number;
   /** Compteurs remis à zéro à minuit. */
   today: { jobs: number; tips: number; missions: number };
   /** Atouts proposés au passage de niveau. */
@@ -176,7 +188,10 @@ export type Action =
   | { type: 'launchCoin'; name: string; emoji: string; slogan: string }
   | { type: 'buyCoin'; coin: number; euros: number }
   | { type: 'sellCoin'; coin: number; fraction: number }
-  | { type: 'post' }
+  | { type: 'post'; theme?: number }
+  | { type: 'live'; score: number }
+  | { type: 'answer'; choice: number }
+  | { type: 'burn'; euros: number }
   | { type: 'partner'; tier: number }
   | { type: 'rumor' }
   | { type: 'buyBusiness'; business: BusinessId }
@@ -184,6 +199,10 @@ export type Action =
   | { type: 'deposit'; euros: number }
   | { type: 'withdraw'; euros: number }
   | { type: 'choose'; event: number; choice: number }
+  | { type: 'found'; sector: SectorId; name: string }
+  | { type: 'hire'; company: number; count: number }
+  | { type: 'fire' | 'bonus' | 'grow' | 'list' | 'sellCompany'; company: number }
+  | { type: 'buyBank' }
   | { type: 'claim'; mission: number }
   | { type: 'autoDeposit'; on: boolean }
   | { type: 'retire' }

@@ -108,7 +108,8 @@ describe('memecoin', () => {
     s = act(s, { type: 'buyCoin', coin: 0, euros: 5000 });
     const paid = 100_000 - me(s).cash;
     s = act(s, { type: 'sellCoin', coin: 0, fraction: 1 });
-    expect(me(s).cash).toBeLessThanOrEqual(100_000 + 1e-6);
+    // Au pire, le créateur récupère aussi ce que le public a versé, jamais plus.
+    expect(me(s).cash).toBeLessThanOrEqual(100_000 + s.coins[0].crowd.euros + 1e-6);
     expect(paid).toBeCloseTo(5200);
     expect(s.coins[0].euros).toBeGreaterThanOrEqual(1000 - 1e-6);
   });

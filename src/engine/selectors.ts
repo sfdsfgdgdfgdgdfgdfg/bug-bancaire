@@ -1,5 +1,6 @@
 import { rules } from '../config/balance';
 import { quoteBuy, quoteSell } from './amm';
+import { companiesProfit } from './companies';
 import { DAY_NAMES } from './content';
 import { fullSets } from './items';
 import type { Bug, BusinessId, Coin, Crypto, GameState, Player } from './types';
@@ -62,10 +63,14 @@ export const customerFactor = (s: GameState, p: Player) => 1 + ((p.reputation - 
 export const boostFactor = (s: GameState, p: Player) =>
   p.boosts.reduce((f, b) => (b.until > s.t ? f * b.factor : f), 1)
   * (1 + 0.04 * perk(p, 'vitrine')) * (1 + rules(s).life.setBonus * fullSets(p)) * (p.bot || !s.control ? 1 : 1 + rules(s).control.bonus * (s.control.stage - 1));
-export function dailyIncome(s: GameState, p: Player): number {
+/** Revenus des commerces seuls. */
+export function shopIncome(s: GameState, p: Player): number {
   if (!p.sites.length) return 0;
   return customerFactor(s, p) * boostFactor(s, p) * p.sites.reduce((sum, x) => sum + levelFactor(s, x.level) * businessIncome(s, x.id), 0);
 }
+
+/** Revenus par jour, bénéfices des sociétés compris. Peut être négatif si elles perdent de l'argent. */
+export const dailyIncome = (s: GameState, p: Player) => shopIncome(s, p) + companiesProfit(s, p);
 
 export const cryptoValue = (s: GameState, p: Player) =>
   s.cryptos.reduce((sum, c) => sum + (p.crypto[c.id]?.qty ?? 0) * c.price, 0);
@@ -93,7 +98,15 @@ export const quoteCoinSell = (coin: Coin, qty: number) => quoteSell(coin, qty);
 
 /** Patrimoine : la fortune, plus la moitié du prix des business et de leurs améliorations. Sert de score sans date de fin. */
 export const worth = (s: GameState, p: Player) => fortune(s, p) + 0.5 * p.sites.reduce(
-  (sum, x) => sum + businessSpec(s, x.id).price * (1 + (rules(s).upgrade.cost * x.level * (x.level + 1)) / 2), 0);
+  (sum, x) => sum + businessSpec(s, x.id).price * (1 + (rules(s).upgrade.cost * x.level * (x.level + 1)) / 2), 0)
+  + p.companies.reduce((sum, c) => sum + 0.5 * c.invested, 0) + (p.bot ? 0 : s.bank.spent);
+
+/** Ce qui peut encore être placé dans une crypto. Infini quand il n'y a pas de plafond. */
+export function cryptoRoom(s: GameState, p: Player, id: string): number {
+  const { base, days } = rules(s).cryptoCap;
+  if (!base) return Infinity;
+  return Math.max(0, base + days * Math.max(0, dailyIncome(s, p)) - (p.crypto[id]?.qty ?? 0) * cryptoOf(s, id)!.price);
+}
 
 /** Classement : l'argent à l'abri, puis la fortune pour départager. Sans date de fin, c'est le patrimoine qui compte. */
 export const ranking = (s: GameState): Player[] => {

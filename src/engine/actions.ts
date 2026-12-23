@@ -1,13 +1,15 @@
 import { rules } from '../config/balance';
 import { newPool, poolPrice, quoteBuy, quoteSell } from './amm';
+import { companyAction } from './companies';
 import { casinoAction } from './casino';
+import { coinAction, postPower } from './coin';
 import { gainAudience } from './crowd';
 import { chance, say } from './chat';
 import { resolveEvent } from './events';
 import { claimMission } from './missions';
 import { lifeAction, robOdds } from './life';
 import { rand } from './rng';
-import { activeBug, buildTicks, businessPrice, businessSpec, coinOf, cryptoOf, cryptoSpec, isFrozen, isUpgrading, levelFactor, perk, upgradePrice, upgradeTicks, vaultCapacity, vaultRoom, workSlots, wouldDump } from './selectors';
+import { activeBug, buildTicks, businessPrice, businessSpec, coinOf, cryptoOf, cryptoRoom, cryptoSpec, isFrozen, isUpgrading, levelFactor, perk, upgradePrice, upgradeTicks, vaultCapacity, vaultRoom, workSlots, wouldDump } from './selectors';
 import { cloneState, pushFeed } from './state';
 import type { Action, BusinessId, Coin, GameState, Outcome, Player, Tone, Work } from './types';
 
@@ -161,7 +163,9 @@ export function performMut(s: GameState, playerId: number, action: Action): Outc
       const c = cryptoOf(s, action.crypto);
       if (!c || !validAmount(action.euros)) return no('Montant invalide.');
       if (action.euros > p.cash + EPS) return no('Pas assez d’argent sur le compte.');
-      const euros = Math.min(action.euros, p.cash);
+      const room = cryptoRoom(s, p, c.id);
+      if (room < 1) return no('Plafond atteint pour cette crypto.');
+      const euros = Math.min(action.euros, p.cash, room);
       const pos = (p.crypto[c.id] ??= { qty: 0, cost: 0 });
       pos.qty += euros / c.price;
       pos.cost += euros;
@@ -186,7 +190,7 @@ export function performMut(s: GameState, playerId: number, action: Action): Outc
       const coin: Coin = {
         id: p.id, name, emoji: action.emoji, slogan: action.slogan.trim().slice(0, 60), launchedAt: s.t,
         ...newPool(), hype: rules(s).coin.startHype, history: [], long: [], creatorSales: [], dumped: false,
-        audience: 0, crowd: { tokens: 0, euros: 0 }, orders: [], lastPost: -1e6, lastPartner: -1e6, lastRumor: -1e6,
+        audience: 0, crowd: { tokens: 0, euros: 0 }, orders: [], wish: 0, wishUntil: 0, lastTheme: -1, question: null, nextQuestionAt: s.t + 2, asked: [], lastLive: -1e6, burned: 0, lastPost: -1e6, lastPartner: -1e6, lastRumor: -1e6,
       };
       coin.history.push(poolPrice(coin));
       if (rules(s).history.long) coin.long.push(poolPrice(coin));
@@ -242,10 +246,15 @@ export function performMut(s: GameState, playerId: number, action: Action): Outc
       if (s.t < own.lastPost + H.cooldown) return no('Attends un peu avant le prochain post.');
       own.lastPost = s.t;
       p.stats.posts++;
-      own.hype = clamp(own.hype + H.hype);
-      changeReputation(p, H.reputation);
-      const bought = gainAudience(s, own, rules(s).coin.crowd.post);
-      return yes(`Post publié, hype +${H.hype}.${bought >= 1 ? ` ${eur(bought)} d’achats.` : ''}`);
+      const theme = action.theme === undefined ? undefined : Math.floor(action.theme);
+      if (theme !== undefined && !(theme >= 0 && theme <= 2)) return no('Thème inconnu.');
+      const power = postPower(own, theme);
+      if (theme !== undefined) own.lastTheme = theme;
+      const hype = Math.round(H.hype * power);
+      own.hype = clamp(own.hype + hype);
+      changeReputation(p, H.reputation * Math.min(1, power));
+      const bought = gainAudience(s, own, rules(s).coin.crowd.post * power);
+      return yes(`${power > 1.5 ? 'Pile ce qu’ils attendaient' : power < 0.5 ? 'Déjà vu' : 'Post publié'}, hype +${hype}.${bought >= 1 ? ` ${eur(bought)} d’achats.` : ''}`);
     }
     case 'partner': {
       if (!own) return no('Lance d’abord ton coin.');
@@ -330,6 +339,10 @@ export function performMut(s: GameState, playerId: number, action: Action): Outc
       if (!rules(s).realTime) return no('Réservé aux parties en temps réel.');
       p.autoDeposit = action.on;
       return yes(action.on ? 'Tes revenus iront droit au coffre.' : 'Tes revenus restent sur ton compte.', 'info');
+    case 'found': case 'hire': case 'fire': case 'bonus': case 'grow': case 'list': case 'sellCompany': case 'buyBank':
+      return p.bot ? no('Réservé au joueur.') : companyAction(s, p, action);
+    case 'live': case 'answer': case 'burn':
+      return coinAction(s, p, action);
     case 'casino':
       return p.bot || !rules(s).life.on ? no('Pas dans cette partie.') : casinoAction(s, p, action.play);
     case 'job':

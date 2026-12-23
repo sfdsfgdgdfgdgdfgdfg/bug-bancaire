@@ -3,7 +3,7 @@ import { BOT_CAST } from './content';
 import { between, createRng, intBetween, pick, rand } from './rng';
 import type { Bug, BugKind, GameState, Player, Strategy, Tone, TrapHint } from './types';
 
-export const STATE_VERSION = 4;
+export const STATE_VERSION = 5;
 export const HUMAN = 0;
 
 export interface GameOptions {
@@ -66,7 +66,7 @@ export function newGame({ seed, mode = 'rapide', playerName = 'Client n° 8', st
     rng: createRng(seed), t: 0, finished: false,
     cryptos: R.cryptos.map((c) => ({ id: c.id, price: c.price, trend: 0, regimeUntil: 0, history: [c.price], long: R.history.long ? [c.price] : [] })),
     players: [], coins: [], bugs: [], feed: [], nextFeedId: 1,
-    events: [], nextEventAt: Math.round(R.events.min / 6), recentEvents: [], missions: [], control: null,
+    events: [], nextEventAt: Math.round(R.events.min / 6), recentEvents: [], missions: [], control: null, bank: { percent: 0, spent: 0, boughtAt: -1e6 }, nextCompanyId: 1,
     today: { jobs: 0, tips: 0, missions: 0 }, offer: [], lastJobAt: -1, casino: { reels: [4, 4, 4], numbers: [], hand: null }, duel: null, nextDuelAt: 30, flash: null, nextFlashAt: 60,
   };
   const B = R.bots;
@@ -84,13 +84,13 @@ export function newGame({ seed, mode = 'rapide', playerName = 'Client n° 8', st
       launchAt: rand(s.rng, 'bots') < B.launchChance ? intBetween(s.rng, 'bots', B.launchFrom, B.launchTo) : -1,
       bugSeen: 0, bugGo: false,
     } : null,
-    cash: R.start.cash, crypto: {}, tokens: {}, sites: [], works: [], boosts: [], vault: 0, autoDeposit: false,
+    cash: R.start.cash, crypto: {}, tokens: {}, companies: [], sites: [], works: [], boosts: [], vault: 0, autoDeposit: false,
     suspicion: R.start.suspicion, reputation: R.start.reputation,
     frozenUntil: 0, shadyToday: false, lastRob: -1e6, best: null, worst: null,
     stats: {
       trades: 0, bugs: 0, traps: 0, rumors: 0, dumps: 0, robs: 0, robFails: 0, freezes: 0, stolenFrom: 0, income: 0,
       deposited: 0, tradeGain: 0, built: 0, upgraded: 0, posts: 0, choices: 0, missions: 0, controls: 0,
-      casinoPlays: 0, casinoNet: 0, jobs: 0, tips: 0, duels: 0, duelsLost: 0,
+      founded: 0, casinoPlays: 0, casinoNet: 0, jobs: 0, tips: 0, duels: 0, duelsLost: 0,
     },
     xp: 0, perks: {}, tiers: {}, items: {},
   }));

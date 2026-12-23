@@ -56,6 +56,15 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: 'toutes-collections', name: 'Six collections', text: 'Compléter les six collections.', test: (_, p) => fullSets(p) >= 6 },
   { id: 'infernal', name: 'Infernal', text: 'Ouvrir la difficulté infernale sur un boulot.', test: (_, p) => Object.values(p.tiers).some((t) => t === 3) },
   { id: 'casino-perdu', name: 'Interdit de casino', text: 'Perdre 500 € au casino.', test: (_, p) => p.stats.casinoNet <= -500 },
+  { id: 'societe', name: 'Chef d’entreprise', text: 'Créer une société.', test: (_, p) => p.stats.founded >= 1 },
+  { id: 'cinq-societes', name: 'Groupe', text: 'Posséder 5 sociétés à la fois.', test: (_, p) => p.companies.length >= 5 },
+  { id: 'dix-societes', name: 'Conglomérat', text: 'Posséder 10 sociétés à la fois.', test: (_, p) => p.companies.length >= 10 },
+  { id: 'niveau-25', name: 'Grande entreprise', text: 'Amener une société au niveau 25.', test: (_, p) => p.companies.some((c) => c.level >= 25) },
+  { id: 'niveau-60', name: 'Multinationale', text: 'Amener une société au niveau 60.', test: (_, p) => p.companies.some((c) => c.level >= 60) },
+  { id: 'bourse', name: 'Première cotation', text: 'Faire entrer une société en bourse.', test: (_, p) => p.companies.some((c) => c.listed) },
+  { id: 'banque-10', name: 'Actionnaire', text: 'Posséder 10 % de la banque.', test: (s) => s.bank.percent >= 10 },
+  { id: 'banque-50', name: 'Majorité', text: 'Posséder 50 % de la banque.', test: (s) => s.bank.percent >= 50 },
+  { id: 'banque-100', name: 'Propriétaire de la banque', text: 'Racheter toute la banque.', test: (s) => s.bank.percent >= 100 },
 ];
 
 export const unlocked = (s: GameState): string[] => ACHIEVEMENTS.filter((a) => a.test(s, s.players[HUMAN])).map((a) => a.id);
