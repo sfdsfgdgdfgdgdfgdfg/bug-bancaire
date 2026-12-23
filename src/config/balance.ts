@@ -57,11 +57,11 @@ export const BALANCE = {
 
   reputation: {
     /** Effet sur les clients des business : revenu x (1 ± bonus) entre 0 et 100 de réputation, neutre à 50. */
-    incomeBonus: 0.44,
-    cleanDay: 10, business: 2, bug: -7, trap: -8, rumor: -8, dump: -40, rob: -8, freeze: -10,
+    incomeBonus: 0.35,
+    cleanDay: 10, business: 2, bug: -7, trap: -8, rumor: -8, dump: -40, rob: -5, freeze: -10,
   },
 
-  rob: { success: 0.6, lootRatio: 0.35, lootMax: 2500, fineRatio: 0.12, cooldown: 60, minVault: 200 },
+  rob: { success: 0.6, lootRatio: 0.45, lootMax: 2500, fineRatio: 0.12, cooldown: 60, minVault: 200 },
 
   bugs: {
     perDayMin: 1, perDayMax: 2, durationMin: 10, durationMax: 15,
@@ -74,20 +74,22 @@ export const BALANCE = {
   bots: {
     /** Un bot réfléchit une fois toutes les `every` secondes. */
     every: 3,
-    talentMin: 0.25, talentMax: 1,
-    launchChance: 0.45,
-    launchFrom: 25, launchTo: 230,
+    talentMin: 0.4, talentMax: 1,
+    launchChance: 0.28,
+    launchFrom: 80, launchTo: 230,
     /** Début du repli vers le coffre, en secondes avant la fin. */
     exitMin: 35, exitMax: 125,
-    coinAppetite: 0.3, coinStakeMin: 0.05, coinStakeMax: 0.14,
+    coinAppetite: 0.4, coinStakeMin: 0.04, coinStakeMax: 0.12, coinMaxShare: 0.3,
+    /** Revente d'un memecoin : objectif de gain, lassitude quand la hype est basse, coup de tête. */
+    coinTakeProfit: 2, coinBored: 0.06, coinWhim: 0.004,
     /** Talent à partir duquel un bot économise pour une ferme. */
     farmDreamers: 0.6,
     /** Un bot vise un business coûtant jusqu'à tant de fois sa fortune disponible. */
     reach: 1, reachDreamer: 1.8,
     /** Chance d'acheter un business abordable à chaque réflexion : base + talent x bonus. */
-    investBase: 0.1, investTalent: 0.25,
+    investBase: 0.3, investTalent: 0.4,
     chatterChance: 0.035,
-    trapSpotting: { legale: 1, filou: 0.35, mixte: 0.4 },
+    trapSpotting: { legale: 1, filou: 0.5, mixte: 0.4 },
     suspicionLimit: { legale: 0, filou: 100, mixte: 60 },
     robChance: { legale: 0, filou: 0.1, mixte: 0.006 },
   },

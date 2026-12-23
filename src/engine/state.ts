@@ -49,7 +49,7 @@ function makeBugs(s: GameState): void {
   }
 }
 
-export function newGame({ seed, playerName = 'Toi', strategies }: GameOptions): GameState {
+export function newGame({ seed, playerName = 'Client n° 8', strategies }: GameOptions): GameState {
   const s: GameState = {
     version: STATE_VERSION, seed, rng: createRng(seed), t: 0, finished: false,
     cryptos: BALANCE.cryptos.map((c) => ({ id: c.id, price: c.price, trend: 0, regimeUntil: 0, history: [c.price] })),

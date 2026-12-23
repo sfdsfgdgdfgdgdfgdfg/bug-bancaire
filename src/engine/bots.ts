@@ -131,18 +131,21 @@ function speculate(s: GameState, p: Player): void {
     const pos = p.tokens[coin.id];
     if (pos) {
       const value = quoteSell(coin, pos.qty);
-      if (coin.dumped || value > pos.cost * 1.7 || roll(s, coin.hype < 15 ? 0.09 : 0.012)) {
+      if (coin.dumped || value > pos.cost * B.coinTakeProfit || roll(s, coin.hype < 15 ? B.coinBored : B.coinWhim)) {
         performMut(s, p.id, { type: 'sellCoin', coin: coin.id, fraction: 1 });
-      }
-    } else if (!coin.dumped) {
-      const appeal = (coin.hype / 100) * (s.players[coin.id].reputation / 100);
-      if (roll(s, appeal * B.coinAppetite)) {
-        const euros = (p.cash + cryptoValue(s, p)) * between(s.rng, 'bots', B.coinStakeMin, B.coinStakeMax);
-        if (euros < 15) continue;
-        raise(s, p, euros);
-        performMut(s, p.id, { type: 'buyCoin', coin: coin.id, euros: Math.min(euros, p.cash) });
+        continue;
       }
     }
+    if (coin.dumped) continue;
+    const wealth = p.cash + cryptoValue(s, p);
+    // Un bot déjà servi peut en reprendre, sans y mettre toute sa fortune.
+    if (pos && pos.cost > wealth * B.coinMaxShare) continue;
+    const appeal = (coin.hype / 100) * (s.players[coin.id].reputation / 100);
+    if (!roll(s, appeal * B.coinAppetite)) continue;
+    const euros = wealth * between(s.rng, 'bots', B.coinStakeMin, B.coinStakeMax);
+    if (euros < 15) continue;
+    raise(s, p, euros);
+    performMut(s, p.id, { type: 'buyCoin', coin: coin.id, euros: Math.min(euros, p.cash) });
   }
 }
 
