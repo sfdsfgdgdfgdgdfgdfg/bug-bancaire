@@ -6,7 +6,7 @@ const LONG: Step[] = [
   { focus: 'rue', tab: 'rue', text: 'Ta rue. Tape les passants pour leurs pourboires, sauf ceux en costume gris.' },
   { focus: 'empire', tab: 'empire', text: 'Construis un distributeur. Il rapporte de l’argent et te donne un coffre.' },
   { focus: 'rue', tab: 'rue', text: 'Les petits boulots paient et avancent tes chantiers. Sous 40 sur 100, rien.' },
-  { focus: 'suspicion', text: 'Tricher fait monter la suspicion. À 100, ton compte gèle et tu perds 40 % du reste.' },
+  { focus: 'societes', tab: 'societes', text: 'Plus tard, tu pourras créer des sociétés. Tricher fait monter la suspicion : à 100, ton compte gèle.' },
   { focus: 'bug', tab: 'rue', text: 'Quand l’appli bugue, tu peux en profiter. S’il te vouvoie, c’est un piège.' },
 ];
 const SHORT: Step[] = [

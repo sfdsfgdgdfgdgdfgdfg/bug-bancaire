@@ -9,17 +9,19 @@ Argent 100 % fictif : aucune vraie crypto, aucun paiement, aucun compte, aucun s
 | Mode | Durée | Particularités |
 |---|---|---|
 | **Semaine** | 7 vrais jours, fin le septième à 20 h | Le jeu continue appli fermée |
-| **Infini** | Aucune fin | Contrôle de la banque tous les 3 jours, paliers, retraits du coffre avec 10 % de frais, score selon le patrimoine |
+| **Carrière** (`infini` dans le code) | Plusieurs mois | But : racheter 100 % de la banque. Contrôle tous les 3 jours, retraits du coffre avec 10 % de frais, score selon le patrimoine |
 | **Rapide** | Environ 10 minutes | La partie d'origine : 3 business, ni chantier, ni événement, ni mission |
 
-Une partie par mode peut être en cours. Les 44 succès sont gardés d'une partie à l'autre.
+Une partie par mode peut être en cours. Les 53 succès sont gardés d'une partie à l'autre.
 
-## Quoi faire dans Semaine et Infini
+## Quoi faire dans Semaine et Carrière
 
 - **Ma rue** : tes business prennent vie et des passants défilent en continu. Tape-les pour leurs pourboires, enchaîne les séries, évite les inspecteurs.
 - **6 petits boulots** jouables à l'infini : chasse aux bugs, coup de feu au kebab, faux billets, livraison, trading éclair, code du coffre. Ils paient, donnent de l'expérience et accélèrent les chantiers. Quatre difficultés, de Facile à Infernal : 70 sur 100 ouvre la suivante, et sous 40 on n'est pas payé.
 - **Casino** : machine à sous, roulette et blackjack, avec de l'argent fictif. Mise maximale : un dixième du solde. Retour moyen affiché en jeu : 93, 97 et 98 € environ pour 100 € joués.
-- **Coin** : un public de petits acheteurs réagit tout de suite aux posts et aux pubs, selon la hype et la réputation, puis revend quand la hype retombe. Une pub touche entre 0,35 et 1,6 fois son public prévu.
+- **Coin** : un public achète et vend en continu selon la taille du public, la hype et la réputation, et l'écran dit pourquoi. On publie selon l'envie du moment, on répond aux questions, on passe en direct (mini-jeu de modération), on détruit des jetons, on paie des pubs. Existe aussi en partie rapide.
+- **Entreprises** : jusqu'à 12 sociétés dans 10 secteurs. La création se paie, de plus en plus cher. Il faut embaucher, tenir le moral, suivre la conjoncture du secteur, développer (60 niveaux) et, dès le niveau 10, entrer en bourse. Une société peut perdre de l'argent, jamais créer de dette.
+- **Racheter la banque** (Carrière) : 1 % toutes les 20 h au plus, de 20 000 € à 392 M€, avec toujours plus de sociétés exigées. Un joueur automatique met 141 jours en passant 8 fois par jour, et n'a pas fini (93 %) après 220 jours en passant 3 fois.
 - **Niveaux** : chaque niveau donne un atout à choisir parmi trois (13 atouts en tout).
 - **Duels** : les bots te défient sur un boulot, avec une mise.
 - **Gros coup** : braquer un bot se joue en trois manches, et l'adresse compte.
@@ -49,6 +51,8 @@ npm run dev
 | `npm run simulate -- infini` | 200 parties en mode Infini, arrêtées après 21 jours |
 | `npm run simulate -- rapide 300 autre` | 300 parties avec d'autres seeds |
 
+**Site public** : la branche `gh-pages` contient la version construite, servie par GitHub Pages.
+
 **Vercel** : importe le dépôt. Vite est détecté tout seul (`npm run build`, dossier `dist`), sans variable d'environnement.
 
 ## Organisation
@@ -57,6 +61,7 @@ npm run dev
 - `src/engine/eventsContent.ts` : les événements à choix, en données. En ajouter un se fait ici.
 - `src/engine/achievements.ts` et `missions.ts` : succès et missions.
 - `src/engine/life.ts`, `levels.ts`, `items.ts` : boulots, rue, duels, flash info, niveaux et collection.
+- `src/engine/companies.ts` : entreprises et rachat de la banque. `src/engine/coin.ts` et `coinTalk.ts` : salon du coin.
 - `src/engine/crowd.ts` : le public des coins. `src/engine/casino.ts` : tirages et règlements.
 - `src/ui/jeux` : les six mini-jeux, avec leurs réglages par difficulté en tête de fichier. Chacun reçoit `onEnd(score)`, de 0 à 100, et le moteur décide seul de la paie.
 - `src/engine` : le moteur, sans React ni navigateur. `newGame({ seed })`, `tick(état)` et `applyAction(état, joueur, action)` renvoient un nouvel état et ne modifient jamais celui reçu. L'état est du JSON pur.
@@ -70,7 +75,7 @@ Une même seed et les mêmes actions aux mêmes secondes redonnent la même part
 
 - **Fin** : seul l'argent au coffre compte. Sans business, pas de coffre.
 - **Prix des business** : chaque exemplaire coûte 40 % (60 % en temps réel) du prix de base de plus que le précédent. Sans cela, acheter des business sans réfléchir gagnait 75 % des parties simulées.
-- **Réputation** : elle attire les acheteurs de ton coin et les clients de tes business (± 35 % de revenu en rapide, moins dans les autres modes), et débloque des partenariats plus forts.
+- **Réputation** : elle attire les acheteurs de ton coin et les clients de tes business (± 31 % de revenu en rapide, moins dans les autres modes), et débloque des partenariats plus forts.
 - **Vente massive** : les ventes du créateur sont cumulées sur 60 s (12 h en temps réel), donc découper la vente ne trompe pas la banque.
 - **Saisie à 100 de suspicion** : elle touche le solde, les cryptos et les jetons, jamais le coffre.
 - **Braquage** : seuls les coffres des bots peuvent être braqués.
@@ -93,11 +98,11 @@ Parties de 8 bots, places et effectifs tournants :
 
 | Mode | Parties | Légale | Filou | Mixte | Score médian |
 |---|---|---|---|---|---|
-| Rapide | 1000 | 33,2 % | 24,3 % | 42,5 % | environ 4800 € |
-| Semaine | 500 | 31,8 % | 22,0 % | 46,2 % | environ 22 500 € |
-| Infini, après 21 jours | 80 | 40,0 % | 30,0 % | 30,0 % | environ 8,2 M€ |
+| Rapide | 1000 | 30 % | 28,6 % | 41,4 % | environ 4800 € |
+| Semaine | 1000 | 27,4 % | 28,1 % | 44,5 % | environ 20 000 € |
+| Carrière, après 21 jours | 60 | 43,3 % | 26,7 % | 30 % | environ 8 M€ |
 
-Dans Semaine et Infini, les bots distancés par le joueur accélèrent (`bots.chase`), pour que la course reste serrée. Avec 12 parties Semaine par profil de joueur automatique : 3 visites par jour sans boulot, 0 % de victoires ; 3 visites avec boulots et rue, 42 % ; 8 visites avec boulots et rue, 100 %.
+Dans Semaine et Carrière, les bots distancés par le joueur accélèrent (`bots.chase`), pour que la course reste serrée.
 
 Ces chiffres comparent des bots entre eux. Ils ne mesurent pas la difficulté pour un humain.
 

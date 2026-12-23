@@ -3,7 +3,7 @@ import { STATE_VERSION, type GameState } from '../engine';
 
 /** Une partie enregistrée. `startedAt` fait le lien entre les battements et l'heure réelle. */
 export interface Save { game: GameState; startedAt: number; savedAt: number }
-export const MODES: Mode[] = ['semaine', 'infini', 'rapide'];
+export const MODES: Mode[] = ['infini', 'semaine', 'rapide'];
 
 // Les clés gardent l'ancien nom du jeu : les changer effacerait les parties en cours.
 const key = (mode: Mode) => `bug-bancaire/partie/${mode}`;
@@ -20,12 +20,27 @@ export const load = (mode: Mode): Save | null => safe(() => {
   const x = JSON.parse(localStorage.getItem(key(mode)) ?? 'null') as Save | null;
   if (x?.game?.version === 2) upgrade(x.game);
   if (x?.game?.version === 3) upgradeCrowd(x.game);
+  if (x?.game?.version === 4) upgradeCompanies(x.game);
   return x && x.game?.version === STATE_VERSION && x.game.mode === mode ? x : null;
 }, null);
 
+/** Ajoute les entreprises, le rachat de la banque et le salon des coins. */
+function upgradeCompanies(g: GameState): void {
+  g.version = STATE_VERSION;
+  g.bank = { percent: 0, spent: 0, boughtAt: -1e6 };
+  g.nextCompanyId = 1;
+  for (const c of g.coins) {
+    Object.assign(c, { wish: 0, wishUntil: 0, lastTheme: -1, question: null, nextQuestionAt: g.t + 2, asked: [], lastLive: -1e6, burned: 0, lastPost: -1e6 });
+    // Un coin que plus personne n'achetait retrouve un public.
+    c.audience = Math.max(c.audience, 700);
+    c.orders = c.orders.map((o, i) => ({ ...o, id: i + 1 }));
+  }
+  for (const p of g.players) { p.companies = []; p.stats = { ...p.stats, founded: 0 }; }
+}
+
 /** Ajoute le casino, les difficultés et les petits acheteurs. Un coin déjà lancé reçoit son premier public. */
 function upgradeCrowd(g: GameState): void {
-  g.version = STATE_VERSION;
+  g.version = 4;
   g.casino = { reels: [4, 4, 4], numbers: [], hand: null };
   if (g.duel) g.duel.tier = 1;
   for (const c of g.coins) { c.audience = BALANCES[g.mode].coin.crowd.on ? 200 : 0; c.crowd = { tokens: 0, euros: 0 }; c.orders = []; c.lastPartner = -1e6; }

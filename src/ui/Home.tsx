@@ -7,7 +7,7 @@ import type { Slots } from './useGame';
 
 const TEXT: Record<Mode, [string, string]> = {
   semaine: ['Semaine', 'Sept vrais jours, la partie continue appli fermée'],
-  infini: ['Infini', 'Sans fin, avec un contrôle de la banque tous les 3 jours'],
+  infini: ['Carrière', 'Monte des sociétés jusqu’à racheter la banque. Compte plusieurs mois'],
   rapide: ['Rapide', 'La semaine en 10 minutes, sans mini-jeux'],
 };
 
@@ -15,7 +15,7 @@ function status(g: GameState): string {
   if (g.finished) return 'Terminée';
   const c = clock(g, g.t);
   if (!rules(g).realTime) return `${c.dayName} ${c.label}`;
-  return g.total === null ? `Jour ${c.day + 1}, palier ${g.control?.stage ?? 1}` : `Jour ${c.day + 1} sur 7`;
+  return g.total === null ? `Jour ${c.day + 1}, ${g.bank.percent} % de la banque` : `Jour ${c.day + 1} sur 7`;
 }
 
 export function Home({ slots, badges, onStart, onResume, onBadges }: { slots: Slots; badges: string[]; onStart: (m: Mode, seed: string) => void; onResume: (m: Mode) => void; onBadges: () => void }) {

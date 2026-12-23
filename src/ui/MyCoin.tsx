@@ -1,15 +1,19 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { rules } from '../config/balance';
-import { BOT_COINS, clock, creatorSoldShare, HUMAN, poolPrice, quoteCoinSell, realEuros, wouldDump, type Action, type GameState } from '../engine';
+import { BOT_COINS, creatorSoldShare, crowdAppetite, HUMAN, poolPrice, QUESTIONS, quoteCoinSell, THEMES, WISHES, wouldDump, type Action, type Coin, type GameState, type Outcome } from '../engine';
 import { PriceChart } from './Chart';
+import { Direct } from './Direct';
 import { euros, price, span } from './format';
 import { TradePanel } from './TradePanel';
 
 const EMOJIS = ['🐸', '🥐', '🐙', '🦄', '🧦', '🚽', '🍟', '🐐', '👽', '💅', '🧻', '🌭'];
 
-export function MyCoin({ game, act, frozen }: { game: GameState; act: (a: Action) => boolean; frozen: boolean }) {
+interface Props { game: GameState; act: (a: Action) => boolean; quiet: (a: Action) => Outcome | null; frozen: boolean }
+
+export function MyCoin({ game, act, frozen, quiet }: Props) {
   const coin = game.coins.find((c) => c.id === HUMAN);
-  return coin ? <Dashboard game={game} act={act} frozen={frozen} /> : <Creator game={game} act={act} frozen={frozen} />;
+  return coin ? <Dashboard game={game} act={act} frozen={frozen} quiet={quiet} /> : <Creator game={game} act={act} frozen={frozen} />;
 }
 
 function Creator({ game, act, frozen }: { game: GameState; act: (a: Action) => boolean; frozen: boolean }) {
@@ -36,11 +40,38 @@ function Creator({ game, act, frozen }: { game: GameState; act: (a: Action) => b
   );
 }
 
-function Dashboard({ game, act, frozen }: { game: GameState; act: (a: Action) => boolean; frozen: boolean }) {
+/** Les ordres d'un battement arrivent ensemble du moteur : on les égrène pour voir vivre le marché. */
+function Orders({ coin }: { coin: Coin }) {
+  const [seen, setSeen] = useState(() => coin.orders[coin.orders.length - 1]?.id ?? 0);
+  const last = coin.orders[coin.orders.length - 1]?.id ?? 0;
+  useEffect(() => {
+    if (seen >= last) return;
+    const id = setTimeout(() => setSeen(Math.max(seen + 1, last - 5)), 900 + Math.random() * 1600);
+    return () => clearTimeout(id);
+  }, [seen, last]);
+  const shown = coin.orders.filter((o) => o.id <= seen).slice(-5).reverse();
+  if (!shown.length) return <p className="quiet">Les premiers ordres arrivent.</p>;
+  return <ul className="orders">{shown.map((o) => <li key={o.id}><span>{o.who}</span><b className={o.euros > 0 ? 'up' : 'down'}>{o.euros > 0 ? 'achète' : 'vend'} {euros(Math.max(1, Math.abs(o.euros)))}</b></li>)}</ul>;
+}
+
+/** Dit en clair pourquoi le public achète, attend ou vend. */
+function verdict(game: GameState, coin: Coin): { title: string; advice: string; tone: string } {
+  const want = crowdAppetite(game, coin);
+  const gap = want - coin.crowd.euros;
+  const reputation = game.players[HUMAN].reputation;
+  const weak = coin.audience < 1000 ? 'Peu de gens connaissent ton coin : fais une pub ou un direct.' : coin.hype < 35 ? 'La hype est basse : publie, réponds, passe en direct.' : reputation < 45 ? 'Ta réputation fait hésiter : évite de tricher et réponds honnêtement.' : 'Tout est bon, garde le rythme.';
+  if (coin.dumped) return { title: 'Plus personne n’achète', advice: 'Tu as tout vendu d’un coup, le public est parti pour de bon.', tone: 'down' };
+  if (gap > 12) return { title: `Ça achète : encore ${euros(gap)} prêts à entrer`, advice: weak, tone: 'up' };
+  if (gap < -12) return { title: `Ça vend : ${euros(-gap)} veulent sortir`, advice: weak, tone: 'down' };
+  return { title: 'Ça s’équilibre : autant d’achats que de ventes', advice: weak, tone: '' };
+}
+
+function Dashboard({ game, act, frozen, quiet }: Props) {
   const { coin: C, hype: H, suspicion: S, tickSeconds, reputation: P } = rules(game);
   const lasts = (ticks: number) => span(ticks * tickSeconds);
   const me = game.players[HUMAN];
   const coin = game.coins.find((c) => c.id === HUMAN)!;
+  const [live, setLive] = useState(false);
   const pos = me.tokens[HUMAN];
   const holders = game.players.filter((p) => p.id !== HUMAN && p.tokens[HUMAN]).length;
   const left = Math.max(0, C.dumpThreshold - creatorSoldShare(game, coin));
@@ -48,6 +79,10 @@ function Dashboard({ game, act, frozen }: { game: GameState; act: (a: Action) =>
   const partnerWait = wait(coin.lastPartner, H.partnerCooldown);
   const postWait = wait(coin.lastPost, H.post.cooldown);
   const rumorWait = wait(coin.lastRumor, H.rumor.cooldown);
+  const liveWait = wait(coin.lastLive, C.talk.liveCooldown);
+  const v = verdict(game, coin);
+  const question = QUESTIONS.find((q) => q.id === coin.question);
+  const burn = Math.floor(Math.max(10, me.cash * 0.1));
   return (
     <>
       <section className="quote">
@@ -56,33 +91,45 @@ function Dashboard({ game, act, frozen }: { game: GameState; act: (a: Action) =>
           <div className="now"><strong>{price(poolPrice(coin))}</strong></div>
         </div>
         <PriceChart game={game} item={coin} current={poolPrice(coin)} label={coin.name} />
-        <dl className="facts">
-          <div><dt>Hype</dt><dd>{Math.round(coin.hype)}</dd></div>
-          {C.crowd.on ? <div><dt>Placés par le public</dt><dd>{euros(coin.crowd.euros)}</dd></div> : <div><dt>Bots acheteurs</dt><dd>{holders}</dd></div>}
-          <div><dt>Dans la réserve</dt><dd>{euros(realEuros(coin))}</dd></div>
+        <p className="mood"><b className={v.tone}>{v.title}</b>{v.advice}</p>
+        <dl className="meters">
+          {([['Public', Math.round(coin.audience).toLocaleString('fr-FR'), Math.min(100, Math.sqrt(coin.audience / 5000) * 100)], ['Hype', String(Math.round(coin.hype)), coin.hype], ['Réputation', String(Math.round(me.reputation)), me.reputation]] as const).map(([n, t, w]) => <div key={n}><dt>{n}</dt><dd>{t}</dd><div className="gauge"><i style={{ width: `${w}%` }} /></div></div>)}
         </dl>
+        <Orders coin={coin} />
+        <p className="quiet">Le public a {euros(coin.crowd.euros)} dans ton coin{holders > 0 && `, et ${holders} rival${holders > 1 ? 's' : ''} en ${holders > 1 ? 'ont' : 'a'}`}.</p>
+      </section>
+      {question && (
+        <section className="ask"><h2>{question.who}</h2><p>« {question.text} »</p>
+          <div>{question.answers.map(([label], i) => <button key={label} disabled={frozen} onClick={() => act({ type: 'answer', choice: i })}>{label}</button>)}</div></section>
+      )}
+      <section>
+        <h2>Publier</h2>
+        <p className="quiet">{postWait ? `Prochain post dans ${lasts(postWait)}. ` : ''}{WISHES[coin.wish]}{coin.lastTheme === coin.wish && ', mais tu viens d’en faire un'}.</p>
+        <div className="themes">{THEMES.map((n, i) => <button key={n} className={i === coin.wish ? 'primary' : ''} disabled={frozen || postWait > 0} onClick={() => act({ type: 'post', theme: i })}>{n}</button>)}</div>
+        <button className="golive" disabled={frozen || liveWait > 0} onClick={() => setLive(true)}>{liveWait ? `Direct possible dans ${lasts(liveWait)}` : 'Passer en direct'}</button>
+      </section>
+      <section>
+        <h2>Vendre et racheter</h2>
         <TradePanel cash={me.cash} value={pos ? quoteCoinSell(coin, pos.qty) : 0} cost={pos?.cost ?? 0} disabled={frozen}
           onBuy={(e) => act({ type: 'buyCoin', coin: HUMAN, euros: e })}
           onSell={(fraction) => act({ type: 'sellCoin', coin: HUMAN, fraction })}
           sellNote={(f) => (wouldDump(game, coin, f) ? `+${S.dump} suspicion` : null)} />
         {pos && <p className="quiet">Encore {Math.round(left * 100)} % vendables sans alerte. Remis à zéro après {lasts(C.dumpWindow)}.</p>}
+        <button className="burn" disabled={frozen || me.cash < burn} onClick={() => act({ type: 'burn', euros: burn })}>Détruire {euros(burn)} de jetons<small>Fait monter le prix et la hype, l’argent est perdu</small></button>
       </section>
-      {coin.orders.length > 0 && <section><h2>Derniers ordres</h2><ul className="orders">{[...coin.orders].reverse().slice(0, 6).map((o, i) => <li key={`${o.t}-${i}`}><span>{o.who}</span><b className={o.euros > 0 ? 'up' : 'down'}>{o.euros > 0 ? 'achète' : 'vend'} {euros(Math.abs(o.euros))}</b><time>{clock(game, o.t).label}</time></li>)}</ul></section>}
       <section>
         <h2>Publicité</h2>
-        {C.crowd.on && <p className="quiet">Le public achète selon la hype et ta réputation, puis revend quand la hype retombe. Une pub peut faire un flop.</p>}
         <ul className="deals">
-          <li><button disabled={frozen || postWait > 0} onClick={() => act({ type: 'post' })}>
-            <span><b>Publier un post</b><small>Hype +{H.post.hype}, réputation +{H.post.reputation}</small></span><em>{postWait ? lasts(postWait) : 'Gratuit'}</em></button></li>
           {H.partners.map((d, tier) => {
             const locked = me.reputation < d.minReputation;
             return <li key={d.name}><button disabled={frozen || locked || partnerWait > 0 || me.cash < d.cost} onClick={() => act({ type: 'partner', tier })}>
-              <span><b>{d.name}</b><small>{locked ? `Réputation ${d.minReputation} requise, tu as ${Math.round(me.reputation)}` : C.crowd.on ? `Environ ${Math.round((d.audience * (C.crowd.luckMin + C.crowd.luckMax)) / 200) * 100} personnes, hype +${d.hype}` : `Partenariat, hype +${d.hype}`}</small></span><em>{!locked && partnerWait ? lasts(partnerWait) : euros(d.cost)}</em></button></li>;
+              <span><b>{d.name}</b><small>{locked ? `Réputation ${d.minReputation} requise, tu as ${Math.round(me.reputation)}` : `Environ ${Math.round(d.audience / 100) * 100} personnes, hype +${d.hype}`}</small></span><em>{!locked && partnerWait ? lasts(partnerWait) : euros(d.cost)}</em></button></li>;
           })}
           <li><button className="shady" disabled={frozen || rumorWait > 0} onClick={() => act({ type: 'rumor' })}>
-            <span><b>Lancer une fausse rumeur</b><small>Hype +{H.rumor.hype}, réputation {P.rumor}</small></span><em>{rumorWait ? lasts(rumorWait) : `+${S.rumor} suspicion`}</em></button></li>
+            <span><b>Fausse rumeur</b><small>Hype +{H.rumor.hype}, réputation {P.rumor}</small></span><em>{rumorWait ? lasts(rumorWait) : `+${S.rumor} suspicion`}</em></button></li>
         </ul>
       </section>
+      {live && createPortal(<Direct emoji={coin.emoji} onClose={() => setLive(false)} onEnd={(score) => quiet({ type: 'live', score })?.message ?? ''} />, document.querySelector('.app.play') ?? document.body)}
     </>
   );
 }

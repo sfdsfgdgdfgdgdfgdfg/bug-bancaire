@@ -6,6 +6,7 @@ import { AbsenceSummary } from './Absence';
 import { Badges } from './Badges';
 import { BugAlert, bugText } from './BugAlert';
 import { Casino } from './Casino';
+import { Companies } from './Companies';
 import { Empire } from './Empire';
 import { End } from './End';
 import { Face } from './Face';
@@ -22,7 +23,7 @@ import { Todo } from './Todo';
 import { Tutorial } from './Tutorial';
 import { useGame } from './useGame';
 
-const TABS = [['rue', 'Ma rue'], ['afaire', 'À faire'], ['marche', 'Marché'], ['coin', 'Mon coin'], ['empire', 'Empire'], ['classement', 'Classement']] as const;
+const TABS = [['rue', 'Ma rue'], ['afaire', 'À faire'], ['marche', 'Marché'], ['coin', 'Mon coin'], ['empire', 'Boutiques'], ['societes', 'Entreprise'], ['classement', 'Rangs']] as const;
 export type Tab = (typeof TABS)[number][0];
 
 export function App() {
@@ -115,8 +116,9 @@ export function App() {
         {tab === 'afaire' && long && <Todo game={game} act={act} frozen={blocked} />}
         {tab === 'marche' && long && <div className="switch" role="group" aria-label="Rubrique du marché"><button aria-pressed={market === 'cryptos'} onClick={() => setMarket('cryptos')}>Cryptos</button><button aria-pressed={market === 'coin'} onClick={() => setMarket('coin')}>Mon coin</button></div>}
         {(tab === 'marche' || (tab === 'afaire' && !long)) && !(long && market === 'coin') && <Market key={pick} game={game} act={act} frozen={blocked} start={pick} />}
-        {(tab === 'coin' || (tab === 'marche' && long && market === 'coin')) && <MyCoin game={game} act={act} frozen={blocked} />}
+        {(tab === 'coin' || (tab === 'marche' && long && market === 'coin')) && <MyCoin game={game} act={act} frozen={blocked} quiet={quiet} />}
         {tab === 'empire' && <Empire game={game} act={act} frozen={blocked} />}
+        {tab === 'societes' && long && <Companies game={game} act={act} frozen={blocked} />}
         {tab === 'classement' && <Ranking game={game} act={act} frozen={blocked} heist={long ? (target) => setSession({ kind: 'heist', target }) : undefined} />}
       </main>
 
@@ -125,8 +127,8 @@ export function App() {
         {bug && bugOpen && !frozen && !paused && !absence && !tuto ? <BugAlert key={bugKey} game={game} bug={bug} act={act} onIgnore={() => { setIgnored(bugKey); setOpened(''); }} />
           : tuto && <Tutorial long={long} paused={paused} setTab={setTab} onFocus={setFocus} onDone={endTuto} />}
       </div>
-      <nav aria-label="Rubriques" className={long ? 'five' : ''}>
-        {TABS.filter(([id]) => (long ? id !== 'coin' : id !== 'afaire' && id !== 'rue')).map(([id, label]) => (
+      <nav aria-label="Rubriques" className={long ? 'six' : ''}>
+        {TABS.filter(([id]) => (long ? id !== 'coin' : !['afaire', 'rue', 'societes'].includes(id))).map(([id, label]) => (
           <button key={id} aria-current={tab === id ? 'page' : undefined} className={focus === id ? 'focus' : ''} onClick={() => setTab(id)}>
             <TabIcon name={id} />{(id === 'afaire' ? count : id === 'rue' ? alerts : 0) > 0 && <mark>{id === 'afaire' ? count : alerts}<span className="sr"> en attente</span></mark>}{label}
           </button>

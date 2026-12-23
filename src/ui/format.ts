@@ -1,7 +1,11 @@
 const whole = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 });
 /** Arrondi vers le bas : on n'affiche jamais plus que ce que l'on possède. */
-export const euros = (n: number) => `${whole.format(n < 0 ? Math.ceil(n) : Math.floor(n + 1e-6))} €`;
-export const signed = (n: number) => `${n >= 0 ? '+' : '−'}${whole.format(Math.abs(Math.round(n)))} €`;
+export function euros(n: number): string {
+  const big = Math.abs(n) >= 1e9 ? [1e9, 'Md€'] as const : Math.abs(n) >= 1e6 ? [1e6, 'M€'] as const : null;
+  if (big) return `${(Math.trunc((n / big[0]) * 100) / 100).toLocaleString('fr-FR', { maximumFractionDigits: 2 })}\u00a0${big[1]}`;
+  return `${whole.format(n < 0 ? Math.ceil(n) : Math.floor(n + 1e-6))}\u00a0€`;
+}
+export const signed = (n: number) => `${n >= 0 ? '+' : '−'}${euros(Math.abs(Math.round(n)))}`;
 export const percent = (n: number) => `${n >= 0 ? '+' : '−'}${Math.abs(n * 100).toFixed(1).replace('.', ',')} %`;
 export function price(n: number): string {
   const digits = n >= 100 ? 0 : n >= 1 ? 2 : n >= 0.01 ? 4 : 6;

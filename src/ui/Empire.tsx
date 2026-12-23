@@ -1,6 +1,6 @@
 import { rules } from '../config/balance';
 import {
-  buildTicks, businessIncome, businessPrice, businessSpec, countOf, customerFactor, dailyIncome, HUMAN, levelFactor, nextUpgrade, upgradePrice, upgradeTicks,
+  buildTicks, businessIncome, businessPrice, businessSpec, countOf, customerFactor, HUMAN, levelFactor, nextUpgrade, shopIncome, upgradePrice, upgradeTicks,
   vaultCapacity, vaultRoom, workSlots, type Action, type GameState,
 } from '../engine';
 import { euros, percent, span } from './format';
@@ -44,8 +44,8 @@ export function Empire({ game, act, frozen }: { game: GameState; act: (a: Action
         </section>
       )}
       <section>
-        <h2>Business</h2>
-        <p className="quiet">Tu gagnes <b>{euros(dailyIncome(game, me))}</b> par jour. Réputation {Math.round(me.reputation)} sur 100 : {Math.abs(effect) < 0.005 ? 'aucun effet sur tes revenus' : `${percent(effect)} de clients`}.</p>
+        <h2>Boutiques</h2>
+        <p className="quiet">Tu gagnes <b>{euros(shopIncome(game, me))}</b> par jour. Réputation {Math.round(me.reputation)} sur 100 : {Math.abs(effect) < 0.005 ? 'aucun effet sur tes revenus' : `${percent(effect)} de clients`}.</p>
         <ul className="shops">
           {R.businesses.map((b) => {
             const cost = businessPrice(game, me, b.id);

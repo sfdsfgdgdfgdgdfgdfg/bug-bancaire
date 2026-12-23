@@ -14,7 +14,7 @@ export function End({ game, onReplay, onHome }: { game: GameState; onReplay: (se
   return (
     <div className="end">
       <header>
-        <p>{game.total === null ? `Jour ${clock(game, game.t).day + 1}, palier ${game.control?.stage}. Partie arrêtée.` : `${clock(game, game.t).dayName}, 20 h. Le bug est corrigé.`}</p>
+        <p>{game.bank.percent >= 100 ? `Jour ${clock(game, game.t).day + 1}. La banque est à toi.` : game.total === null ? `Jour ${clock(game, game.t).day + 1}, ${game.bank.percent} % de la banque. Partie arrêtée.` : `${clock(game, game.t).dayName}, 20 h. Le bug est corrigé.`}</p>
         <h1>{euros(score(me))}</h1>
         <p>{game.total === null ? 'de patrimoine' : 'à l’abri'}, {rank === 1 ? '1re' : `${rank}e`} place sur 8</p>
         <h2>{endTitle(game, me)}</h2>

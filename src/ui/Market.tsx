@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { rules } from '../config/balance';
-import { HUMAN, cryptoSpec, poolPrice, quoteCoinSell, type Action, type GameState } from '../engine';
+import { cryptoRoom, HUMAN, cryptoSpec, poolPrice, quoteCoinSell, type Action, type GameState } from '../engine';
 import { PriceChart, Spark } from './Chart';
 import { percent, price, span } from './format';
 import { TradePanel } from './TradePanel';
@@ -36,7 +36,7 @@ export function Market({ game, act, frozen, start }: { game: GameState; act: (a:
         </div>
         <PriceChart game={game} item={item.src} current={item.price} label={item.name} />
         <TradePanel key={selected} cash={me.cash} value={value} cost={pos?.cost ?? 0} disabled={frozen}
-          onBuy={(e) => act(coin ? { type: 'buyCoin', coin: coin.id, euros: e } : { type: 'buyCrypto', crypto: crypto.id, euros: e })}
+          max={coin ? undefined : cryptoRoom(game, me, crypto.id)} onBuy={(e) => act(coin ? { type: 'buyCoin', coin: coin.id, euros: e } : { type: 'buyCrypto', crypto: crypto.id, euros: e })}
           onSell={(fraction) => act(coin ? { type: 'sellCoin', coin: coin.id, fraction } : { type: 'sellCrypto', crypto: crypto.id, fraction })} />
       </section>
 
