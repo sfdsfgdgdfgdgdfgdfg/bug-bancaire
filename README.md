@@ -12,7 +12,21 @@ Argent 100 % fictif : aucune vraie crypto, aucun paiement, aucun compte, aucun s
 | **Infini** | Aucune fin | Contrôle de la banque tous les 3 jours, paliers, retraits du coffre avec 10 % de frais, score selon le patrimoine |
 | **Rapide** | Environ 10 minutes | La partie d'origine : 3 business, ni chantier, ni événement, ni mission |
 
-Une partie par mode peut être en cours. Semaine et Infini partagent 8 business avec temps de construction et 3 améliorations, 21 événements à choix, 3 missions par jour et le dépôt automatique. Les 32 succès sont gardés d'une partie à l'autre.
+Une partie par mode peut être en cours. Les 42 succès sont gardés d'une partie à l'autre.
+
+## Quoi faire dans Semaine et Infini
+
+- **Ma rue** : tes business prennent vie et des passants défilent en continu. Tape-les pour leurs pourboires, enchaîne les séries, évite les inspecteurs.
+- **6 petits boulots** jouables à l'infini : chasse aux bugs, coup de feu au kebab, faux billets, livraison, trading éclair, code du coffre. Ils paient, donnent de l'expérience et accélèrent les chantiers.
+- **Niveaux** : chaque niveau donne un atout à choisir parmi trois (13 atouts en tout).
+- **Duels** : les bots te défient sur un boulot, avec une mise.
+- **Gros coup** : braquer un bot se joue en trois manches, et l'adresse compte.
+- **Collection** : 36 objets en 6 séries, chaque série complète augmente les revenus.
+- **Flash info** : une crypto va bouger dans les minutes qui viennent. C'est vrai environ deux fois sur trois.
+- **33 événements à choix**, toutes les 20 à 50 minutes, et 3 missions remplacées dès qu'elles sont réussies.
+- **8 business** à construire (1 minute à 5 heures) et à améliorer 3 fois, avec dépôt automatique.
+
+Tout ce qui se joue reste possible sans limite. Après 10 boulots ou 200 pourboires dans la journée, la paie baisse, l'expérience non.
 
 ## Lancer le jeu
 
@@ -40,6 +54,8 @@ npm run dev
 - `src/config/balance.ts` : tous les réglages, un bloc par mode.
 - `src/engine/eventsContent.ts` : les événements à choix, en données. En ajouter un se fait ici.
 - `src/engine/achievements.ts` et `missions.ts` : succès et missions.
+- `src/engine/life.ts`, `levels.ts`, `items.ts` : boulots, rue, duels, flash info, niveaux et collection.
+- `src/ui/jeux` : les six mini-jeux. Chacun reçoit `onEnd(score)`, de 0 à 100, et le moteur décide seul de la paie.
 - `src/engine` : le moteur, sans React ni navigateur. `newGame({ seed })`, `tick(état)` et `applyAction(état, joueur, action)` renvoient un nouvel état et ne modifient jamais celui reçu. L'état est du JSON pur.
 - `src/ui` : l'interface React. `useGame.ts` tient l'horloge et la sauvegarde.
 - `scripts/simulate.ts` : la simulation.
@@ -75,14 +91,17 @@ Parties de 8 bots, places et effectifs tournants :
 | Mode | Parties | Légale | Filou | Mixte | Score médian |
 |---|---|---|---|---|---|
 | Rapide | 1000 | 33,2 % | 24,3 % | 42,5 % | environ 4800 € |
-| Semaine | 1000 | 30,8 % | 28,0 % | 41,2 % | environ 20 700 € |
-| Infini, après 21 jours | 200 | 43,5 % | 25,5 % | 31,0 % | environ 8,9 M€ |
+| Semaine | 500 | 33,2 % | 27,4 % | 39,4 % | environ 22 500 € |
+| Infini, après 21 jours | 80 | 40,0 % | 36,3 % | 23,8 % | environ 9,2 M€ |
+
+Dans Semaine et Infini, les bots distancés par le joueur accélèrent (`bots.chase`), pour que la course reste serrée. Avec 14 parties Semaine par profil de joueur automatique : 3 visites par jour sans boulot, 7 % de victoires ; 3 visites avec boulots et rue, 36 % ; 8 visites avec boulots et rue, 93 %.
 
 Ces chiffres comparent des bots entre eux. Ils ne mesurent pas la difficulté pour un humain.
 
 ## Limites connues
 
 - Pas de notification quand un chantier se termine : il faudrait un serveur.
+- Le score des mini-jeux vient de l'interface. Le moteur le borne, mais un serveur devrait le vérifier avant tout classement en ligne.
 - Une partie reste sur l'appareil et le navigateur où elle a commencé. Effacer les données du site l'efface.
 - Avancer l'horloge de l'appareil fait avancer la partie.
 - Lors d'un changement d'heure, la fin d'une partie Semaine se décale d'une heure.

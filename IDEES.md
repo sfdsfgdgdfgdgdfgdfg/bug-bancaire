@@ -13,4 +13,6 @@ Rien de ce qui suit n'est codé. C'est une réserve pour plus tard.
 - Sauvegarde exportable pour changer d'appareil.
 - Employés recrutables, avec leurs problèmes.
 - Événements qui s'enchaînent en petites histoires.
+- Mini-jeux propres à chaque business, et niveaux de difficulté pour les boulots.
+- Classement des records de mini-jeux entre amis (demande un serveur).
 - Personnages de départ, avec un avantage et un défaut.
