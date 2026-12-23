@@ -11,10 +11,10 @@ export const BALANCE = {
   cryptos: [
     { id: 'dodo', name: 'EuroDodo', symbol: 'DODO', kind: 'stable', price: 1, drift: 0.00012, vol: 0.0006, trend: 0 },
     { id: 'pantoufle', name: 'Pantoufle', symbol: 'PTF', kind: 'stable', price: 10, drift: 0.00018, vol: 0.0011, trend: 0 },
-    { id: 'quiche', name: 'Bitquiche', symbol: 'BQC', kind: 'classique', price: 420, drift: 0.0001, vol: 0.005, trend: 0.0026 },
-    { id: 'nouille', name: 'Éthernouille', symbol: 'ETN', kind: 'classique', price: 38, drift: 0.0001, vol: 0.0062, trend: 0.0031 },
-    { id: 'goeland', name: 'Turbogoéland', symbol: 'TGL', kind: 'volatile', price: 2.4, drift: 0, vol: 0.013, trend: 0.0062 },
-    { id: 'chaos', name: 'Chaosette', symbol: 'CHO', kind: 'volatile', price: 0.08, drift: 0, vol: 0.017, trend: 0.0078 },
+    { id: 'quiche', name: 'Bitquiche', symbol: 'BQC', kind: 'classique', price: 420, drift: 0.0001, vol: 0.0065, trend: 0.0052 },
+    { id: 'nouille', name: 'Éthernouille', symbol: 'ETN', kind: 'classique', price: 38, drift: 0.0001, vol: 0.008, trend: 0.0062 },
+    { id: 'goeland', name: 'Turbogoéland', symbol: 'TGL', kind: 'volatile', price: 2.4, drift: 0, vol: 0.018, trend: 0.0105 },
+    { id: 'chaos', name: 'Chaosette', symbol: 'CHO', kind: 'volatile', price: 0.08, drift: 0, vol: 0.023, trend: 0.0125 },
   ],
   market: { regimeMin: 18, regimeMax: 45, stablePull: 0.15, floorRatio: 0.02 },
 
@@ -42,10 +42,12 @@ export const BALANCE = {
   },
 
   businesses: [
-    { id: 'atm', name: 'Distributeur', price: 300, income: 60, capacity: 500, marketLinked: false },
-    { id: 'kebab', name: 'Kebab', price: 1500, income: 350, capacity: 3000, marketLinked: false },
-    { id: 'farm', name: 'Ferme de minage', price: 6000, income: 1500, capacity: 12000, marketLinked: true },
+    { id: 'atm', name: 'Distributeur', price: 300, income: 150, capacity: 500, marketLinked: false },
+    { id: 'kebab', name: 'Kebab', price: 1500, income: 950, capacity: 3000, marketLinked: false },
+    { id: 'farm', name: 'Ferme de minage', price: 3500, income: 3000, capacity: 8000, marketLinked: true },
   ],
+  /** Chaque exemplaire déjà possédé renchérit le suivant (même business) de cette part. Évite d'empiler sans réfléchir. */
+  businessPriceGrowth: 0.4,
   farm: { minFactor: 0.4, maxFactor: 2 },
 
   suspicion: {
@@ -53,14 +55,18 @@ export const BALANCE = {
     freezeSeconds: 30, seizure: 0.4, afterFreeze: 40,
   },
 
-  reputation: { cleanDay: 5, business: 2, bug: -3, trap: -6, rumor: -8, dump: -40, rob: -12, freeze: -10 },
+  reputation: {
+    /** Effet sur les clients des business : revenu x (1 ± bonus) entre 0 et 100 de réputation, neutre à 50. */
+    incomeBonus: 0.44,
+    cleanDay: 10, business: 2, bug: -7, trap: -8, rumor: -8, dump: -40, rob: -8, freeze: -10,
+  },
 
-  rob: { success: 0.55, lootRatio: 0.2, lootMax: 2500, fineRatio: 0.12, cooldown: 60, minVault: 200 },
+  rob: { success: 0.6, lootRatio: 0.35, lootMax: 2500, fineRatio: 0.12, cooldown: 60, minVault: 200 },
 
   bugs: {
     perDayMin: 1, perDayMax: 2, durationMin: 10, durationMax: 15,
     firstAt: 45, marginEnd: 22, trapChance: 0.27,
-    discount: 0.5, doubleMaxBonus: 1500, swapMaxGain: 2000,
+    discount: 0.65, doubleMaxBonus: 500, swapMaxGain: 500,
     /** À partir de ce jour (1 à 7), la ferme peut être bradée. */
     farmFromDay: 4,
   },
@@ -73,11 +79,17 @@ export const BALANCE = {
     launchFrom: 25, launchTo: 230,
     /** Début du repli vers le coffre, en secondes avant la fin. */
     exitMin: 35, exitMax: 125,
-    coinAppetite: 0.2, coinStakeMin: 0.05, coinStakeMax: 0.14,
+    coinAppetite: 0.3, coinStakeMin: 0.05, coinStakeMax: 0.14,
+    /** Talent à partir duquel un bot économise pour une ferme. */
+    farmDreamers: 0.6,
+    /** Un bot vise un business coûtant jusqu'à tant de fois sa fortune disponible. */
+    reach: 1, reachDreamer: 1.8,
+    /** Chance d'acheter un business abordable à chaque réflexion : base + talent x bonus. */
+    investBase: 0.1, investTalent: 0.25,
     chatterChance: 0.035,
-    trapSpotting: { legale: 1, filou: 0.35, mixte: 0.65 },
-    suspicionLimit: { legale: 0, filou: 125, mixte: 80 },
-    robChance: { legale: 0, filou: 0.06, mixte: 0.025 },
+    trapSpotting: { legale: 1, filou: 0.35, mixte: 0.4 },
+    suspicionLimit: { legale: 0, filou: 100, mixte: 60 },
+    robChance: { legale: 0, filou: 0.1, mixte: 0.006 },
   },
 } as const;
 
