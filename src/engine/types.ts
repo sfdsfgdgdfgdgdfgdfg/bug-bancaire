@@ -39,6 +39,10 @@ export interface Coin {
   lastPost: number;
   lastPartner: number;
   lastRumor: number;
+  /** Petits acheteurs : public touché, jetons détenus et euros placés. */
+  audience: number;
+  crowd: { tokens: number; euros: number };
+  orders: { t: number; who: string; euros: number }[];
 }
 
 export interface Move { t: number; label: string; gain: number }
@@ -57,11 +61,20 @@ export interface Control { nextAt: number; stage: number; goal: number; last: { 
 
 export type JobId = 'chasse' | 'kebab' | 'billets' | 'livraison' | 'eclair' | 'code';
 /** Un bot te défie sur un petit boulot : fais au moins `score` pour empocher `bet`. */
-export interface Duel { bot: number; job: JobId; score: number; bet: number }
+export interface Duel { bot: number; job: JobId; score: number; bet: number; tier: number }
+
+export type RouletteBet = number | 'rouge' | 'noir' | 'pair' | 'impair' | 'd1' | 'd2' | 'd3';
+export type CasinoPlay =
+  | { game: 'slots' | 'deal'; bet: number }
+  | { game: 'roulette'; bet: number; on: RouletteBet }
+  | { game: 'hit' | 'stand' | 'double' };
+/** Main de blackjack. Cartes de 1 (as) à 13 (roi). */
+export interface Hand { bet: number; player: number[]; dealer: number[]; result: 'gagne' | 'perdu' | 'egalite' | 'blackjack' | 'saute' | null }
 /** Annonce sur une crypto. `push` est le vrai mouvement par battement : l'interface ne doit pas le montrer. */
 export interface Flash { crypto: string; up: boolean; push: number; until: number }
 
 export interface Stats {
+  casinoPlays: number; casinoNet: number;
   jobs: number; tips: number; duels: number; duelsLost: number;
   trades: number; bugs: number; traps: number; rumors: number; dumps: number;
   robs: number; robFails: number; freezes: number; stolenFrom: number; income: number;
@@ -79,7 +92,6 @@ export interface BotMind {
 export interface Player {
   id: number;
   name: string;
-  avatar: string;
   strategy: Strategy;
   bot: BotMind | null;
   cash: number;
@@ -101,6 +113,8 @@ export interface Player {
   stats: Stats;
   xp: number;
   perks: Record<string, number>;
+  /** Difficulté la plus haute ouverte pour chaque boulot. */
+  tiers: Partial<Record<JobId, number>>;
   items: Record<string, number>;
 }
 
@@ -149,6 +163,7 @@ export interface GameState {
   /** Atouts proposés au passage de niveau. */
   offer: string[];
   lastJobAt: number;
+  casino: { reels: number[]; numbers: number[]; hand: Hand | null };
   duel: Duel | null;
   nextDuelAt: number;
   flash: Flash | null;
@@ -173,7 +188,8 @@ export type Action =
   | { type: 'autoDeposit'; on: boolean }
   | { type: 'retire' }
   | { type: 'rob'; target: number; /** Adresse montrée pendant le gros coup, de 0 à 100. */ skill?: number }
-  | { type: 'job'; job: JobId; score: number }
+  | { type: 'job'; job: JobId; score: number; tier?: number }
+  | { type: 'casino'; play: CasinoPlay }
   | { type: 'street'; tips: number; vips: number }
   | { type: 'duel'; score: number }
   | { type: 'dodgeDuel' }

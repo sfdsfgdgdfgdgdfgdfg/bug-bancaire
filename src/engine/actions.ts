@@ -1,5 +1,7 @@
 import { rules } from '../config/balance';
 import { newPool, poolPrice, quoteBuy, quoteSell } from './amm';
+import { casinoAction } from './casino';
+import { gainAudience } from './crowd';
 import { chance, say } from './chat';
 import { resolveEvent } from './events';
 import { claimMission } from './missions';
@@ -54,7 +56,7 @@ export function addSuspicion(s: GameState, p: Player, amount: number): void {
   p.frozenUntil = s.t + S.freezeTicks;
   p.stats.freezes++;
   changeReputation(p, rules(s).reputation.freeze);
-  recordMove(s, p, 'Compte gelé et saisie de la banque', -lost);
+  recordMove(s, p, 'Compte gelé et saisie', -lost);
   pushFeed(s, null, `Compte de ${p.name} gelé. ${eur(lost)} saisis.`, 'bad');
   say(s, 'freeze', { who: p.name }, undefined, [p.id]);
 }
@@ -184,7 +186,7 @@ export function performMut(s: GameState, playerId: number, action: Action): Outc
       const coin: Coin = {
         id: p.id, name, emoji: action.emoji, slogan: action.slogan.trim().slice(0, 60), launchedAt: s.t,
         ...newPool(), hype: rules(s).coin.startHype, history: [], long: [], creatorSales: [], dumped: false,
-        lastPost: -1e6, lastPartner: -1e6, lastRumor: -1e6,
+        audience: 0, crowd: { tokens: 0, euros: 0 }, orders: [], lastPost: -1e6, lastPartner: -1e6, lastRumor: -1e6,
       };
       coin.history.push(poolPrice(coin));
       if (rules(s).history.long) coin.long.push(poolPrice(coin));
@@ -192,6 +194,7 @@ export function performMut(s: GameState, playerId: number, action: Action): Outc
       buyCoinFor(p, coin, Math.min(p.cash, rules(s).coin.launchCost));
       coin.history.push(poolPrice(coin));
       pushFeed(s, null, `${p.name} lance ${coin.emoji} ${coin.name}.`, 'info');
+      gainAudience(s, coin, rules(s).coin.crowd.launch);
       say(s, 'launch', { who: p.name, coin: name }, undefined, [p.id]);
       return yes(`${coin.name} est en ligne !`);
     }
@@ -236,12 +239,13 @@ export function performMut(s: GameState, playerId: number, action: Action): Outc
     case 'post': {
       if (!own) return no('Lance d’abord ton coin.');
       const H = rules(s).hype.post;
-      if (s.t < own.lastPost + H.cooldown) return no('Laisse respirer tes abonnés.');
+      if (s.t < own.lastPost + H.cooldown) return no('Attends un peu avant le prochain post.');
       own.lastPost = s.t;
       p.stats.posts++;
       own.hype = clamp(own.hype + H.hype);
       changeReputation(p, H.reputation);
-      return yes(`Post publié. Hype +${H.hype}.`);
+      const bought = gainAudience(s, own, rules(s).coin.crowd.post);
+      return yes(`Post publié, hype +${H.hype}.${bought >= 1 ? ` ${eur(bought)} d’achats.` : ''}`);
     }
     case 'partner': {
       if (!own) return no('Lance d’abord ton coin.');
@@ -255,7 +259,11 @@ export function performMut(s: GameState, playerId: number, action: Action): Outc
       own.hype = clamp(own.hype + deal.hype);
       changeReputation(p, rules(s).hype.partnerReputation);
       pushFeed(s, null, `${deal.name} fait la promo de ${own.emoji} ${own.name}.`, 'info');
-      return yes(`Contrat signé. Hype +${deal.hype}.`);
+      const crowd = rules(s).coin.crowd;
+      if (!crowd.on) return yes(`Contrat signé. Hype +${deal.hype}.`);
+      const luck = crowd.luckMin + (crowd.luckMax - crowd.luckMin) * rand(s.rng, 'actions');
+      const bought = gainAudience(s, own, deal.audience * luck);
+      return yes(`${luck < 0.7 ? 'La pub passe mal' : luck > 1.25 ? 'La pub cartonne' : 'La pub tourne'} : ${eur(bought)} d’achats pour l’instant.`, luck < 0.7 ? 'info' : 'good');
     }
     case 'rumor': {
       if (!own) return no('Lance d’abord ton coin.');
@@ -264,9 +272,10 @@ export function performMut(s: GameState, playerId: number, action: Action): Outc
       own.lastRumor = s.t;
       own.hype = clamp(own.hype + H.hype);
       p.stats.rumors++;
-      pushFeed(s, null, `Rumeur : ${own.emoji} ${own.name} bientôt accepté à la cantine de l’ONU ?`, 'info');
+      pushFeed(s, null, `Rumeur : ${own.emoji} ${own.name} bientôt accepté en supermarché ?`, 'info');
       changeReputation(p, rules(s).reputation.rumor);
       addSuspicion(s, p, rules(s).suspicion.rumor);
+      gainAudience(s, own, rules(s).coin.crowd.rumor);
       return yes(`La rumeur court. Hype +${H.hype}, suspicion +${rules(s).suspicion.rumor}.`, 'bad');
     }
     case 'buyBusiness': {
@@ -321,6 +330,8 @@ export function performMut(s: GameState, playerId: number, action: Action): Outc
       if (!rules(s).realTime) return no('Réservé aux parties en temps réel.');
       p.autoDeposit = action.on;
       return yes(action.on ? 'Tes revenus iront droit au coffre.' : 'Tes revenus restent sur ton compte.', 'info');
+    case 'casino':
+      return p.bot || !rules(s).life.on ? no('Pas dans cette partie.') : casinoAction(s, p, action.play);
     case 'job':
     case 'street':
     case 'duel':
@@ -330,13 +341,13 @@ export function performMut(s: GameState, playerId: number, action: Action): Outc
     case 'retire':
       if (p.bot || s.total !== null) return no('Cette partie a une date de fin.');
       s.finished = true;
-      return yes('Tu quittes la banque la tête haute.', 'info');
+      return yes('Partie arrêtée.', 'info');
     case 'rob': {
       const R = rules(s).rob;
       const target = s.players[action.target];
       // Le coffre de l'humain est garanti inviolable.
       if (!target || target.id === p.id || !target.bot) return no('Cible impossible.');
-      if (s.t < p.lastRob + R.cooldown) return no('Fais-toi oublier un moment.');
+      if (s.t < p.lastRob + R.cooldown) return no('Trop tôt après le dernier braquage.');
       if (target.vault < R.minVault) return no('Ce coffre est presque vide.');
       p.lastRob = s.t;
       // Dans les modes longs, un gros coup se joue : l'adresse compte plus que la chance.

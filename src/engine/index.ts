@@ -12,5 +12,7 @@ export { ACHIEVEMENTS, unlocked } from './achievements';
 export { BOT_COINS, DAY_NAMES } from './content';
 export { ITEMS, SETS, fullSets } from './items';
 export { JOBS, PERKS, levelInfo, levelOf } from './levels';
-export { jobPay, jobTired, robOdds, tipValue, wageOf } from './life';
+export { jobPay, topTier, jobTired, robOdds, tipValue, wageOf } from './life';
 export { rules as rulesOf } from '../config/balance';
+export { crowdAppetite } from './crowd';
+export { handValue, maxBet, RED, REELS, roulettePays, slotPays, TWO_CHERRIES } from './casino';

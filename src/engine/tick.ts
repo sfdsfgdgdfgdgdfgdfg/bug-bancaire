@@ -3,6 +3,7 @@ import { changeReputation, completeWork, recordMove } from './actions';
 import { poolPrice } from './amm';
 import { botTurn } from './bots';
 import { chance, say } from './chat';
+import { crowdTick } from './crowd';
 import { eventsTick } from './events';
 import { flashTick, lifeTick } from './life';
 import { missionsMidnight, missionsTick } from './missions';
@@ -148,6 +149,7 @@ export function tickMut(s: GameState): void {
     if (c.creatorSales.length) c.creatorSales = c.creatorSales.filter((x) => x.t > s.t - R.coin.dumpWindow);
     record(s, c, poolPrice(c));
   }
+  if (R.coin.crowd.on) crowdTick(s);
   if (R.events.queue && !s.players[HUMAN].bot) {
     eventsTick(s);
     missionsTick(s);

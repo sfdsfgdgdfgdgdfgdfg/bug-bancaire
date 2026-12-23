@@ -40,14 +40,16 @@ const RAPIDE = {
     /** Les ventes du créateur sont cumulées sur cette durée pour détecter une vente massive. */
     dumpWindow: 60,
     dumpThreshold: 0.5,
+    /** Petits acheteurs (modes longs). `pace` : chance d'un ordre par battement, puis part de l'écart achetée ou vendue. Public gagné au lancement et par post. Une pub touche entre `luckMin` et `luckMax` fois son public prévu. */
+    crowd: { on: false, pace: 0.45, buy: 0.05, sell: 0.03, panic: 0.35, launch: 70, post: 15, rumor: 450, luckMin: 0.35, luckMax: 1.6 },
   },
 
   hype: {
     post: { hype: 9, reputation: 1, cooldown: 18 },
     partners: [
-      { name: 'Micro-influenceur', cost: 80, hype: 18, minReputation: 0 },
-      { name: 'Club de pétanque pro', cost: 250, hype: 34, minReputation: 60 },
-      { name: 'Star de la télé-réalité', cost: 700, hype: 60, minReputation: 78 },
+      { name: 'Micro-influenceur', cost: 80, hype: 18, audience: 400, minReputation: 0 },
+      { name: 'Club de pétanque pro', cost: 250, hype: 34, audience: 1150, minReputation: 60 },
+      { name: 'Star de la télé-réalité', cost: 700, hype: 60, audience: 3000, minReputation: 78 },
     ],
     partnerCooldown: 45,
     partnerReputation: 2,
@@ -126,6 +128,8 @@ const RAPIDE = {
     on: false,
     /** Paie de base : fixe + part de la fortune. Un score de 60 la paie en entier. */
     wageBase: 25, wageShare: 0.007,
+    /** Difficulté des boulots (facile, normal, dur, infernal) : multiplicateur de paie. Sous `passMark`, rien n'est payé. `unlock` au niveau d'avant ouvre le suivant. */
+    tierPay: [0.4, 1, 1.9, 3.2], passMark: 40, unlock: 70,
     /** Boulots et pourboires payés plein tarif chaque jour, puis à taux réduit. On peut jouer sans limite. */
     fullJobs: 10, fullTips: 200, tiredRate: 0.25,
     tipShare: 0.05,
@@ -157,11 +161,11 @@ const SEMAINE: Balance = {
   // Tendances et agitation étalées sur la journée : une crypto varie autant en un jour réel qu'en un jour de partie rapide.
   cryptos: RAPIDE.cryptos.map((c) => ({ ...c, drift: c.drift / K, trend: c.trend / K, vol: c.vol / Math.sqrt(K) })),
   market: { ...RAPIDE.market, regimeMin: 5 * H, regimeMax: 13 * H, stablePull: RAPIDE.market.stablePull / K },
-  coin: { ...RAPIDE.coin, hypeDecay: RAPIDE.coin.hypeDecay / K, dumpWindow: 12 * H },
+  coin: { ...RAPIDE.coin, hypeDecay: RAPIDE.coin.hypeDecay / K, dumpWindow: 12 * H, crowd: { ...RAPIDE.coin.crowd, on: true } },
   hype: {
     ...RAPIDE.hype,
-    post: { ...RAPIDE.hype.post, cooldown: 4 * H },
-    partnerCooldown: 10 * H,
+    post: { ...RAPIDE.hype.post, cooldown: H },
+    partnerCooldown: 2 * H,
     rumor: { ...RAPIDE.hype.rumor, cooldown: 7 * H },
   },
   businesses: [

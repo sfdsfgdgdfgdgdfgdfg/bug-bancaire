@@ -6,7 +6,7 @@ import { JOBS, levelOf, PERKS } from './levels';
 import { between, pick, rand } from './rng';
 import { perk } from './selectors';
 import { HUMAN } from './state';
-import type { Action, GameState, Outcome, Player } from './types';
+import type { Action, GameState, JobId, Outcome, Player } from './types';
 
 type LifeAction = Extract<Action, { type: 'job' | 'street' | 'duel' | 'dodgeDuel' | 'perk' }>;
 const no = (message: string): Outcome => ({ ok: false, message });
@@ -19,8 +19,10 @@ export function wageOf(s: GameState, p: Player): number {
   return L.wageBase + paceOf(s, p) * L.wageShare;
 }
 export const jobTired = (s: GameState) => s.today.jobs >= rules(s).life.fullJobs;
-export const jobPay = (s: GameState, p: Player, score: number) =>
-  wageOf(s, p) * (score / 60) * (1 + 0.2 * perk(p, 'salaire')) * (jobTired(s) ? rules(s).life.tiredRate : 1);
+/** Difficulté la plus haute ouverte : 0 facile, 1 normal, 2 dur, 3 infernal. */
+export const topTier = (p: Player, job: JobId) => p.tiers[job] ?? 1;
+export const jobPay = (s: GameState, p: Player, score: number, tier = 1) => (score < rules(s).life.passMark ? 0 : 1) *
+  rules(s).life.tierPay[tier] * wageOf(s, p) * (score / 60) * (1 + 0.2 * perk(p, 'salaire')) * (jobTired(s) ? rules(s).life.tiredRate : 1);
 /** Valeur d'un pourboire dans la rue. */
 export const tipValue = (s: GameState, p: Player) =>
   wageOf(s, p) * rules(s).life.tipShare * (1 + 0.5 * perk(p, 'pourboire')) * (s.today.tips >= rules(s).life.fullTips ? rules(s).life.tiredRate : 1);
@@ -35,11 +37,11 @@ function find(s: GameState, p: Player, chance: number): string {
   if (p.items[item.id] > 1) {
     const price = wageOf(s, p) * 0.3;
     p.cash += price;
-    return ` ${item.emoji} en double, revendu ${eur(price)}.`;
+    return ` ${item.name} en double, revendu ${eur(price)}.`;
   }
   const set = SETS.find((x) => x.id === item.set)!;
-  if (set.items.every(([id]) => p.items[id])) return ` ${item.emoji} ${item.name} : collection « ${set.name} » complète, revenus +3 % !`;
-  return ` Objet trouvé : ${item.emoji} ${item.name}.`;
+  if (set.items.every(([id]) => p.items[id])) return ` ${item.name} : collection « ${set.name} » complète, revenus +3 %.`;
+  return ` Trouvé : ${item.name}.`;
 }
 
 /** Fait avancer tous les chantiers. */
@@ -63,15 +65,20 @@ export function lifeAction(s: GameState, p: Player, a: LifeAction): Outcome {
       const job = JOBS.find((j) => j.id === a.job);
       if (!job || levelOf(s, p) < job.level) return no('Boulot pas encore débloqué.');
       const score = clampScore(a.score);
+      const tier = Math.floor(Number(a.tier ?? 1));
+      if (!(tier >= 0 && tier <= topTier(p, job.id))) return no('Difficulté pas encore ouverte.');
+      const passed = score >= L.passMark;
       // Deux boulots dans les mêmes dix secondes : le second est bâclé, donc mal payé.
-      const pay = jobPay(s, p, score) * (s.lastJobAt === s.t ? rules(s).life.tiredRate : 1);
+      const pay = jobPay(s, p, score, tier) * (s.lastJobAt === s.t ? rules(s).life.tiredRate : 1);
       p.cash += pay;
       s.lastJobAt = s.t;
       s.today.jobs++;
       p.stats.jobs++;
-      p.xp += L.xp.job + Math.round(score / 5);
+      p.xp += passed ? Math.round((L.xp.job + score / 5) * [0.5, 1, 1.5, 2][tier]) : 3;
+      const opened = score >= L.unlock && tier === topTier(p, job.id) && tier < 3;
+      if (opened) p.tiers[job.id] = tier + 1;
       const helped = lendHand(s, p, score);
-      return { ok: true, tone: score >= 40 ? 'good' : 'info', gain: pay, message: `${job.name} : +${eur(pay)}.${helped ? ' Tes chantiers avancent.' : ''}${find(s, p, (L.itemJob * score) / 60)}` };
+      return { ok: true, tone: passed ? 'good' : 'bad', gain: pay, message: !passed ? `Raté, pas de paie. Il fallait ${L.passMark}.` : `Payé ${eur(pay)}.${opened ? ' Difficulté suivante ouverte.' : ''}${helped ? ' Tes chantiers avancent.' : ''}${find(s, p, passed ? L.itemJob * [0.5, 1, 1.5, 2][tier] : 0)}` };
     }
     case 'street': {
       // Au plus ce qu'un pouce humain peut attraper en quelques secondes.
@@ -104,7 +111,7 @@ export function lifeAction(s: GameState, p: Player, a: LifeAction): Outcome {
     case 'dodgeDuel':
       if (!s.duel) return no('Aucun duel en cours.');
       s.duel = null;
-      return { ok: true, tone: 'info', message: 'Duel esquivé. Avec élégance, presque.' };
+      return { ok: true, tone: 'info', message: 'Duel refusé.' };
     case 'perk': {
       if (!s.offer.includes(a.id)) return no('Atout indisponible.');
       p.perks[a.id] = perk(p, a.id) + 1;
@@ -134,7 +141,7 @@ export function lifeTick(s: GameState): void {
   if (!rivals.length) return;
   const rival = pick(s.rng, 'actions', rivals);
   s.duel = {
-    bot: rival.id, job: pick(s.rng, 'actions', jobs).id,
+    tier: levelOf(s, p) >= 8 ? 2 : 1, bot: rival.id, job: pick(s.rng, 'actions', jobs).id,
     score: Math.round((25 + 40 * rival.bot!.talent * between(s.rng, 'actions', 0.6, 1.1)) / 5) * 5,
     bet: Math.max(20, Math.round((wageOf(s, p) * D.bet) / 10) * 10),
   };

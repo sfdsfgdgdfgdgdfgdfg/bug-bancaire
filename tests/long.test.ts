@@ -7,6 +7,8 @@ import {
 import { EVENTS } from '../src/engine/eventsContent';
 import { stakeFor } from '../src/engine/events';
 import { tickMut } from '../src/engine/tick';
+import { performMut } from '../src/engine/actions';
+import { handValue, REELS, roulettePays, slotPays, type CasinoPlay } from '../src/engine';
 
 const DAY = 8640; const HOUR = 360;
 const W = BALANCES.semaine;
@@ -363,5 +365,92 @@ describe('vie de quartier', () => {
     const s = newGame({ seed: 'r' });
     expect(applyAction(s, 0, job(50)).outcome.ok).toBe(false);
     expect(advance(s, 300)).toMatchObject({ duel: null, flash: null, offer: [] });
+  });
+});
+
+describe('coin : le public', () => {
+  const start = () => { const s = game('semaine', 'pub'); me(s).cash = 5000; return act(s, { type: 'launchCoin', name: 'Test', emoji: '🧪', slogan: '' }); };
+  const placed = (s: GameState) => s.coins.find((c) => c.id === HUMAN)!;
+  it('une pub amène des acheteurs tout de suite, puis dans l’heure', () => {
+    const s = start();
+    const before = placed(s).crowd.euros;
+    const ad = act(s, { type: 'partner', tier: 0 });
+    expect(placed(ad).crowd.euros).toBeGreaterThan(before);
+    const quiet = placed(advance(s, HOUR)).crowd.euros;
+    const later = advance(ad, HOUR);
+    expect(placed(later).crowd.euros).toBeGreaterThan(quiet + 40);
+    expect(placed(later).orders.length).toBeGreaterThan(3);
+    expect(placed(later).history.at(-1)!).toBeGreaterThan(placed(s).history.at(-1)!);
+  });
+  it('le public repart quand la hype retombe ou que le créateur vend tout', () => {
+    const hot = advance(act(start(), { type: 'partner', tier: 0 }), HOUR);
+    const cold = structuredClone(hot);
+    placed(cold).hype = 0;
+    expect(placed(run(cold, HOUR)).crowd.euros).toBeLessThan(placed(hot).crowd.euros * 0.3);
+    const gone = act(hot, { type: 'sellCoin', coin: HUMAN, fraction: 1 });
+    expect(placed(advance(gone, gone.t + 60)).crowd.euros).toBeLessThan(5);
+  });
+  it('jamais plus d’euros retirés que versés, public compris', () => {
+    let s = start();
+    for (let i = 0; i < 8; i++) {
+      if (i % 2 === 0) s = applyAction(s, 0, { type: 'partner', tier: 0 }).state;
+      s = applyAction(s, 0, { type: 'sellCoin', coin: HUMAN, fraction: 0.4 }).state;
+      s = advance(s, s.t + 3 * HOUR);
+      expect(placed(s).euros).toBeGreaterThanOrEqual(1000 - 1e-6);
+      expect((placed(s).euros * placed(s).tokens) / 1e9).toBeCloseTo(1, 5);
+    }
+  });
+});
+
+describe('casino', () => {
+  const play = (s: GameState, p: CasinoPlay) => performMut(s, HUMAN, { type: 'casino', play: p });
+  it('mises bornées à un dixième du solde', () => {
+    const s = game();
+    for (const bet of [0, -5, NaN, 101, 1e9]) expect(play(s, { game: 'slots', bet }).ok, String(bet)).toBe(false);
+    expect(play(s, { game: 'slots', bet: 100 }).ok).toBe(true);
+    expect(play(s, { game: 'roulette', bet: 5, on: 37 }).ok).toBe(false);
+    expect(play(s, { game: 'hit' }).ok).toBe(false);
+  });
+  it('la machine et la roulette rendent ce qui est annoncé', () => {
+    const w = REELS.map((r) => r.weight); const total = w.reduce((a, b) => a + b, 0);
+    let back = 0;
+    for (let a = 0; a < 6; a++) for (let b = 0; b < 6; b++) for (let c = 0; c < 6; c++) back += ((w[a] * w[b] * w[c]) / total ** 3) * slotPays([a, b, c]);
+    expect(back).toBeCloseTo(0.927, 2);
+    for (const on of ['rouge', 'noir', 'pair', 'impair', 'd1', 'd2', 'd3', 0, 17] as const) {
+      expect(Array.from({ length: 37 }, (_, n) => roulettePays(on, n)).reduce((a, b) => a + b, 0) / 37).toBeCloseTo(36 / 37, 5);
+    }
+  });
+  it('blackjack : as, règlement, et une main reste en cours après sauvegarde', () => {
+    expect(handValue([1, 13])).toBe(21);
+    expect(handValue([1, 1, 9])).toBe(21);
+    expect(handValue([10, 5, 9])).toBe(24);
+    const s = game('semaine', 'bj');
+    let ends = 0;
+    for (let i = 0; i < 200; i++) {
+      me(s).cash = 1000;
+      play(s, { game: 'deal', bet: 100 });
+      const h = s.casino.hand!;
+      if (!h.result) { expect(play(s, { game: 'deal', bet: 100 }).ok).toBe(false); expect(play(JSON.parse(JSON.stringify(s)), { game: 'stand' }).ok).toBe(true); play(s, { game: 'stand' }); }
+      const delta = { gagne: 100, blackjack: 150, perdu: -100, saute: -100, egalite: 0 }[h.result!];
+      expect(me(s).cash).toBeCloseTo(1000 + delta);
+      ends++;
+    }
+    expect(ends).toBe(200);
+  });
+  it('fermé en partie rapide', () => expect(play(newGame({ seed: 'r' }), { game: 'slots', bet: 5 }).ok).toBe(false));
+});
+
+describe('difficultés', () => {
+  it('sous 40, pas de paie ; 70 ouvre la suivante ; plus dur paie plus', () => {
+    const s = tick(game());
+    const go = (tier: number, score: number, from = s) => applyAction(from, 0, { type: 'job', job: 'chasse', score, tier });
+    expect(me(go(1, 39).state).cash).toBeCloseTo(me(s).cash);
+    expect(go(2, 90).outcome.ok).toBe(false);
+    expect(me(go(1, 69).state).tiers.chasse).toBeUndefined();
+    const open = go(1, 70).state;
+    expect(me(open).tiers.chasse).toBe(2);
+    const later = tick(open);
+    expect(me(go(2, 60, later).state).cash - me(later).cash).toBeGreaterThan((me(go(1, 60, later).state).cash - me(later).cash) * 1.8);
+    for (const tier of [NaN, -1, 9]) expect(go(tier, 90).outcome.ok).toBe(false);
   });
 });
