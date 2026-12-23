@@ -5,6 +5,7 @@ import { STATE_VERSION, type GameState } from '../engine';
 export interface Save { game: GameState; startedAt: number; savedAt: number }
 export const MODES: Mode[] = ['semaine', 'infini', 'rapide'];
 
+// Les clés gardent l'ancien nom du jeu : les changer effacerait les parties en cours.
 const key = (mode: Mode) => `bug-bancaire/partie/${mode}`;
 const OLD = 'bug-bancaire/partie';
 const TUTORIAL = 'bug-bancaire/tutoriel-vu';

@@ -1,4 +1,4 @@
-# Bug bancaire
+# Bug Empire
 
 Jeu web solo en français, pensé pour le téléphone. Une banque a crédité 1000 € fictifs à tout le monde par erreur. Fais-les grossir et mets-les au coffre, face à 7 bots.
 

@@ -24,7 +24,7 @@ export function Home({ slots, badges, onStart, onResume, onBadges }: { slots: Sl
     <div className="home">
       <div className="poster" aria-hidden="true"><Plum size={330} /><i><Plum size={330} /></i><i><Plum size={330} /></i></div>
       <div className="notif"><Plum size={34} /><p><b>Banque Mirabelle</b>Virement reçu : +1000,00 €<br />Motif : « test ne pas valider »</p></div>
-      <h1>Bug bancaire</h1>
+      <h1>Bug Empire</h1>
       <p className="pitch">La banque t’a versé 1000 € par erreur. Mets-en le plus possible au coffre avant les 7 autres.</p>
       <ul className="modes">
         {MODES.map((m) => {
