@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { rules } from '../config/balance';
 import { HUMAN, coinsValue, cryptoSpec, poolPrice, quoteCoinSell, type Action, type GameState } from '../engine';
 import { PriceChart, Spark } from './Chart';
-import { percent, price } from './format';
+import { percent, price, span } from './format';
 import { TradePanel } from './TradePanel';
 
 const KIND = { stable: 'Stable', classique: 'Classique', volatile: 'Très volatile' } as const;
@@ -12,9 +12,9 @@ function recent(game: GameState, x: { history: number[]; long: number[] }) {
   return { change: h[h.length - 1] / h[0] - 1, curve: rules(game).realTime ? h : x.history.slice(-60) };
 }
 
-export function Market({ game, act, frozen }: { game: GameState; act: (a: Action) => boolean; frozen: boolean }) {
+export function Market({ game, act, frozen, start }: { game: GameState; act: (a: Action) => boolean; frozen: boolean; start?: string }) {
   const me = game.players[HUMAN];
-  const [selected, setSelected] = useState('quiche');
+  const [selected, setSelected] = useState(start || 'quiche');
   const coins = game.coins.filter((c) => c.id !== HUMAN);
   const coin = coins.find((c) => `coin${c.id}` === selected);
   const crypto = game.cryptos.find((c) => c.id === selected) ?? game.cryptos[2];
@@ -28,6 +28,7 @@ export function Market({ game, act, frozen }: { game: GameState; act: (a: Action
 
   return (
     <>
+      {game.flash && <button className="flash slim" onClick={() => choose(game.flash!.crypto)}><b>Flash info : {cryptoSpec(game, game.flash.crypto).name} devrait {game.flash.up ? 'grimper' : 'chuter'}</b><small>Encore {span((game.flash.until - game.t) * rules(game).tickSeconds)}. Vrai environ deux fois sur trois.</small></button>}
       <section className="quote">
         <div className="title">
           <div><h2>{item.name}</h2><p>{item.sub}</p></div>

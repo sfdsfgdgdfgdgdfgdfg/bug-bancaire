@@ -17,8 +17,18 @@ export const save = (x: Save) => safe(() => { localStorage.setItem(key(x.game.mo
 export const clear = (mode: Mode) => safe(() => localStorage.removeItem(key(mode)), undefined);
 export const load = (mode: Mode): Save | null => safe(() => {
   const x = JSON.parse(localStorage.getItem(key(mode)) ?? 'null') as Save | null;
+  if (x?.game?.version === 2) upgrade(x.game);
   return x && x.game?.version === STATE_VERSION && x.game.mode === mode ? x : null;
 }, null);
+
+/** Ajoute la vie de quartier à une partie commencée avant elle, sans rien perdre. */
+function upgrade(g: GameState): void {
+  g.version = STATE_VERSION;
+  g.today = { jobs: 0, tips: 0, missions: 0 };
+  g.offer = []; g.lastJobAt = -1; g.duel = null; g.nextDuelAt = g.t + 30; g.flash = null; g.nextFlashAt = g.t + 60;
+  g.nextEventAt = Math.min(g.nextEventAt, g.t + 60);
+  for (const p of g.players) { p.xp = 0; p.perks = {}; p.items = {}; p.stats = { ...p.stats, jobs: 0, tips: 0, duels: 0, duelsLost: 0 }; }
+}
 
 /** Reprend une partie enregistrée avant l'arrivée des modes : c'était forcément une partie rapide. */
 export const migrate = () => safe(() => {
@@ -27,7 +37,7 @@ export const migrate = () => safe(() => {
   if (old.version === 1 && !load('rapide')) {
     const zero = { deposited: 0, tradeGain: 0, built: 0, upgraded: 0, posts: 0, choices: 0, missions: 0, controls: 0 };
     const game = {
-      ...old, version: STATE_VERSION, mode: 'rapide', startOfDay: 0, startWeekday: 0,
+      ...old, version: 2, mode: 'rapide', startOfDay: 0, startWeekday: 0,
       total: BALANCES.rapide.time.days * BALANCES.rapide.time.dayTicks,
       events: [], nextEventAt: 0, recentEvents: [], missions: [], control: null,
       cryptos: old.cryptos.map((c: object) => ({ ...c, long: [] })), coins: old.coins.map((c: object) => ({ ...c, long: [] })),
@@ -44,6 +54,11 @@ export const migrate = () => safe(() => {
 const tutoKey = (long: boolean) => (long ? `${TUTORIAL}-long` : TUTORIAL);
 export const tutorialSeen = (long: boolean) => safe(() => localStorage.getItem(tutoKey(long)) === '1', false);
 export const markTutorial = (long: boolean) => safe(() => localStorage.setItem(tutoKey(long), '1'), undefined);
+
+const BEST = 'bug-bancaire/records';
+const bests = (): Record<string, number> => safe(() => JSON.parse(localStorage.getItem(BEST) ?? '{}') ?? {}, {});
+export const bestScore = (job: string) => bests()[job] ?? 0;
+export const saveBest = (job: string, score: number) => safe(() => localStorage.setItem(BEST, JSON.stringify({ ...bests(), [job]: score })), undefined);
 
 export const loadAchievements = (): string[] => safe(() => {
   const x = JSON.parse(localStorage.getItem(ACHIEVEMENTS) ?? '[]');

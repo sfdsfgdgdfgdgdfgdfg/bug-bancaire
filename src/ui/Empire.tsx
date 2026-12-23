@@ -1,6 +1,6 @@
 import { rules } from '../config/balance';
 import {
-  businessIncome, businessPrice, businessSpec, countOf, customerFactor, dailyIncome, HUMAN, levelFactor, nextUpgrade, upgradePrice, upgradeTicks,
+  buildTicks, businessIncome, businessPrice, businessSpec, countOf, customerFactor, dailyIncome, HUMAN, levelFactor, nextUpgrade, upgradePrice, upgradeTicks,
   vaultCapacity, vaultRoom, workSlots, type Action, type GameState,
 } from '../engine';
 import { euros, percent, span } from './format';
@@ -39,8 +39,8 @@ export function Empire({ game, act, frozen }: { game: GameState; act: (a: Action
           {me.works.length ? <ul className="works">
             {me.works.map((w, i) => <li key={i}><p><b>{businessSpec(game, w.id).name}{w.site !== null && ' : travaux'}</b><span>{last(w.endsAt - game.t)}</span></p>
               <div className="gauge"><i style={{ width: `${((game.t - w.startsAt) / (w.endsAt - w.startsAt)) * 100}%` }} /></div></li>)}
-          </ul> : <p className="quiet">Aucun chantier. Ils avancent même quand l’appli est fermée.</p>}
-          {slots < R.slots.base + R.slots.more.length && <p className="quiet">Un chantier de plus à {R.slots.more[slots - R.slots.base]} business ouverts.</p>}
+          </ul> : <p className="quiet">Aucun chantier. Ils avancent même quand l’appli est fermée, et plus vite si tu fais des petits boulots.</p>}
+          {R.slots.more.some((n) => me.sites.length < n) && <p className="quiet">Un chantier de plus à {R.slots.more.find((n) => me.sites.length < n)} business ouverts.</p>}
         </section>
       )}
       <section>
@@ -65,8 +65,8 @@ export function Empire({ game, act, frozen }: { game: GameState; act: (a: Action
                   {R.upgrade.max > 0 && owned.length > 0 && <p className="levels" aria-label={`Niveaux : ${owned.map((x) => x.level).join(', ')}`}>{owned.map((x, i) => <span key={i}>{[1, 2, 3].map((n) => <i key={n} className={x.level >= n ? 'on' : ''} />)}</span>)}</p>}
                 </div>
                 <div className="buttons">
-                  <button className="primary" disabled={frozen || busy || me.cash < cost} onClick={() => act({ type: 'buyBusiness', business: b.id })} aria-label={`${R.realTime ? 'Construire' : 'Acheter'} ${b.name} pour ${euros(cost)}`}>{R.realTime && <small>Construire</small>}{euros(cost)}{R.realTime && <small>{last(b.build)}</small>}</button>
-                  {up >= 0 && <button disabled={frozen || busy || me.cash < upCost} onClick={() => act({ type: 'upgrade', site: up })} aria-label={`Améliorer ${b.name} au niveau ${level + 1} pour ${euros(upCost)}`}><small>Améliorer</small>{euros(upCost)}<small>{last(upgradeTicks(game, b.id, level))}</small></button>}
+                  <button className="primary" disabled={frozen || busy || me.cash < cost} onClick={() => act({ type: 'buyBusiness', business: b.id })} aria-label={`${R.realTime ? 'Construire' : 'Acheter'} ${b.name} pour ${euros(cost)}`}>{R.realTime && <small>Construire</small>}{euros(cost)}{R.realTime && <small>{last(buildTicks(me, b.build))}</small>}</button>
+                  {up >= 0 && <button disabled={frozen || busy || me.cash < upCost} onClick={() => act({ type: 'upgrade', site: up })} aria-label={`Améliorer ${b.name} au niveau ${level + 1} pour ${euros(upCost)}`}><small>Améliorer</small>{euros(upCost)}<small>{last(buildTicks(me, upgradeTicks(game, b.id, level)))}</small></button>}
                 </div>
               </li>
             );

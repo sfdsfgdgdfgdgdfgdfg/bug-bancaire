@@ -27,8 +27,14 @@ const MISSIONS: Record<string, (n: number) => string> = {
   coin: () => 'Lance ton coin',
   posts: (n) => `Publie ${n} posts pour ton coin`,
   choix: (n) => `Réponds à ${n} événements`,
+  boulots: (n) => (n > 1 ? `Termine ${n} petits boulots` : 'Termine un petit boulot'),
+  pourboires: (n) => `Récolte ${n} pourboires dans ta rue`,
+  duel: () => 'Gagne un duel',
+  niveau: () => 'Passe un niveau',
+  objet: () => 'Trouve un nouvel objet',
   sage: () => 'Reste sage jusqu’à minuit',
 };
+const MONEY = new Set(['depot', 'gain']);
 const prize = (m: Mission) => (m.reward.kind === 'cash' ? euros(m.reward.amount) : m.reward.kind === 'reputation' ? `Réputation +${m.reward.amount}` : `Suspicion −${-m.reward.amount}`);
 
 export function Todo({ game, act, frozen }: Props) {
@@ -69,24 +75,24 @@ export function Todo({ game, act, frozen }: Props) {
               );
             })}
           </ul>
-        ) : <p className="quiet">Personne ne te réclame rien. Profites-en, un événement arrive toutes les 3 à 6 heures.</p>}
+        ) : <p className="quiet">Rien pour l’instant. Le prochain événement arrive dans moins d’une heure.</p>}
       </section>
       <section>
-        <h2>Missions du jour</h2>
+        <h2>Missions</h2>
         <ul className="missions">
           {game.missions.map((m, i) => {
             const at = missionProgress(game, m);
             return (
               <li key={m.id} className={m.claimed ? 'claimed' : ''}>
                 <div><b>{MISSIONS[m.id]?.(m.target) ?? m.id}</b>
-                  <small>{m.claimed ? 'Récompense reçue' : m.id === 'sage' ? (me.shadyToday ? 'Raté pour aujourd’hui' : 'En bonne voie') : `${m.target > 40 ? euros(at) : Math.floor(at)} sur ${m.target > 40 ? euros(m.target) : m.target}`}</small>
+                  <small>{m.claimed ? 'Récompense reçue' : m.id === 'sage' ? (me.shadyToday ? 'Raté pour aujourd’hui' : 'En bonne voie') : `${MONEY.has(m.id) ? euros(at) : Math.floor(at)} sur ${MONEY.has(m.id) ? euros(m.target) : m.target}`}</small>
                   <div className="gauge"><i style={{ width: `${(at / m.target) * 100}%` }} /></div></div>
                 {m.done && !m.claimed ? <button className="primary" disabled={frozen} onClick={() => act({ type: 'claim', mission: i })}>Prendre {prize(m)}</button> : <em>{prize(m)}</em>}
               </li>
             );
           })}
         </ul>
-        <p className="quiet">Trois nouvelles missions à minuit. Une récompense oubliée est versée toute seule.</p>
+        <p className="quiet">Une mission réussie est aussitôt remplacée. Les trois premières du jour paient plein tarif.</p>
       </section>
     </>
   );

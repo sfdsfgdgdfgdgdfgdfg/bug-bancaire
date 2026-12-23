@@ -4,7 +4,7 @@ import { fortune, HUMAN, isFrozen, ranking, worth, type Action, type GameState }
 import { euros, span } from './format';
 import { FeedList } from './Feed';
 
-export function Ranking({ game, act, frozen }: { game: GameState; act: (a: Action) => boolean; frozen: boolean }) {
+export function Ranking({ game, act, frozen, heist }: { game: GameState; act: (a: Action) => boolean; frozen: boolean; /** Modes longs : le braquage se joue en trois manches. */ heist?: (target: number) => void }) {
   const R = rules(game).rob;
   const [target, setTarget] = useState<number | null>(null);
   const me = game.players[HUMAN];
@@ -19,7 +19,7 @@ export function Ranking({ game, act, frozen }: { game: GameState; act: (a: Actio
             <li key={p.id} className={p.id === HUMAN ? 'me' : ''}>
               <span className="pos">{i + 1}</span><span className="face">{p.avatar}</span>
               <span className="who"><b>{p.id === HUMAN ? 'Toi' : p.name}</b><small>{p.id === HUMAN && `${p.name}. `}{isFrozen(game, p) ? 'Compte gelé' : game.total === null ? `Patrimoine ${euros(worth(game, p))}` : `Fortune ${euros(fortune(game, p))}`}</small></span>
-              {p.bot && p.vault >= R.minVault && target !== p.id && <button className="rob" disabled={frozen || wait > 0} onClick={() => setTarget(p.id)}>{wait ? span(wait * rules(game).tickSeconds) : 'Braquer'}</button>}
+              {p.bot && p.vault >= R.minVault && target !== p.id && <button className="rob" disabled={frozen || wait > 0} onClick={() => (heist ? heist(p.id) : setTarget(p.id))}>{wait ? span(wait * rules(game).tickSeconds) : heist ? 'Gros coup' : 'Braquer'}</button>}
               <b className="safe">{euros(p.vault)}</b>
               {target === p.id && (
                 <div className="confirm">

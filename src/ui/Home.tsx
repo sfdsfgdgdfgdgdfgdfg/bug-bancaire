@@ -6,7 +6,7 @@ import { MODES, tutorialSeen } from './storage';
 import type { Slots } from './useGame';
 
 const TEXT: Record<Mode, [string, string]> = {
-  semaine: ['Semaine', '7 vrais jours. Tu passes quelques minutes, tes chantiers continuent sans toi.'],
+  semaine: ['Semaine', '7 vrais jours. Tape, joue, construis. Le reste continue sans toi.'],
   infini: ['Infini', 'Aucune fin. Un contrôle de la banque tous les 3 jours, et des paliers toujours plus hauts.'],
   rapide: ['Rapide', 'Toute la semaine en 10 minutes, d’une seule traite.'],
 };

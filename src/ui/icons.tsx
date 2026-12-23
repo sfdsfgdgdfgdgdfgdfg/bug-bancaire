@@ -1,4 +1,4 @@
-import type { BusinessId } from '../engine';
+import type { BusinessId, JobId } from '../engine';
 
 const line = { fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round' } as const;
 
@@ -6,6 +6,7 @@ export function TabIcon({ name }: { name: string }) {
   return (
     <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" {...line}>
       {name === 'afaire' && <path d="M8 6h12M8 12h12M8 18h12M3 6l1 1 1.8-2M3 12l1 1 1.8-2M3 18l1 1 1.8-2" />}
+      {name === 'rue' && <path d="M3 21V9l6-4v16M9 21V11h12v10M12.5 14.500h1.500M17 14.500h1.500M12.5 18h1.500M17 18h1.500M5.5 11v.1M5.5 15v.1M2 21h20" />}
       {name === 'marche' && <path d="M3 17l5-6 4 3 8-9M15 5h5v5" />}
       {name === 'coin' && <><circle cx="12" cy="12" r="9" /><path d="M9 14.5c1.6 1.8 4.4 1.8 6 0M9.5 9.5v.2M14.5 9.5v.2" /></>}
       {name === 'empire' && <path d="M4 10l1.5-5h13L20 10M4 10c0 3 4 3 4 0 0 3 4 3 4 0 0 3 4 3 4 0 0 3 4 3 4 0M6 13v7h12v-7M10 20v-4h4v4" />}
@@ -89,6 +90,20 @@ export function BusinessArt({ id }: { id: BusinessId }) {
         <g fill="#e23d32" fontSize="15" fontWeight="800" fontFamily="sans-serif" textAnchor="middle"><text x="25.3" y="46.5">7</text><text x="38" y="46.5">7</text><text x="50.6" y="46.5">7</text></g>
         <rect x="24" y="60" width="28" height="7" rx="3" fill="#3b1238" /><path d="M68 50h7V30" stroke="#d8cdf0" strokeWidth="4" fill="none" strokeLinecap="round" /><circle cx="75" cy="27" r="6" fill="#e23d32" />
       </>}
+    </svg>
+  );
+}
+
+/** Vignettes des petits boulots. */
+export function JobIcon({ id }: { id: JobId }) {
+  return (
+    <svg viewBox="0 0 88 66" aria-hidden="true">
+      {id === 'chasse' && <><rect width="88" height="66" rx="12" fill="#14051f" /><g stroke="#00d5c0" strokeWidth="4" strokeLinecap="round"><path d="M28 22l-9-7M25 35H13M29 46l-9 8M60 22l9-7M63 35h12M59 46l9 8" /></g><ellipse cx="44" cy="37" rx="18" ry="21" fill="#00d5c0" /><path d="M44 16v42" stroke="#14051f" strokeWidth="3" /><circle cx="38" cy="24" r="4" fill="#fff" /><circle cx="50" cy="24" r="4" fill="#fff" /></>}
+      {id === 'kebab' && <><rect width="88" height="66" rx="12" fill="#ffc9bd" /><path d="M10 38c0 16 12 22 34 22s34-6 34-22z" fill="#e9b872" /><path d="M12 38q8-9 16 0t16 0 16 0 16 0v6H12z" fill="#5aa845" /><path d="M16 31q7-8 14 0t14 0 14 0 14 0v7H16z" fill="#a8482a" /><path d="M20 25q6-7 12 0t12 0 12 0 12 0v7H20z" fill="#e23d32" /></>}
+      {id === 'billets' && <><rect width="88" height="66" rx="12" fill="#b9e8c4" /><g transform="rotate(-9 44 33)"><rect x="12" y="15" width="64" height="36" rx="4" fill="#0a6b3f" /><rect x="16" y="19" width="56" height="28" rx="2" fill="#d9f5df" /><circle cx="44" cy="33" r="10" fill="#f7b916" /><path d="M44 24c0-5 4-7 9-7 0 5-4 7-9 7z" fill="#ff6b5e" /></g></>}
+      {id === 'livraison' && <><rect width="88" height="66" rx="12" fill="#4b4358" /><path d="M29 0v66M59 0v66" stroke="#ffe08a" strokeWidth="3" strokeDasharray="11 9" /><rect x="35" y="12" width="18" height="40" rx="8" fill="#00a896" /><rect x="31" y="36" width="26" height="20" rx="4" fill="#f7b916" /><circle cx="44" cy="26" r="8" fill="#e23d32" /><rect x="64" y="6" width="17" height="28" rx="5" fill="#e23d32" /></>}
+      {id === 'eclair' && <><rect width="88" height="66" rx="12" fill="#ecdcea" /><path d="M8 50l14-14 10 8 14-24 12 10 20-20" stroke="#7b2f74" strokeWidth="5" fill="none" strokeLinecap="round" strokeLinejoin="round" /><path d="M52 34L38 54h11l-4 12 17-20H50z" fill="#f7b916" /></>}
+      {id === 'code' && <><rect width="88" height="66" rx="12" fill="#ffe08a" /><rect x="14" y="8" width="60" height="50" rx="7" fill="#54204f" /><circle cx="44" cy="33" r="16" fill="#d8cdf0" /><path d="M44 20v26M31 33h26" stroke="#54204f" strokeWidth="4" /><circle cx="44" cy="33" r="6" fill="#e23d32" /></>}
     </svg>
   );
 }

@@ -3,11 +3,11 @@ import type { Tab } from './App';
 
 type Step = { text: string; tab?: Tab; focus: string };
 const LONG: Step[] = [
-  { focus: 'solde', text: 'La banque t’a versé 1000 € par erreur. Le jeu suit l’heure réelle et continue quand tu fermes l’appli.' },
-  { focus: 'empire', tab: 'empire', text: 'Construis un distributeur : il rapporte et ouvre ton coffre. Chaque chantier prend du temps, même sans toi.' },
-  { focus: 'afaire', tab: 'afaire', text: 'Ici, des événements attendent ta réponse et trois missions arrivent chaque jour.' },
+  { focus: 'rue', tab: 'rue', text: 'Voici ta rue. Tape les passants pour leurs pourboires, sauf les inspecteurs en costume gris.' },
+  { focus: 'empire', tab: 'empire', text: 'Construis un distributeur : il rapporte et ouvre ton coffre. Tout continue quand tu fermes l’appli.' },
+  { focus: 'rue', tab: 'rue', text: 'Les petits boulots se jouent à l’infini : ils paient, te font monter de niveau et accélèrent les chantiers.' },
   { focus: 'suspicion', text: 'Tricher fait monter la suspicion. À 100, ton compte gèle et tu perds 40 % du reste.' },
-  { focus: 'bug', tab: 'marche', text: 'Si l’appli déraille, tu as au moins deux heures pour en profiter. Mais un vrai bug ne te vouvoie jamais.' },
+  { focus: 'bug', tab: 'rue', text: 'Si l’appli déraille, tu as au moins deux heures pour en profiter. Mais un vrai bug ne te vouvoie jamais.' },
 ];
 const SHORT: Step[] = [
   { focus: 'solde', text: 'La banque t’a versé 1000 € par erreur. Dimanche à 20 h, tout ce qui n’est pas au coffre disparaît.' },

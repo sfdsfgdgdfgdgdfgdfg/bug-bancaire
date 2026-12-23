@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { rules, type Mode } from '../config/balance';
-import { ACHIEVEMENTS, advance, applyAction, HUMAN, newGame, tick, unlocked, type Action, type GameState, type Tone } from '../engine';
+import { ACHIEVEMENTS, advance, applyAction, HUMAN, newGame, tick, unlocked, type Action, type GameState, type Outcome, type Tone } from '../engine';
 import { clear, load, loadAchievements, migrate, MODES, save, saveAchievements } from './storage';
 
 export interface Toast { id: number; text: string; tone: Tone }
@@ -110,6 +110,15 @@ export function useGame() {
     return outcome.ok;
   }, [commit, say, store, sync]);
 
+  /** Comme `act`, mais sans message : pour les gains en rafale de la rue et les mini-jeux. */
+  const quiet = useCallback((action: Action): Outcome | null => {
+    if (!ref.current) return null;
+    const { state, outcome } = applyAction(ref.current, HUMAN, action);
+    if (outcome.ok) { commit(state); store(); }
+    return outcome;
+  }, [commit, store]);
+  const notify = useCallback((text: string) => say(text, 'info'), [say]);
+
   const start = useCallback((mode: Mode, seed?: string) => {
     const now = new Date();
     startedAt.current = Math.floor(now.getTime() / 60_000) * 60_000;
@@ -143,5 +152,5 @@ export function useGame() {
     commit(null);
   }, [commit, store]);
 
-  return { game, slots, paused, setPaused, speed, setSpeed, toast, act, start, resume, home, absence, closeAbsence: () => setAbsence(null), badges };
+  return { game, slots, paused, setPaused, speed, setSpeed, toast, act, quiet, notify, start, resume, home, absence, closeAbsence: () => setAbsence(null), badges };
 }

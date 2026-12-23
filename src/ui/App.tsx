@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { rules, type Mode } from '../config/balance';
 import { activeBug, clock, coinsValue, cryptoValue, HUMAN, isFrozen } from '../engine';
+import { Arcade, type Session } from './Arcade';
 import { AbsenceSummary } from './Absence';
 import { Badges } from './Badges';
 import { BugAlert, bugText } from './BugAlert';
@@ -12,23 +13,28 @@ import { Home } from './Home';
 import { Plum, TabIcon } from './icons';
 import { Market } from './Market';
 import { MyCoin } from './MyCoin';
+import { Album, Quarter } from './Quarter';
 import { Ranking } from './Ranking';
 import { markTutorial, tutorialSeen } from './storage';
 import { Todo } from './Todo';
 import { Tutorial } from './Tutorial';
 import { useGame } from './useGame';
 
-const TABS = [['afaire', 'À faire'], ['marche', 'Marché'], ['coin', 'Mon coin'], ['empire', 'Empire'], ['classement', 'Classement']] as const;
+const TABS = [['rue', 'Ma rue'], ['afaire', 'À faire'], ['marche', 'Marché'], ['coin', 'Mon coin'], ['empire', 'Empire'], ['classement', 'Classement']] as const;
 export type Tab = (typeof TABS)[number][0];
 
 export function App() {
-  const { game, slots, paused, setPaused, speed, setSpeed, toast, act, start, resume, home, absence, closeAbsence, badges } = useGame();
+  const { game, slots, paused, setPaused, speed, setSpeed, toast, act, quiet, notify, start, resume, home, absence, closeAbsence, badges } = useGame();
   const [tab, setTab] = useState<Tab>('marche');
-  const [sheet, setSheet] = useState<'fil' | 'succes' | null>(null);
+  const [sheet, setSheet] = useState<'fil' | 'succes' | 'album' | null>(null);
   const [leaving, setLeaving] = useState(false);
   const [tuto, setTuto] = useState(false);
   const [focus, setFocus] = useState('');
   const [ignored, setIgnored] = useState('');
+  const [opened, setOpened] = useState('');
+  const [session, setSession] = useState<Session | null>(null);
+  const [market, setMarket] = useState<'cryptos' | 'coin'>('cryptos');
+  const [pick, setPick] = useState('');
   const long = !!game && rules(game).realTime;
   const endTuto = useCallback(() => { setTuto(false); setFocus(''); markTutorial(long); }, [long]);
   const closeMenu = useCallback(() => { setPaused(false); setLeaving(false); }, [setPaused]);
@@ -36,14 +42,14 @@ export function App() {
 
   const begin = (mode: Mode, seed?: string) => {
     const real = rules({ mode }).realTime;
-    setTab(real ? 'afaire' : 'marche'); setSheet(null); setTuto(!tutorialSeen(real)); setFocus(''); setIgnored('');
+    setTab(real ? 'rue' : 'marche'); setSheet(null); setSession(null); setMarket('cryptos'); setPick(''); setTuto(!tutorialSeen(real)); setFocus(''); setIgnored('');
     start(mode, seed);
   };
   const badgeSheet = sheet === 'succes' && <Sheet title="Succès" onClose={() => setSheet(null)}><Badges got={badges} /></Sheet>;
   if (!game) return (
     <div className="app">
       <Home slots={slots} badges={badges} onStart={begin} onBadges={() => setSheet('succes')}
-        onResume={(m) => { setTuto(false); setTab(rules({ mode: m }).realTime ? 'afaire' : 'marche'); resume(m); }} />
+        onResume={(m) => { setTuto(false); setTab(rules({ mode: m }).realTime ? 'rue' : 'marche'); setSession(null); resume(m); }} />
       {badgeSheet}
     </div>
   );
@@ -53,9 +59,11 @@ export function App() {
   const me = game.players[HUMAN];
   const bug = activeBug(game);
   const bugKey = bug ? `${game.seed}-${bug.id}` : '';
-  const bugOpen = !!bug && !bug.exploitedBy.includes(HUMAN) && ignored !== bugKey;
+  const bugLeft = !!bug && !bug.exploitedBy.includes(HUMAN);
+  // En temps réel, un bug dure des heures : il s'annonce par un bandeau et ne s'ouvre que si on le touche.
+  const bugOpen = bugLeft && (long ? opened === bugKey : ignored !== bugKey);
   // Un bug de deux heures ne doit pas faire trembler l'écran deux heures : l'ignorer calme l'appli.
-  const glitch = long ? bugOpen : !!bug;
+  const glitch = long ? bugLeft && ignored !== bugKey : !!bug;
   const frozen = isFrozen(game, me);
   const now = clock(game, game.t);
   const left = game.total === null ? game.control!.nextAt - game.t : game.total - game.t;
@@ -65,6 +73,7 @@ export function App() {
   const level = me.suspicion >= 65 ? 'high' : me.suspicion >= 35 ? 'mid' : 'low';
   const blocked = frozen || (paused && !long);
   const count = game.events.length + game.missions.filter((m) => m.done && !m.claimed).length;
+  const alerts = Number(game.offer.length > 0) + Number(!!game.duel);
   const outside = me.cash + invested;
 
   return (
@@ -96,25 +105,28 @@ export function App() {
 
       {frozen && <p className="ice" role="status">Compte gelé, encore {span((me.frozenUntil - game.t) * R.tickSeconds)}. Tes business continuent de tourner.</p>}
       {!frozen && late && outside > 1 && <p className="hurry">{game.total === null ? `Contrôle bientôt. ${euros(outside)} ne sont pas à l’abri.` : `Dernier jour. ${euros(outside)} sont encore hors du coffre.`}</p>}
-      {long && bug && !bugOpen && !bug.exploitedBy.includes(HUMAN) && <button className="reopen" onClick={() => setIgnored('')}>Bug en cours : {bugText(game, bug).title}. Revoir</button>}
+      {long && bug && bugLeft && !bugOpen && <button className="reopen" onClick={() => setOpened(bugKey)}><b>Bug en cours : {bugText(game, bug).title}</b><span>Voir</span></button>}
 
       <main>
+        {tab === 'rue' && long && <Quarter game={game} act={act} quiet={quiet} say={notify} frozen={blocked} paused={paused || !!session || !!sheet || !!absence} play={setSession}
+          album={() => setSheet('album')} goMarket={(id) => { setPick(id); setMarket('cryptos'); setTab('marche'); }} />}
         {tab === 'afaire' && long && <Todo game={game} act={act} frozen={blocked} />}
-        {(tab === 'marche' || (tab === 'afaire' && !long)) && <Market game={game} act={act} frozen={blocked} />}
-        {tab === 'coin' && <MyCoin game={game} act={act} frozen={blocked} />}
+        {tab === 'marche' && long && <div className="switch" role="group" aria-label="Rubrique du marché"><button aria-pressed={market === 'cryptos'} onClick={() => setMarket('cryptos')}>Cryptos</button><button aria-pressed={market === 'coin'} onClick={() => setMarket('coin')}>Mon coin</button></div>}
+        {(tab === 'marche' || (tab === 'afaire' && !long)) && !(long && market === 'coin') && <Market key={pick} game={game} act={act} frozen={blocked} start={pick} />}
+        {(tab === 'coin' || (tab === 'marche' && long && market === 'coin')) && <MyCoin game={game} act={act} frozen={blocked} />}
         {tab === 'empire' && <Empire game={game} act={act} frozen={blocked} />}
-        {tab === 'classement' && <Ranking game={game} act={act} frozen={blocked} />}
+        {tab === 'classement' && <Ranking game={game} act={act} frozen={blocked} heist={long ? (target) => setSession({ kind: 'heist', target }) : undefined} />}
       </main>
 
       <div className="dock">
-        {toast && <p key={toast.id} className={`toast ${toast.tone}`} role="status">{toast.text}</p>}
-        {bug && bugOpen && !frozen && !paused && !absence && !tuto ? <BugAlert key={bugKey} game={game} bug={bug} act={act} onIgnore={() => setIgnored(bugKey)} />
+        {toast && !session && <p key={toast.id} className={`toast ${toast.tone}`} role="status">{toast.text}</p>}
+        {bug && bugOpen && !frozen && !paused && !absence && !tuto ? <BugAlert key={bugKey} game={game} bug={bug} act={act} onIgnore={() => { setIgnored(bugKey); setOpened(''); }} />
           : tuto && <Tutorial long={long} paused={paused} setTab={setTab} onFocus={setFocus} onDone={endTuto} />}
       </div>
       <nav aria-label="Rubriques" className={long ? 'five' : ''}>
-        {TABS.filter(([id]) => long || id !== 'afaire').map(([id, label]) => (
+        {TABS.filter(([id]) => (long ? id !== 'coin' : id !== 'afaire' && id !== 'rue')).map(([id, label]) => (
           <button key={id} aria-current={tab === id ? 'page' : undefined} className={focus === id ? 'focus' : ''} onClick={() => setTab(id)}>
-            <TabIcon name={id} />{id === 'afaire' && count > 0 && <mark>{count}<span className="sr"> en attente</span></mark>}{label}
+            <TabIcon name={id} />{(id === 'afaire' ? count : id === 'rue' ? alerts : 0) > 0 && <mark>{id === 'afaire' ? count : alerts}<span className="sr"> en attente</span></mark>}{label}
           </button>
         ))}
       </nav>
@@ -136,6 +148,11 @@ export function App() {
             <button className="link" onClick={() => setLeaving(true)}>{game.total === null ? 'Arrêter la partie' : 'Abandonner la partie'}</button>
           </>}
         </Sheet>
+      )}
+      {sheet === 'album' && <Sheet title="Collection" onClose={() => setSheet(null)}><Album game={game} /></Sheet>}
+      {session && !paused && (
+        <Arcade key={JSON.stringify(session)} game={game} session={session} onClose={() => setSession(null)}
+          onResult={(score) => quiet(session.kind === 'job' ? { type: 'job', job: session.job, score } : session.kind === 'duel' ? { type: 'duel', score } : { type: 'rob', target: session.target, skill: score })?.message ?? ''} />
       )}
       {badgeSheet}
     </div>
