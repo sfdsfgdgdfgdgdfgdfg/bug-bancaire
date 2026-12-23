@@ -1,8 +1,9 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { BALANCE, TOTAL_SECONDS } from '../src/config/balance';
+import { BALANCES } from '../src/config/balance';
+
 import {
-  activeBug, applyAction, businessPrice, endTitle, fortune, HUMAN, liquid, newGame, poolPrice, ranking, tick,
+  activeBug, applyAction, businessPrice, countOf, endTitle, fortune, HUMAN, liquid, newGame, poolPrice, ranking, tick,
   vaultCapacity, type Action, type Bug, type GameState,
 } from '../src/engine';
 import { addSuspicion } from '../src/engine/actions';
@@ -25,6 +26,9 @@ const withBug = (s: GameState, over: Partial<Bug>): GameState => {
   return s;
 };
 const skip = (s: GameState, n: number) => { for (let i = 0; i < n; i++) tickMut(s); return s; };
+
+const BALANCE = BALANCES.rapide;
+const TOTAL_SECONDS = 595;
 
 describe('déterminisme et pureté', () => {
   const play = (seed: string) => {
@@ -154,8 +158,8 @@ describe('business et coffre', () => {
   });
   it('le dépôt est limité par la capacité et le prix grimpe avec les exemplaires', () => {
     let s = act(newGame({ seed: 'b' }), { type: 'buyBusiness', business: 'atm' });
-    expect(vaultCapacity(me(s))).toBe(500);
-    expect(businessPrice(me(s), 'atm')).toBe(420);
+    expect(vaultCapacity(s, me(s))).toBe(500);
+    expect(businessPrice(s, me(s), 'atm')).toBe(420);
     s = act(s, { type: 'deposit', euros: 700 });
     expect(me(s).vault).toBe(500);
     expect(me(s).cash).toBeCloseTo(200);
@@ -230,7 +234,7 @@ describe('bugs surprises', () => {
   });
   it('prix cassé : +10, une seule fois', () => {
     const s = act(withBug(rich(), {}), { type: 'exploitBug' });
-    expect(me(s).businesses.kebab).toBe(1);
+    expect(countOf(me(s), 'kebab')).toBe(1);
     expect(100_000 - me(s).cash).toBeCloseTo(1500 * BALANCE.bugs.discount);
     expect(me(s).suspicion).toBe(10);
     expect(applyAction(s, 0, { type: 'exploitBug' }).outcome.ok).toBe(false);
@@ -251,7 +255,7 @@ describe('bugs surprises', () => {
     const s = act(withBug(rich(), { trap: true }), { type: 'exploitBug' });
     expect(me(s).suspicion).toBe(25);
     expect(me(s).cash).toBe(100_000);
-    expect(me(s).businesses.kebab).toBe(0);
+    expect(countOf(me(s), 'kebab')).toBe(0);
   });
   it('plus rien à exploiter une fois le bug fini', () => {
     const s = withBug(rich(), {});
@@ -269,7 +273,7 @@ describe('parties complètes', () => {
         tickMut(s);
         for (const p of s.players) {
           expect(p.cash).toBeGreaterThanOrEqual(-1e-6);
-          expect(p.vault).toBeLessThanOrEqual(vaultCapacity(p) + 1e-6);
+          expect(p.vault).toBeLessThanOrEqual(vaultCapacity(s, p) + 1e-6);
           expect(p.suspicion >= 0 && p.suspicion <= 100 && p.reputation >= 0 && p.reputation <= 100).toBe(true);
           expect(Number.isFinite(fortune(s, p))).toBe(true);
         }

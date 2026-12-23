@@ -1,4 +1,4 @@
-import { ranking } from './selectors';
+import { countOf, ranking } from './selectors';
 import type { GameState, Player } from './types';
 
 /** Titre drôle de fin de partie, selon la façon de jouer. */
@@ -17,8 +17,8 @@ export function endTitle(s: GameState, p: Player): string {
   if (rank === 1) return 'Bug le plus rentable de l’histoire';
   if (rank === 8 && shady === 0) return 'Honnête, mais à quel prix';
   if (rank === 8) return 'Stagiaire du stagiaire';
-  if (p.businesses.kebab >= 3) return 'Baron de la broche';
-  if (p.businesses.farm >= 1) return 'Radiateur le plus riche du quartier';
+  if (countOf(p, 'kebab') >= 3) return 'Baron de la broche';
+  if (countOf(p, 'farm') >= 1) return 'Radiateur le plus riche du quartier';
   if (x.trades >= 60) return 'Doigt le plus rapide du guichet';
   if (shady === 0) return 'Client modèle, hélas';
   if (x.bugs >= 3) return 'Dresseur de bugs';

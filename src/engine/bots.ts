@@ -1,33 +1,36 @@
-import { BALANCE, TOTAL_SECONDS } from '../config/balance';
+import { rules } from '../config/balance';
 import { performMut } from './actions';
 import { quoteSell } from './amm';
+import { paceOf } from './events';
 import { BOT_COINS } from './content';
 import { between, pick, rand } from './rng';
-import { activeBug, businessIncome, businessPrice, coinOf, cryptoOf, cryptoValue, customerFactor, isFrozen, vaultRoom, wouldDump } from './selectors';
+import { activeBug, businessIncome, businessPrice, businessSpec, coinOf, cryptoOf, cryptoValue, customerFactor, countOf, isFrozen, levelFactor, nextUpgrade, upgradePrice, upgradeTicks, vaultRoom, workSlots, wouldDump } from './selectors';
 import type { BusinessId, GameState, Player } from './types';
 
-const B = BALANCE.bots;
 const roll = (s: GameState, p: number) => rand(s.rng, 'bots') < p;
 
 /** Un bot joue avec exactement les mêmes actions que le joueur. */
 export function botTurn(s: GameState, p: Player): void {
   const mind = p.bot!;
-  if (isFrozen(s, p) || (s.t + p.id) % B.every !== 0) return;
+  if (isFrozen(s, p) || (s.t + p.id * rules(s).bots.stagger) % rules(s).bots.every !== 0) return;
+  const { sideShare, every } = rules(s).bots;
+  if (sideShare) p.cash += (paceOf(s, p) * sideShare * every) / rules(s).time.dayTicks;
   bug(s, p);
   if (isFrozen(s, p)) return;
   if (s.t >= mind.exitAt) return exit(s, p);
+  if (s.control && s.control.nextAt - s.t < 5 * rules(s).bots.every) shelter(s, p);
   manageCoin(s, p);
   if (isFrozen(s, p)) return;
   invest(s, p);
   trade(s, p);
   speculate(s, p);
   crime(s, p);
-  if (roll(s, 0.015) && vaultRoom(p) > 50 && p.cash > 200) {
-    performMut(s, p.id, { type: 'deposit', euros: Math.min(vaultRoom(p), p.cash * 0.35) });
+  if (roll(s, 0.015) && vaultRoom(s, p) > 50 && p.cash > 200) {
+    performMut(s, p.id, { type: 'deposit', euros: Math.min(vaultRoom(s, p), p.cash * 0.35) });
   }
 }
 
-const canRisk = (p: Player, cost: number) => p.suspicion + cost < B.suspicionLimit[p.strategy];
+const canRisk = (s: GameState, p: Player, cost: number) => p.suspicion + cost < rules(s).bots.suspicionLimit[p.strategy];
 
 function bug(s: GameState, p: Player): void {
   const b = activeBug(s);
@@ -35,10 +38,10 @@ function bug(s: GameState, p: Player): void {
   const mind = p.bot!;
   if (mind.bugSeen !== b.id) {
     mind.bugSeen = b.id;
-    mind.bugGo = !(b.trap && roll(s, B.trapSpotting[p.strategy]));
+    mind.bugGo = !(b.trap && roll(s, rules(s).bots.trapSpotting[p.strategy]));
     return;
   }
-  if (!mind.bugGo || !canRisk(p, BALANCE.suspicion.bug)) return;
+  if (!mind.bugGo || !canRisk(s, p, rules(s).suspicion.bug)) return;
   if (b.kind === 'double') {
     const best = Object.entries(p.crypto).sort(([a, x], [c, y]) => y.qty * cryptoOf(s, c)!.price - x.qty * cryptoOf(s, a)!.price)[0];
     if (best && best[1].qty * cryptoOf(s, best[0])!.price > 80) performMut(s, p.id, { type: 'exploitBug', crypto: best[0] });
@@ -63,16 +66,16 @@ function manageCoin(s: GameState, p: Player): void {
   if (!pos || own.dumped) return;
   if (roll(s, 0.5)) performMut(s, p.id, { type: 'post' });
   if (own.hype < 55 && roll(s, 0.25)) {
-    const tier = BALANCE.hype.partners.findLastIndex((x) => p.reputation >= x.minReputation && p.cash > x.cost * 3.5);
+    const tier = rules(s).hype.partners.findLastIndex((x) => p.reputation >= x.minReputation && p.cash > x.cost * 3.5);
     if (tier >= 0) performMut(s, p.id, { type: 'partner', tier });
   }
-  if (p.strategy === 'filou' && own.hype < 50 && canRisk(p, BALANCE.suspicion.rumor) && roll(s, 0.12)) {
+  if (p.strategy === 'filou' && own.hype < 50 && canRisk(s, p, rules(s).suspicion.rumor) && roll(s, 0.12)) {
     performMut(s, p.id, { type: 'rumor' });
     if (isFrozen(s, p)) return;
   }
   const value = quoteSell(own, pos.qty);
   if (p.strategy === 'filou') {
-    if (value > 750 && canRisk(p, BALANCE.suspicion.dump) && roll(s, 0.1)) performMut(s, p.id, { type: 'sellCoin', coin: own.id, fraction: 1 });
+    if (value > 750 && canRisk(s, p, rules(s).suspicion.dump) && roll(s, 0.1)) performMut(s, p.id, { type: 'sellCoin', coin: own.id, fraction: 1 });
   } else if (value > 320 && roll(s, 0.06) && !wouldDump(s, own, 0.25)) {
     performMut(s, p.id, { type: 'sellCoin', coin: own.id, fraction: 0.25 });
   }
@@ -89,34 +92,42 @@ function raise(s: GameState, p: Player, euros: number): void {
 }
 
 function invest(s: GameState, p: Player): void {
-  if (!roll(s, B.investBase + B.investTalent * p.bot!.talent)) return;
-  const daysLeft = (TOTAL_SECONDS - s.t) / BALANCE.time.daySeconds;
+  if (!roll(s, rules(s).bots.investBase + rules(s).bots.investTalent * p.bot!.talent)) return;
+  if (p.works.length >= workSlots(s, p)) return;
+  const { bots: B, time, businesses, upgrade } = rules(s);
+  // Sans date de fin, un bot raisonne sur une semaine.
+  const daysLeft = s.total === null ? 7 : (s.total - s.t) / time.dayTicks;
   const wealth = p.cash + cryptoValue(s, p);
   // Vise le business le plus rentable à portée, quitte à économiser un peu pour l'atteindre.
-  const reach = p.bot!.talent > B.farmDreamers && p.businesses.atm >= 2 ? B.reachDreamer : B.reach;
-  let target: { id: BusinessId; price: number; ratio: number } | null = null;
-  for (const b of BALANCE.businesses) {
-    if (b.id === 'atm' && p.businesses.atm >= 3) continue;
-    const price = businessPrice(p, b.id);
-    const ratio = (businessIncome(s, b.id) * customerFactor(p) * daysLeft) / price;
-    if (price < wealth * reach && ratio > (target?.ratio ?? 1.2 - 0.3 * p.bot!.talent)) target = { id: b.id, price, ratio };
+  const reach = p.bot!.talent > B.farmDreamers && countOf(p, 'atm') >= 2 ? B.reachDreamer : B.reach;
+  let target: { id: BusinessId; price: number; ratio: number; site: number | null } | null = null;
+  const consider = (id: BusinessId, price: number, share: number, wait: number, site: number | null) => {
+    const ratio = (share * businessIncome(s, id) * customerFactor(s, p) * (daysLeft - wait / time.dayTicks)) / price;
+    if (price < wealth * reach && ratio > (target?.ratio ?? 1.2 - 0.3 * p.bot!.talent)) target = { id, price, ratio, site };
+  };
+  for (const b of businesses) {
+    if (!(b.id === 'atm' && countOf(p, 'atm') >= 3)) consider(b.id, businessPrice(s, p, b.id), 1, b.build, null);
+    const site = upgrade.max ? nextUpgrade(s, p, b.id) : -1;
+    if (site >= 0) consider(b.id, upgradePrice(s, b.id, p.sites[site].level), upgrade.gain, upgradeTicks(s, b.id, p.sites[site].level), site);
   }
-  if (!target || wealth < target.price * 1.05) return;
-  raise(s, p, target.price);
-  performMut(s, p.id, { type: 'buyBusiness', business: target.id });
+  const goal = target as { id: BusinessId; price: number; site: number | null } | null;
+  if (!goal || wealth < goal.price * 1.05) return;
+  raise(s, p, goal.price);
+  performMut(s, p.id, goal.site === null ? { type: 'buyBusiness', business: goal.id } : { type: 'upgrade', site: goal.site });
 }
 
 function trade(s: GameState, p: Player): void {
-  const look = 11;
+  const { look, lookStep, readNoise } = rules(s).bots;
   const { talent } = p.bot!;
   for (const c of s.cryptos) {
-    const past = c.history[c.history.length - 1 - look];
+    const curve = lookStep > 1 ? c.long : c.history;
+    const past = curve[curve.length - 1 - look];
     if (past === undefined) return;
-    const spec = BALANCE.cryptos.find((x) => x.id === c.id)!;
+    const spec = rules(s).cryptos.find((x) => x.id === c.id)!;
     if (spec.kind === 'stable') continue;
     // Le talent réduit l'erreur de lecture de la courbe.
-    const noise = (1 - talent) * spec.vol * 1.2 * (rand(s.rng, 'bots') - 0.5);
-    const signal = Math.log(c.price / past) / look + noise;
+    const noise = (1 - talent) * spec.vol * readNoise * (rand(s.rng, 'bots') - 0.5);
+    const signal = Math.log(c.price / past) / (look * lookStep) + noise;
     const pos = p.crypto[c.id];
     if (pos && signal < -spec.trend * 0.3) performMut(s, p.id, { type: 'sellCrypto', crypto: c.id, fraction: 1 });
     else if (!pos && signal > spec.trend * 0.5 && p.cash > 60 && roll(s, 0.5)) {
@@ -131,7 +142,7 @@ function speculate(s: GameState, p: Player): void {
     const pos = p.tokens[coin.id];
     if (pos) {
       const value = quoteSell(coin, pos.qty);
-      if (coin.dumped || value > pos.cost * B.coinTakeProfit || roll(s, coin.hype < 15 ? B.coinBored : B.coinWhim)) {
+      if (coin.dumped || value > pos.cost * rules(s).bots.coinTakeProfit || roll(s, coin.hype < 15 ? rules(s).bots.coinBored : rules(s).bots.coinWhim)) {
         performMut(s, p.id, { type: 'sellCoin', coin: coin.id, fraction: 1 });
         continue;
       }
@@ -139,18 +150,24 @@ function speculate(s: GameState, p: Player): void {
     if (coin.dumped) continue;
     const wealth = p.cash + cryptoValue(s, p);
     // Un bot déjà servi peut en reprendre, sans y mettre toute sa fortune.
-    if (pos && pos.cost > wealth * B.coinMaxShare) continue;
+    if (pos && pos.cost > wealth * rules(s).bots.coinMaxShare) continue;
     const appeal = (coin.hype / 100) * (s.players[coin.id].reputation / 100);
-    if (!roll(s, appeal * B.coinAppetite)) continue;
-    const euros = wealth * between(s.rng, 'bots', B.coinStakeMin, B.coinStakeMax);
+    if (!roll(s, appeal * rules(s).bots.coinAppetite)) continue;
+    const euros = wealth * between(s.rng, 'bots', rules(s).bots.coinStakeMin, rules(s).bots.coinStakeMax);
     if (euros < 15) continue;
     raise(s, p, euros);
     performMut(s, p.id, { type: 'buyCoin', coin: coin.id, euros: Math.min(euros, p.cash) });
   }
 }
 
+/** Avant un contrôle de la banque : met le compte à l'abri, sans rien construire de plus. */
+function shelter(s: GameState, p: Player): void {
+  const euros = Math.min(vaultRoom(s, p), p.cash * 0.9);
+  if (euros > 50) performMut(s, p.id, { type: 'deposit', euros });
+}
+
 function crime(s: GameState, p: Player): void {
-  if (!canRisk(p, BALANCE.suspicion.rob) || !roll(s, B.robChance[p.strategy])) return;
+  if (!canRisk(s, p, rules(s).suspicion.rob) || !roll(s, rules(s).bots.robChance[p.strategy])) return;
   const targets = s.players.filter((o) => o.bot && o.id !== p.id && o.vault > 500);
   if (targets.length) performMut(s, p.id, { type: 'rob', target: pick(s.rng, 'bots', targets).id });
 }
@@ -161,21 +178,23 @@ function exit(s: GameState, p: Player): void {
   for (const coin of s.coins) {
     if (!p.tokens[coin.id]) continue;
     if (coin.id !== p.id) performMut(s, p.id, { type: 'sellCoin', coin: coin.id, fraction: 1 });
-    else if (p.strategy === 'filou' && p.suspicion + BALANCE.suspicion.dump < 100) performMut(s, p.id, { type: 'sellCoin', coin: coin.id, fraction: 1 });
+    else if (p.strategy === 'filou' && p.suspicion + rules(s).suspicion.dump < 100) performMut(s, p.id, { type: 'sellCoin', coin: coin.id, fraction: 1 });
     else if (!wouldDump(s, coin, 0.45)) performMut(s, p.id, { type: 'sellCoin', coin: coin.id, fraction: 0.45 });
   }
   if (isFrozen(s, p)) return;
   for (let i = 0; i < 12; i++) {
-    const now = Math.min(p.cash, vaultRoom(p));
-    let best: { id: 'atm' | 'kebab' | 'farm'; gain: number } | null = null;
-    for (const b of BALANCE.businesses) {
-      const price = businessPrice(p, b.id);
-      if (p.cash < price) continue;
-      const gain = Math.min(p.cash - price, vaultRoom(p) + b.capacity) - now;
+    let best: { id: BusinessId; gain: number } | null = null;
+    if (p.works.length >= workSlots(s, p)) break;
+    // La place des chantiers qui finiront à temps compte déjà.
+    const coming = p.works.reduce((sum, w) => sum + businessSpec(s, w.id).capacity * (w.site === null ? 1 : levelFactor(s, 1) - 1), 0);
+    for (const b of rules(s).businesses) {
+      const price = businessPrice(s, p, b.id);
+      if (p.cash < price || (s.total !== null && b.build && s.t + b.build + rules(s).bots.every > s.total)) continue;
+      const gain = Math.min(p.cash - price, vaultRoom(s, p) + coming + b.capacity) - Math.min(p.cash, vaultRoom(s, p) + coming);
       if (gain > 1 && gain > (best?.gain ?? 0)) best = { id: b.id, gain };
     }
     if (!best) break;
     performMut(s, p.id, { type: 'buyBusiness', business: best.id });
   }
-  if (p.cash > 1 && vaultRoom(p) > 1) performMut(s, p.id, { type: 'deposit', euros: Math.min(p.cash, vaultRoom(p)) });
+  if (p.cash > 1 && vaultRoom(s, p) > 1) performMut(s, p.id, { type: 'deposit', euros: Math.min(p.cash, vaultRoom(s, p)) });
 }

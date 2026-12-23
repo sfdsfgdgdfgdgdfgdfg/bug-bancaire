@@ -1,39 +1,65 @@
-import { BALANCE, TOTAL_SECONDS } from '../config/balance';
+import { rules } from '../config/balance';
 import { quoteBuy, quoteSell } from './amm';
 import { DAY_NAMES } from './content';
 import type { Bug, BusinessId, Coin, Crypto, GameState, Player } from './types';
 
 export const cryptoOf = (s: GameState, id: string): Crypto | undefined => s.cryptos.find((c) => c.id === id);
 export const coinOf = (s: GameState, id: number): Coin | undefined => s.coins.find((c) => c.id === id);
-export const cryptoSpec = (id: string) => BALANCE.cryptos.find((c) => c.id === id)!;
-export const businessSpec = (id: BusinessId) => BALANCE.businesses.find((b) => b.id === id)!;
+export const cryptoSpec = (s: GameState, id: string) => rules(s).cryptos.find((c) => c.id === id)!;
+export const businessSpec = (s: GameState, id: BusinessId) => rules(s).businesses.find((b) => b.id === id)!;
 
+/** Exemplaires possédés, chantiers de construction compris. */
+export const countOf = (p: Player, id: BusinessId) =>
+  p.sites.filter((x) => x.id === id).length + p.works.filter((w) => w.id === id && w.site === null).length;
 /** Prix du prochain exemplaire, arrondi à 10 €. */
-export const businessPrice = (p: Player, id: BusinessId) =>
-  Math.round((businessSpec(id).price * (1 + BALANCE.businessPriceGrowth * p.businesses[id])) / 10) * 10;
+export const businessPrice = (s: GameState, p: Player, id: BusinessId) =>
+  Math.round((businessSpec(s, id).price * (1 + rules(s).businessPriceGrowth * countOf(p, id))) / 10) * 10;
+/** Effet des améliorations sur le revenu et le coffre. */
+export const levelFactor = (s: GameState, level: number) => 1 + rules(s).upgrade.gain * level;
+export const upgradePrice = (s: GameState, id: BusinessId, level: number) =>
+  Math.round((businessSpec(s, id).price * rules(s).upgrade.cost * (level + 1)) / 10) * 10;
+export const upgradeTicks = (s: GameState, id: BusinessId, level: number) =>
+  Math.round(businessSpec(s, id).build * rules(s).upgrade.time * (level + 1));
+export const isUpgrading = (p: Player, site: number) => p.works.some((w) => w.site === site);
+/** Le prochain business à améliorer pour ce type : le moins avancé qui n'est pas déjà en travaux. */
+export function nextUpgrade(s: GameState, p: Player, id: BusinessId): number {
+  let best = -1;
+  p.sites.forEach((x, i) => {
+    if (x.id === id && x.level < rules(s).upgrade.max && !isUpgrading(p, i) && (best < 0 || x.level < p.sites[best].level)) best = i;
+  });
+  return best;
+}
+export const workSlots = (s: GameState, p: Player) =>
+  rules(s).slots.base + rules(s).slots.more.filter((n) => p.sites.length >= n).length;
 
 export const isFrozen = (s: GameState, p: Player) => p.frozenUntil > s.t;
 export const activeBug = (s: GameState): Bug | null => s.bugs.find((b) => s.t >= b.startsAt && s.t < b.endsAt) ?? null;
 
-export const vaultCapacity = (p: Player) =>
-  BALANCE.businesses.reduce((sum, b) => sum + b.capacity * p.businesses[b.id], 0);
-export const vaultRoom = (p: Player) => Math.max(0, vaultCapacity(p) - p.vault);
+export const vaultCapacity = (s: GameState, p: Player) =>
+  p.sites.reduce((sum, x) => sum + businessSpec(s, x.id).capacity * levelFactor(s, x.level), 0);
+export const vaultRoom = (s: GameState, p: Player) => Math.max(0, vaultCapacity(s, p) - p.vault);
 
-/** La ferme suit la moyenne des cryptos classiques par rapport à lundi matin. */
+/** La ferme suit la moyenne des cryptos classiques par rapport au départ. */
 export function marketFactor(s: GameState): number {
-  const classics = BALANCE.cryptos.filter((c) => c.kind === 'classique');
+  const R = rules(s);
+  const classics = R.cryptos.filter((c) => c.kind === 'classique');
   const avg = classics.reduce((sum, c) => sum + cryptoOf(s, c.id)!.price / c.price, 0) / classics.length;
-  return Math.min(BALANCE.farm.maxFactor, Math.max(BALANCE.farm.minFactor, avg));
+  return Math.min(R.farm.maxFactor, Math.max(R.farm.minFactor, avg));
 }
 
 export function businessIncome(s: GameState, id: BusinessId): number {
-  const b = businessSpec(id);
+  const b = businessSpec(s, id);
   return b.income * (b.marketLinked ? marketFactor(s) : 1);
 }
 /** Une bonne réputation attire des clients, une mauvaise les fait fuir. */
-export const customerFactor = (p: Player) => 1 + ((p.reputation - 50) / 50) * BALANCE.reputation.incomeBonus;
-export const dailyIncome = (s: GameState, p: Player) => customerFactor(p) *
-  BALANCE.businesses.reduce((sum, b) => sum + p.businesses[b.id] * businessIncome(s, b.id), 0);
+export const customerFactor = (s: GameState, p: Player) => 1 + ((p.reputation - 50) / 50) * rules(s).reputation.incomeBonus;
+/** Événements en cours et paliers du mode infini. */
+export const boostFactor = (s: GameState, p: Player) =>
+  p.boosts.reduce((f, b) => (b.until > s.t ? f * b.factor : f), 1) * (p.bot || !s.control ? 1 : 1 + rules(s).control.bonus * (s.control.stage - 1));
+export function dailyIncome(s: GameState, p: Player): number {
+  if (!p.sites.length) return 0;
+  return customerFactor(s, p) * boostFactor(s, p) * p.sites.reduce((sum, x) => sum + levelFactor(s, x.level) * businessIncome(s, x.id), 0);
+}
 
 export const cryptoValue = (s: GameState, p: Player) =>
   s.cryptos.reduce((sum, c) => sum + (p.crypto[c.id]?.qty ?? 0) * c.price, 0);
@@ -45,30 +71,44 @@ export const fortune = (s: GameState, p: Player) => p.vault + liquid(s, p);
 /** Part des jetons du créateur déjà vendue pendant la fenêtre de surveillance, plus `extra`. */
 export function creatorSoldShare(s: GameState, coin: Coin, extra = 0): number {
   const held = s.players[coin.id].tokens[coin.id]?.qty ?? 0;
-  const sold = coin.creatorSales.reduce((sum, x) => sum + (x.t > s.t - BALANCE.coin.dumpWindow ? x.qty : 0), 0);
+  const sold = coin.creatorSales.reduce((sum, x) => sum + (x.t > s.t - rules(s).coin.dumpWindow ? x.qty : 0), 0);
   const base = held + sold;
   return base > 0 ? (sold + extra) / base : 0;
 }
 /** La vente de cette part des jetons restants ferait-elle franchir le seuil de vente massive ? */
 export function wouldDump(s: GameState, coin: Coin, fraction: number): boolean {
   const held = s.players[coin.id].tokens[coin.id]?.qty ?? 0;
-  const limit = BALANCE.coin.dumpThreshold + 1e-9;
+  const limit = rules(s).coin.dumpThreshold + 1e-9;
   return creatorSoldShare(s, coin) <= limit && creatorSoldShare(s, coin, held * fraction) > limit;
 }
 
 export const quoteCoinBuy = (coin: Coin, euros: number) => quoteBuy(coin, euros);
 export const quoteCoinSell = (coin: Coin, qty: number) => quoteSell(coin, qty);
 
-/** Classement officiel : l'argent à l'abri, puis la fortune totale pour départager. */
-export const ranking = (s: GameState): Player[] =>
-  [...s.players].sort((a, b) => b.vault - a.vault || fortune(s, b) - fortune(s, a) || a.id - b.id);
+/** Patrimoine : la fortune, plus la moitié du prix des business et de leurs améliorations. Sert de score sans date de fin. */
+export const worth = (s: GameState, p: Player) => fortune(s, p) + 0.5 * p.sites.reduce(
+  (sum, x) => sum + businessSpec(s, x.id).price * (1 + (rules(s).upgrade.cost * x.level * (x.level + 1)) / 2), 0);
 
-export function clock(t: number): { day: number; dayName: string; hour: number; minute: number; label: string } {
-  const { daySeconds, dayStartHour, dayEndHour, days } = BALANCE.time;
-  const end = t >= TOTAL_SECONDS;
-  const day = end ? days - 1 : Math.floor(t / daySeconds);
-  const minutes = Math.floor(((end ? daySeconds : t % daySeconds) / daySeconds) * (dayEndHour - dayStartHour) * 60);
+/** Classement : l'argent à l'abri, puis la fortune pour départager. Sans date de fin, c'est le patrimoine qui compte. */
+export const ranking = (s: GameState): Player[] => {
+  if (s.total === null) {
+    const w = s.players.map((p) => worth(s, p));
+    return [...s.players].sort((a, b) => w[b.id] - w[a.id] || a.id - b.id);
+  }
+  return [...s.players].sort((a, b) => b.vault - a.vault || fortune(s, b) - fortune(s, a) || a.id - b.id);
+};
+
+/** Numéro du jour (0 pour le premier). Les vraies journées changent à minuit, heure locale du départ. */
+export const dayOf = (s: GameState, t: number) => Math.floor((s.startOfDay + t) / rules(s).time.dayTicks);
+
+export function clock(s: GameState, t: number): { day: number; dayName: string; hour: number; minute: number; label: string } {
+  const { dayTicks, dayStartHour, dayEndHour } = rules(s).time;
+  const span = rules(s).realTime ? 24 : dayEndHour - dayStartHour;
+  const end = !rules(s).realTime && s.total !== null && t >= s.total;
+  const at = s.startOfDay + t;
+  const day = end ? rules(s).time.days - 1 : Math.floor(at / dayTicks);
+  const minutes = Math.floor(((end ? dayTicks : at % dayTicks) / dayTicks) * span * 60);
   const hour = dayStartHour + Math.floor(minutes / 60);
   const minute = minutes % 60;
-  return { day, dayName: DAY_NAMES[day], hour, minute, label: `${hour} h ${String(minute).padStart(2, '0')}` };
+  return { day, dayName: DAY_NAMES[(s.startWeekday + day) % 7], hour, minute, label: `${hour} h ${String(minute).padStart(2, '0')}` };
 }

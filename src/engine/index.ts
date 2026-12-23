@@ -1,8 +1,12 @@
 export * from './types';
 export * from './selectors';
 export { applyAction } from './actions';
-export { tick } from './tick';
+export { advance, tick } from './tick';
 export { newGame, HUMAN, STATE_VERSION } from './state';
 export { endTitle } from './ending';
 export { poolPrice, realEuros } from './amm';
+export { choiceCost, eventContent } from './events';
+export type { Effect, GameEvent } from './eventsContent';
+export { missionProgress } from './missions';
+export { ACHIEVEMENTS, unlocked } from './achievements';
 export { BOT_COINS, DAY_NAMES } from './content';

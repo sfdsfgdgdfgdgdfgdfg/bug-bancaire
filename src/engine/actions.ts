@@ -1,10 +1,12 @@
-import { BALANCE } from '../config/balance';
+import { rules } from '../config/balance';
 import { newPool, poolPrice, quoteBuy, quoteSell } from './amm';
 import { chance, say } from './chat';
+import { resolveEvent } from './events';
+import { claimMission } from './missions';
 import { rand } from './rng';
-import { activeBug, businessPrice, businessSpec, coinOf, cryptoOf, cryptoSpec, isFrozen, vaultCapacity, vaultRoom, wouldDump } from './selectors';
+import { activeBug, businessPrice, businessSpec, coinOf, cryptoOf, cryptoSpec, isFrozen, isUpgrading, levelFactor, upgradePrice, upgradeTicks, vaultCapacity, vaultRoom, workSlots, wouldDump } from './selectors';
 import { cloneState, pushFeed } from './state';
-import type { Action, Coin, GameState, Outcome, Player, Tone } from './types';
+import type { Action, BusinessId, Coin, GameState, Outcome, Player, Tone, Work } from './types';
 
 const EPS = 1e-6;
 const eur = (n: number) => `${Math.round(n).toLocaleString('fr-FR')} €`;
@@ -25,7 +27,7 @@ export function changeReputation(p: Player, delta: number): void {
 
 /** Ajoute de la suspicion pour un acte louche. À 100, la banque gèle le compte et saisit 40 % du non protégé. */
 export function addSuspicion(s: GameState, p: Player, amount: number): void {
-  const S = BALANCE.suspicion;
+  const S = rules(s).suspicion;
   p.shadyToday = true;
   p.suspicion = clamp(p.suspicion + amount);
   if (p.suspicion < 100) return;
@@ -47,12 +49,22 @@ export function addSuspicion(s: GameState, p: Player, amount: number): void {
     pos.qty *= keep;
     pos.cost *= keep;
   }
-  p.frozenUntil = s.t + S.freezeSeconds;
+  p.frozenUntil = s.t + S.freezeTicks;
   p.stats.freezes++;
-  changeReputation(p, BALANCE.reputation.freeze);
+  changeReputation(p, rules(s).reputation.freeze);
   recordMove(s, p, 'Compte gelé et saisie de la banque', -lost);
   pushFeed(s, null, `Compte de ${p.name} gelé. ${eur(lost)} saisis.`, 'bad');
   say(s, 'freeze', { who: p.name }, undefined, [p.id]);
+}
+
+/** Termine un chantier : le business ouvre, ou gagne un niveau. */
+export function completeWork(p: Player, w: Work): void {
+  if (w.site === null) { p.sites.push({ id: w.id, level: 0 }); p.stats.built++; } else { p.sites[w.site].level++; p.stats.upgraded++; }
+}
+
+function startBuild(s: GameState, p: Player, id: BusinessId): void {
+  const work: Work = { id, site: null, startsAt: s.t, endsAt: s.t + businessSpec(s, id).build };
+  if (work.endsAt === s.t) completeWork(p, work); else p.works.push(work);
 }
 
 function sellCryptoFor(s: GameState, p: Player, id: string, fraction: number, bonusCap: number): { proceeds: number; bonus: number } {
@@ -67,7 +79,8 @@ function sellCryptoFor(s: GameState, p: Player, id: string, fraction: number, bo
   if (fraction === 1 || pos.qty * c.price < EPS) delete p.crypto[id];
   p.cash += proceeds + bonus;
   p.stats.trades++;
-  if (!bonus) recordMove(s, p, `Vente de ${cryptoSpec(id).name}`, proceeds - cost);
+  p.stats.tradeGain += Math.max(0, proceeds - cost);
+  if (!bonus) recordMove(s, p, `Vente de ${cryptoSpec(s, id).name}`, proceeds - cost);
   return { proceeds, bonus };
 }
 
@@ -90,31 +103,32 @@ function exploit(s: GameState, p: Player, cryptoId?: string): Outcome {
   if (bug.trap) {
     bug.exploitedBy.push(p.id);
     p.stats.traps++;
-    changeReputation(p, BALANCE.reputation.trap);
-    addSuspicion(s, p, BALANCE.suspicion.trap);
+    changeReputation(p, rules(s).reputation.trap);
+    addSuspicion(s, p, rules(s).suspicion.trap);
     if (chance(s, 0.4)) say(s, 'trap', { who: p.name }, undefined, [p.id]);
-    return yes(`C’était un piège de la banque. Suspicion +${BALANCE.suspicion.trap}.`, 'bad');
+    return yes(`C’était un piège de la banque. Suspicion +${rules(s).suspicion.trap}.`, 'bad');
   }
 
   let gain = 0;
   let message = '';
   if (bug.kind === 'prix') {
-    const b = businessSpec(bug.business);
-    const full = businessPrice(p, b.id);
-    const price = full * BALANCE.bugs.discount;
+    const b = businessSpec(s, bug.business);
+    const full = businessPrice(s, p, b.id);
+    const price = full * rules(s).bugs.discount;
     if (p.cash + EPS < price) return no(`Il te faut ${eur(price)} sur le compte.`);
+    if (p.works.length >= workSlots(s, p)) return no('Tous tes chantiers sont occupés.');
     p.cash = Math.max(0, p.cash - price);
-    p.businesses[bug.business]++;
+    startBuild(s, p, bug.business);
     gain = full - price;
     message = `${b.name} acheté ${eur(price)} au lieu de ${eur(full)}.`;
   } else if (bug.kind === 'double') {
     if (!cryptoId || !p.crypto[cryptoId]) return no('Choisis une crypto que tu possèdes.');
-    gain = sellCryptoFor(s, p, cryptoId, 1, BALANCE.bugs.doubleMaxBonus).bonus;
+    gain = sellCryptoFor(s, p, cryptoId, 1, rules(s).bugs.doubleMaxBonus).bonus;
     message = `Vente payée en double : ${eur(gain)} de bonus.`;
   } else {
     const other = s.players[bug.swapWith[p.id]];
     // L'échange est plafonné pour qu'un seul bug ne décide pas de toute la partie.
-    const max = BALANCE.bugs.swapMaxGain;
+    const max = rules(s).bugs.swapMaxGain;
     gain = Math.max(-max, Math.min(max, other.cash - p.cash));
     p.cash += gain;
     other.cash -= gain;
@@ -123,9 +137,9 @@ function exploit(s: GameState, p: Player, cryptoId?: string): Outcome {
   }
   bug.exploitedBy.push(p.id);
   p.stats.bugs++;
-  recordMove(s, p, bug.kind === 'prix' ? `${businessSpec(bug.business).name} à prix cassé` : bug.kind === 'double' ? 'Vente payée double' : 'Échange de soldes', gain);
-  changeReputation(p, BALANCE.reputation.bug);
-  addSuspicion(s, p, BALANCE.suspicion.bug);
+  recordMove(s, p, bug.kind === 'prix' ? `${businessSpec(s, bug.business).name} à prix cassé` : bug.kind === 'double' ? 'Vente payée double' : 'Échange de soldes', gain);
+  changeReputation(p, rules(s).reputation.bug);
+  addSuspicion(s, p, rules(s).suspicion.bug);
   return yes(message, gain >= 0 ? 'good' : 'bad', gain);
 }
 
@@ -148,7 +162,7 @@ export function performMut(s: GameState, playerId: number, action: Action): Outc
       pos.cost += euros;
       p.cash -= euros;
       p.stats.trades++;
-      return yes(`${eur(euros)} de ${cryptoSpec(c.id).name} achetés.`);
+      return yes(`${eur(euros)} de ${cryptoSpec(s, c.id).name} achetés.`);
     }
     case 'sellCrypto': {
       if (!cryptoOf(s, action.crypto) || !validFraction(action.fraction)) return no('Montant invalide.');
@@ -163,15 +177,16 @@ export function performMut(s: GameState, playerId: number, action: Action): Outc
       const name = action.name.trim().slice(0, 16);
       if (own) return no('Un seul coin par partie.');
       if (!name || !action.emoji) return no('Il manque un nom ou un emoji.');
-      if (p.cash + EPS < BALANCE.coin.launchCost) return no(`Il te faut ${BALANCE.coin.launchCost} €.`);
+      if (p.cash + EPS < rules(s).coin.launchCost) return no(`Il te faut ${rules(s).coin.launchCost} €.`);
       const coin: Coin = {
         id: p.id, name, emoji: action.emoji, slogan: action.slogan.trim().slice(0, 60), launchedAt: s.t,
-        ...newPool(), hype: BALANCE.coin.startHype, history: [], creatorSales: [], dumped: false,
-        lastPost: -999, lastPartner: -999, lastRumor: -999,
+        ...newPool(), hype: rules(s).coin.startHype, history: [], long: [], creatorSales: [], dumped: false,
+        lastPost: -1e6, lastPartner: -1e6, lastRumor: -1e6,
       };
       coin.history.push(poolPrice(coin));
+      if (rules(s).history.long) coin.long.push(poolPrice(coin));
       s.coins.push(coin);
-      buyCoinFor(p, coin, Math.min(p.cash, BALANCE.coin.launchCost));
+      buyCoinFor(p, coin, Math.min(p.cash, rules(s).coin.launchCost));
       coin.history.push(poolPrice(coin));
       pushFeed(s, null, `${p.name} lance ${coin.emoji} ${coin.name}.`, 'info');
       say(s, 'launch', { who: p.name, coin: name }, undefined, [p.id]);
@@ -202,6 +217,7 @@ export function performMut(s: GameState, playerId: number, action: Action): Outc
       if (action.fraction === 1) delete p.tokens[coin.id];
       p.cash += proceeds;
       const gain = proceeds - cost;
+      p.stats.tradeGain += Math.max(0, gain);
       recordMove(s, p, `Vente de ${coin.name}`, gain);
       if (dump) {
         coin.dumped = true;
@@ -209,69 +225,105 @@ export function performMut(s: GameState, playerId: number, action: Action): Outc
         p.stats.dumps++;
         pushFeed(s, null, `${p.name} liquide ${coin.emoji} ${coin.name} d’un coup.`, 'bad');
         say(s, 'dump', { who: p.name, coin: coin.name }, undefined, [p.id]);
-        changeReputation(p, BALANCE.reputation.dump);
-        addSuspicion(s, p, BALANCE.suspicion.dump);
+        changeReputation(p, rules(s).reputation.dump);
+        addSuspicion(s, p, rules(s).suspicion.dump);
       }
       return yes(`Vendu pour ${eur(proceeds)} (${gain >= 0 ? '+' : ''}${eur(gain)}).`, gain >= 0 && !dump ? 'good' : 'bad', gain);
     }
     case 'post': {
       if (!own) return no('Lance d’abord ton coin.');
-      const H = BALANCE.hype.post;
+      const H = rules(s).hype.post;
       if (s.t < own.lastPost + H.cooldown) return no('Laisse respirer tes abonnés.');
       own.lastPost = s.t;
+      p.stats.posts++;
       own.hype = clamp(own.hype + H.hype);
       changeReputation(p, H.reputation);
       return yes(`Post publié. Hype +${H.hype}.`);
     }
     case 'partner': {
       if (!own) return no('Lance d’abord ton coin.');
-      const deal = BALANCE.hype.partners[action.tier];
+      const deal = rules(s).hype.partners[action.tier];
       if (!deal) return no('Contrat inconnu.');
       if (p.reputation < deal.minReputation) return no(`Réputation ${deal.minReputation} requise.`);
-      if (s.t < own.lastPartner + BALANCE.hype.partnerCooldown) return no('Un partenariat est déjà en cours.');
+      if (s.t < own.lastPartner + rules(s).hype.partnerCooldown) return no('Un partenariat est déjà en cours.');
       if (p.cash + EPS < deal.cost) return no('Pas assez d’argent sur le compte.');
       p.cash = Math.max(0, p.cash - deal.cost);
       own.lastPartner = s.t;
       own.hype = clamp(own.hype + deal.hype);
-      changeReputation(p, BALANCE.hype.partnerReputation);
+      changeReputation(p, rules(s).hype.partnerReputation);
       pushFeed(s, null, `${deal.name} fait la promo de ${own.emoji} ${own.name}.`, 'info');
       return yes(`Contrat signé. Hype +${deal.hype}.`);
     }
     case 'rumor': {
       if (!own) return no('Lance d’abord ton coin.');
-      const H = BALANCE.hype.rumor;
+      const H = rules(s).hype.rumor;
       if (s.t < own.lastRumor + H.cooldown) return no('La dernière rumeur tourne encore.');
       own.lastRumor = s.t;
       own.hype = clamp(own.hype + H.hype);
       p.stats.rumors++;
       pushFeed(s, null, `Rumeur : ${own.emoji} ${own.name} bientôt accepté à la cantine de l’ONU ?`, 'info');
-      changeReputation(p, BALANCE.reputation.rumor);
-      addSuspicion(s, p, BALANCE.suspicion.rumor);
-      return yes(`La rumeur court. Hype +${H.hype}, suspicion +${BALANCE.suspicion.rumor}.`, 'bad');
+      changeReputation(p, rules(s).reputation.rumor);
+      addSuspicion(s, p, rules(s).suspicion.rumor);
+      return yes(`La rumeur court. Hype +${H.hype}, suspicion +${rules(s).suspicion.rumor}.`, 'bad');
     }
     case 'buyBusiness': {
-      const b = BALANCE.businesses.find((x) => x.id === action.business);
+      const b = rules(s).businesses.find((x) => x.id === action.business);
       if (!b) return no('Business inconnu.');
-      const price = businessPrice(p, b.id);
+      const price = businessPrice(s, p, b.id);
       if (p.cash + EPS < price) return no(`Il te faut ${eur(price)} sur le compte.`);
+      if (p.works.length >= workSlots(s, p)) return no('Tous tes chantiers sont occupés.');
       p.cash = Math.max(0, p.cash - price);
-      p.businesses[b.id]++;
-      changeReputation(p, BALANCE.reputation.business);
+      startBuild(s, p, b.id);
+      changeReputation(p, rules(s).reputation.business);
       if (b.id === 'farm' && chance(s, 0.5)) say(s, 'farm', { who: p.name }, undefined, [p.id]);
+      if (b.build) return yes(`Chantier lancé : ${b.name}.`);
       return yes(`${b.name} acheté. Coffre : +${b.capacity.toLocaleString('fr-FR')} € de place.`);
     }
     case 'deposit': {
       if (!validAmount(action.euros)) return no('Montant invalide.');
-      if (vaultCapacity(p) === 0) return no('Achète un business pour avoir un coffre.');
-      if (vaultRoom(p) < EPS) return no('Ton coffre est plein.');
+      if (vaultCapacity(s, p) === 0) return no('Achète un business pour avoir un coffre.');
+      if (vaultRoom(s, p) < EPS) return no('Ton coffre est plein.');
       if (action.euros > p.cash + EPS) return no('Pas assez d’argent sur le compte.');
-      const euros = Math.min(action.euros, p.cash, vaultRoom(p));
+      const euros = Math.min(action.euros, p.cash, vaultRoom(s, p));
       p.cash -= euros;
       p.vault += euros;
-      return yes(`${eur(euros)} à l’abri jusqu’à dimanche.`);
+      p.stats.deposited += euros;
+      return yes(`${eur(euros)} à l’abri.`);
     }
+    case 'withdraw': {
+      if (!s.control) return no('Le coffre reste fermé jusqu’à la fin.');
+      if (!validAmount(action.euros) || p.vault < EPS) return no('Montant invalide.');
+      const euros = Math.min(action.euros, p.vault);
+      const kept = euros * (1 - rules(s).control.withdrawFee);
+      p.vault -= euros;
+      p.cash += kept;
+      return yes(`${eur(kept)} retirés, frais compris.`, 'info');
+    }
+    case 'upgrade': {
+      const site = p.sites[action.site];
+      if (!site || site.level >= rules(s).upgrade.max) return no('Rien à améliorer.');
+      if (isUpgrading(p, action.site)) return no('Déjà en travaux.');
+      if (p.works.length >= workSlots(s, p)) return no('Tous tes chantiers sont occupés.');
+      const price = upgradePrice(s, site.id, site.level);
+      if (p.cash + EPS < price) return no(`Il te faut ${eur(price)} sur le compte.`);
+      p.cash = Math.max(0, p.cash - price);
+      p.works.push({ id: site.id, site: action.site, startsAt: s.t, endsAt: s.t + upgradeTicks(s, site.id, site.level) });
+      return yes(`Travaux lancés : ${businessSpec(s, site.id).name}, revenu x${levelFactor(s, site.level + 1).toLocaleString('fr-FR')}.`);
+    }
+    case 'choose':
+      return p.bot ? no('Réservé au joueur.') : resolveEvent(s, p, action.event, action.choice);
+    case 'claim':
+      return p.bot ? no('Réservé au joueur.') : claimMission(s, p, action.mission);
+    case 'autoDeposit':
+      if (!rules(s).realTime) return no('Réservé aux parties en temps réel.');
+      p.autoDeposit = action.on;
+      return yes(action.on ? 'Tes revenus iront droit au coffre.' : 'Tes revenus restent sur ton compte.', 'info');
+    case 'retire':
+      if (p.bot || s.total !== null) return no('Cette partie a une date de fin.');
+      s.finished = true;
+      return yes('Tu quittes la banque la tête haute.', 'info');
     case 'rob': {
-      const R = BALANCE.rob;
+      const R = rules(s).rob;
       const target = s.players[action.target];
       // Le coffre de l'humain est garanti inviolable.
       if (!target || target.id === p.id || !target.bot) return no('Cible impossible.');
@@ -279,7 +331,7 @@ export function performMut(s: GameState, playerId: number, action: Action): Outc
       if (target.vault < R.minVault) return no('Ce coffre est presque vide.');
       p.lastRob = s.t;
       const success = rand(s.rng, 'actions') < R.success;
-      changeReputation(p, BALANCE.reputation.rob);
+      changeReputation(p, rules(s).reputation.rob);
       let gain: number;
       if (success) {
         gain = Math.min(target.vault * R.lootRatio, R.lootMax);
@@ -298,7 +350,7 @@ export function performMut(s: GameState, playerId: number, action: Action): Outc
         recordMove(s, p, `Braquage raté chez ${target.name}`, gain);
         say(s, 'robFail', { who: p.name }, target.id);
       }
-      addSuspicion(s, p, BALANCE.suspicion.rob);
+      addSuspicion(s, p, rules(s).suspicion.rob);
       return success ? yes(`Braquage réussi : +${eur(gain)}.`, 'good', gain) : yes(`Raté ! Amende de ${eur(-gain)}.`, 'bad', gain);
     }
     case 'exploitBug':

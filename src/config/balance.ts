@@ -1,14 +1,27 @@
 /**
  * TOUS les réglages du jeu. Rien d'autre à modifier pour équilibrer.
- * Durées en secondes de jeu, montants en euros fictifs, probabilités entre 0 et 1.
+ * Montants en euros fictifs, probabilités entre 0 et 1.
+ *
+ * RAPIDE est la référence. SEMAINE reprend ses proportions sur une vraie semaine, INFINI part de SEMAINE.
  */
-export const BALANCE = {
-  time: { days: 7, daySeconds: 85, dayStartHour: 8, dayEndHour: 20 },
+export type Mode = 'rapide' | 'semaine' | 'infini';
+export type BusinessId = 'atm' | 'laundry' | 'kebab' | 'truck' | 'gym' | 'farm' | 'club' | 'casino';
+export interface BusinessSpec { id: BusinessId; name: string; price: number; income: number; capacity: number; marketLinked: boolean; /** Durée de construction. */ build: number }
+export interface CryptoSpec { id: string; name: string; symbol: string; kind: 'stable' | 'classique' | 'volatile'; price: number; drift: number; vol: number; trend: number }
+
+const RAPIDE = {
+  /** Durée réelle d'un battement du moteur, en secondes. Toutes les durées de ce fichier sont en battements. */
+  tickSeconds: 1,
+  /** Vrai : la partie suit l'horloge réelle et continue appli fermée. */
+  realTime: false,
+  time: { days: 7, dayTicks: 85, dayStartHour: 8, dayEndHour: 20 },
+  /** Courbes : `recent` points à chaque battement, puis un point long tous les `every` battements. */
+  history: { recent: 2000, every: 1, long: 0 },
 
   start: { cash: 1000, reputation: 50, suspicion: 0 },
 
-  /** drift et vol sont par seconde. Le régime (hausse ou baisse) change toutes les regimeMin à regimeMax secondes. */
-  cryptos: [
+  /** drift et vol sont par battement. Le régime (hausse ou baisse) change toutes les regimeMin à regimeMax battements. */
+  cryptos: <CryptoSpec[]>[
     { id: 'dodo', name: 'EuroDodo', symbol: 'DODO', kind: 'stable', price: 1, drift: 0.00012, vol: 0.0006, trend: 0 },
     { id: 'pantoufle', name: 'Pantoufle', symbol: 'PTF', kind: 'stable', price: 10, drift: 0.00018, vol: 0.0011, trend: 0 },
     { id: 'quiche', name: 'Bitquiche', symbol: 'BQC', kind: 'classique', price: 420, drift: 0.0001, vol: 0.0065, trend: 0.0052 },
@@ -41,18 +54,22 @@ export const BALANCE = {
     rumor: { hype: 42, cooldown: 30 },
   },
 
-  businesses: [
-    { id: 'atm', name: 'Distributeur', price: 300, income: 150, capacity: 500, marketLinked: false },
-    { id: 'kebab', name: 'Kebab', price: 1500, income: 950, capacity: 3000, marketLinked: false },
-    { id: 'farm', name: 'Ferme de minage', price: 3500, income: 3000, capacity: 8000, marketLinked: true },
+  businesses: <BusinessSpec[]>[
+    { id: 'atm', name: 'Distributeur', price: 300, income: 150, capacity: 500, marketLinked: false, build: 0 },
+    { id: 'kebab', name: 'Kebab', price: 1500, income: 950, capacity: 3000, marketLinked: false, build: 0 },
+    { id: 'farm', name: 'Ferme de minage', price: 3500, income: 3000, capacity: 8000, marketLinked: true, build: 0 },
   ],
   /** Chaque exemplaire déjà possédé renchérit le suivant (même business) de cette part. Évite d'empiler sans réfléchir. */
   businessPriceGrowth: 0.4,
+  /** Améliorations : `max` niveaux, coût et durée en part du prix et de la construction x niveau visé, gain par niveau. */
+  upgrade: { max: 0, cost: 0.6, gain: 0.5, time: 0.5 },
+  /** Chantiers simultanés, plus un à chaque palier de business possédés. */
+  slots: { base: 99, more: <number[]>[] },
   farm: { minFactor: 0.4, maxFactor: 2 },
 
   suspicion: {
     bug: 10, trap: 25, rumor: 15, dump: 35, rob: 35, cleanDay: -5,
-    freezeSeconds: 30, seizure: 0.4, afterFreeze: 40,
+    freezeTicks: 30, seizure: 0.4, afterFreeze: 40,
   },
 
   reputation: {
@@ -69,15 +86,18 @@ export const BALANCE = {
     discount: 0.65, doubleMaxBonus: 500, swapMaxGain: 500,
     /** À partir de ce jour (1 à 7), la ferme peut être bradée. */
     farmFromDay: 4,
+    earlyPool: <BusinessId[]>['atm', 'kebab', 'kebab'], latePool: <BusinessId[]>['kebab', 'farm'],
   },
 
   bots: {
-    /** Un bot réfléchit une fois toutes les `every` secondes. */
-    every: 3,
+    /** Un bot réfléchit une fois tous les `every` battements, décalé de `stagger` par bot. */
+    every: 3, stagger: 1,
+    /** Lecture de la tendance : `look` points de courbe espacés de `lookStep` battements, erreur `readNoise`. */
+    look: 11, lookStep: 1, readNoise: 1.2,
     talentMin: 0.4, talentMax: 1,
     launchChance: 0.28,
     launchFrom: 80, launchTo: 230,
-    /** Début du repli vers le coffre, en secondes avant la fin. */
+    /** Début du repli vers le coffre, en battements avant la fin. */
     exitMin: 35, exitMax: 125,
     coinAppetite: 0.4, coinStakeMin: 0.04, coinStakeMax: 0.12, coinMaxShare: 0.3,
     /** Revente d'un memecoin : objectif de gain, lassitude quand la hype est basse, coup de tête. */
@@ -88,11 +108,91 @@ export const BALANCE = {
     reach: 1, reachDreamer: 1.8,
     /** Chance d'acheter un business abordable à chaque réflexion : base + talent x bonus. */
     investBase: 0.3, investTalent: 0.4,
+    /** Les bots ont aussi leurs petites affaires, comme tes événements et missions : part de leur fortune par jour. */
+    sideShare: 0,
     chatterChance: 0.035,
     trapSpotting: { legale: 1, filou: 0.5, mixte: 0.4 },
     suspicionLimit: { legale: 0, filou: 100, mixte: 60 },
     robChance: { legale: 0, filou: 0.1, mixte: 0.006 },
   },
-} as const;
+  /** Événements à choix : un toutes les `min` à `max` durées, `queue` en attente au plus. Mise = part de la fortune. */
+  events: { min: 0, max: 0, queue: 0, stakeShare: 0.05, stakeMin: 40 },
+  /** Missions proposées chaque jour. `reward` : part de la mise versée. */
+  missions: { perDay: 0, reward: 0.8, reputation: 4, suspicion: -8 },
+  /** Contrôle de la banque (mode infini) : tous les `days` jours, prend `seizure` de ce qui n'est pas au coffre. */
+  control: { days: 0, hour: 20, seizure: 0.25, goalBase: 1500, goalPower: 1.7, bonus: 0.03, withdrawFee: 0.1 },
+};
+export type Balance = typeof RAPIDE;
 
-export const TOTAL_SECONDS = BALANCE.time.days * BALANCE.time.daySeconds;
+/** Un battement de 10 s : 6 par minute, 360 par heure, 8640 par jour. */
+const MIN = 6; const H = 60 * MIN; const DAY = 24 * H;
+/** Nombre de battements de SEMAINE pour un battement de RAPIDE. */
+const K = DAY / RAPIDE.time.dayTicks;
+
+const SEMAINE: Balance = {
+  ...RAPIDE,
+  tickSeconds: 10,
+  realTime: true,
+  time: { days: 7, dayTicks: DAY, dayStartHour: 0, dayEndHour: 20 },
+  history: { recent: 360, every: 10 * MIN, long: 1100 },
+  // Tendances et agitation étalées sur la journée : une crypto varie autant en un jour réel qu'en un jour de partie rapide.
+  cryptos: RAPIDE.cryptos.map((c) => ({ ...c, drift: c.drift / K, trend: c.trend / K, vol: c.vol / Math.sqrt(K) })),
+  market: { ...RAPIDE.market, regimeMin: 5 * H, regimeMax: 13 * H, stablePull: RAPIDE.market.stablePull / K },
+  coin: { ...RAPIDE.coin, hypeDecay: RAPIDE.coin.hypeDecay / K, dumpWindow: 12 * H },
+  hype: {
+    ...RAPIDE.hype,
+    post: { ...RAPIDE.hype.post, cooldown: 4 * H },
+    partnerCooldown: 10 * H,
+    rumor: { ...RAPIDE.hype.rumor, cooldown: 7 * H },
+  },
+  businesses: [
+    { id: 'atm', name: 'Distributeur', price: 300, income: 220, capacity: 500, marketLinked: false, build: 10 * MIN },
+    { id: 'laundry', name: 'Laverie', price: 800, income: 620, capacity: 1400, marketLinked: false, build: 30 * MIN },
+    { id: 'kebab', name: 'Kebab', price: 1500, income: 1250, capacity: 3000, marketLinked: false, build: H },
+    { id: 'truck', name: 'Food truck', price: 2500, income: 2300, capacity: 4500, marketLinked: false, build: 2 * H },
+    { id: 'gym', name: 'Salle de sport', price: 4000, income: 4000, capacity: 8000, marketLinked: false, build: 3 * H },
+    { id: 'farm', name: 'Ferme de minage', price: 6000, income: 6400, capacity: 13000, marketLinked: true, build: 5 * H },
+    { id: 'club', name: 'Boîte de nuit', price: 9000, income: 10000, capacity: 20000, marketLinked: false, build: 7 * H },
+    { id: 'casino', name: 'Casino en ligne', price: 14000, income: 16000, capacity: 34000, marketLinked: false, build: 10 * H },
+  ],
+  businessPriceGrowth: 0.6,
+  upgrade: { ...RAPIDE.upgrade, max: 3, cost: 0.8 },
+  slots: { base: 2, more: [6, 14] },
+  suspicion: { ...RAPIDE.suspicion, freezeTicks: 2 * H },
+  rob: { ...RAPIDE.rob, cooldown: 8 * H, lootMax: 8000 },
+  reputation: { ...RAPIDE.reputation, incomeBonus: 0.2 },
+  bugs: {
+    ...RAPIDE.bugs, durationMin: 2 * H, durationMax: 3 * H, firstAt: H, marginEnd: 3 * H,
+    doubleMaxBonus: 2000, swapMaxGain: 2000,
+    earlyPool: ['atm', 'laundry', 'kebab'], latePool: ['kebab', 'truck', 'gym', 'farm'],
+  },
+  bots: {
+    ...RAPIDE.bots,
+    every: 50 * MIN, stagger: 37,
+    look: 18, lookStep: 10 * MIN, readNoise: RAPIDE.bots.readNoise / Math.sqrt(K),
+    launchFrom: DAY, launchTo: Math.round(2.7 * DAY),
+    exitMin: 10 * H, exitMax: 22 * H,
+    reachDreamer: 1.3, investBase: 0.6, coinAppetite: 0.2, sideShare: 0.17,
+    trapSpotting: { ...RAPIDE.bots.trapSpotting, filou: 0.65 },
+    robChance: { ...RAPIDE.bots.robChance, filou: 0.2 },
+    chatterChance: 1 / (3 * H),
+  },
+  events: { ...RAPIDE.events, min: 3 * H, max: 6 * H, queue: 3, stakeShare: 0.04, stakeMin: 80 },
+  missions: { ...RAPIDE.missions, perDay: 3, reward: 0.6 },
+};
+
+const INFINI: Balance = {
+  ...SEMAINE,
+  time: { ...SEMAINE.time, days: 0 },
+  control: { ...RAPIDE.control, days: 3, goalPower: 3 },
+  cryptos: SEMAINE.cryptos.map((c) => ({ ...c, trend: c.trend * 0.6 })),
+  // Sans fin, les fortunes grandissent : les plafonds suivent et un braquage prend une plus petite part.
+  rob: { ...SEMAINE.rob, lootMax: 200_000, lootRatio: 0.15 },
+  reputation: { ...SEMAINE.reputation, incomeBonus: 0.26 },
+  bots: { ...SEMAINE.bots, robChance: { ...SEMAINE.bots.robChance, filou: 0.08 } },
+  bugs: { ...SEMAINE.bugs, doubleMaxBonus: 5000, swapMaxGain: 5000 },
+};
+
+export const BALANCES: Record<Mode, Balance> = { rapide: RAPIDE, semaine: SEMAINE, infini: INFINI };
+/** Les règles de la partie en cours. */
+export const rules = (s: { mode: Mode }): Balance => BALANCES[s.mode];

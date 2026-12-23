@@ -1,6 +1,9 @@
+import type { BusinessId, Mode } from '../config/balance';
+
+export type { BusinessId, Mode };
+
 /** L'état complet d'une partie : du JSON pur, sans classe ni fonction. */
 export type Strategy = 'legale' | 'filou' | 'mixte';
-export type BusinessId = 'atm' | 'kebab' | 'farm';
 export type BugKind = 'prix' | 'double' | 'echange';
 /** Indice discret d'un faux bug. */
 export type TrapHint = 'vous' | 'ticket' | 'horaire';
@@ -13,6 +16,8 @@ export interface Crypto {
   trend: number;
   regimeUntil: number;
   history: number[];
+  /** Un point de temps en temps, pour les courbes longues. Vide en partie rapide. */
+  long: number[];
 }
 
 export interface Position { qty: number; cost: number }
@@ -28,6 +33,7 @@ export interface Coin {
   tokens: number;
   hype: number;
   history: number[];
+  long: number[];
   creatorSales: { t: number; qty: number }[];
   dumped: boolean;
   lastPost: number;
@@ -37,9 +43,22 @@ export interface Coin {
 
 export interface Move { t: number; label: string; gain: number }
 
+/** Un business en service. `level` compte les améliorations. */
+export interface Site { id: BusinessId; level: number }
+/** Un chantier : construction (`site` nul) ou amélioration du business à cet indice. */
+export interface Work { id: BusinessId; site: number | null; startsAt: number; endsAt: number }
+/** Effet temporaire sur les revenus, venu d'un événement. */
+export interface Boost { factor: number; until: number }
+/** Un événement en attente de réponse. `stake` est la mise fixée à son arrivée. */
+export interface PendingEvent { key: number; id: string; stake: number; at: number }
+export interface Mission { id: string; target: number; base: number; reward: { kind: 'cash' | 'reputation' | 'suspicion'; amount: number }; done: boolean; claimed: boolean }
+/** Suivi du mode infini. */
+export interface Control { nextAt: number; stage: number; goal: number; last: { ok: boolean; taken: number } | null }
+
 export interface Stats {
   trades: number; bugs: number; traps: number; rumors: number; dumps: number;
   robs: number; robFails: number; freezes: number; stolenFrom: number; income: number;
+  deposited: number; tradeGain: number; built: number; upgraded: number; posts: number; choices: number; missions: number; controls: number;
 }
 
 export interface BotMind {
@@ -59,8 +78,12 @@ export interface Player {
   cash: number;
   crypto: Record<string, Position>;
   tokens: Record<number, Position>;
-  businesses: Record<BusinessId, number>;
+  sites: Site[];
+  works: Work[];
+  boosts: Boost[];
   vault: number;
+  /** Les revenus des business vont droit au coffre, dans la limite de la place. */
+  autoDeposit: boolean;
   suspicion: number;
   reputation: number;
   frozenUntil: number;
@@ -90,6 +113,12 @@ export interface FeedItem { id: number; t: number; who: number | null; text: str
 
 export interface GameState {
   version: number;
+  mode: Mode;
+  /** Heure locale du départ, en battements depuis minuit, et jour de la semaine (0 = lundi). */
+  startOfDay: number;
+  startWeekday: number;
+  /** Dernier battement, ou null quand la partie n'a pas de fin. */
+  total: number | null;
   seed: string;
   rng: Rng;
   t: number;
@@ -100,6 +129,11 @@ export interface GameState {
   bugs: Bug[];
   feed: FeedItem[];
   nextFeedId: number;
+  events: PendingEvent[];
+  nextEventAt: number;
+  recentEvents: string[];
+  missions: Mission[];
+  control: Control | null;
 }
 
 export type Action =
@@ -112,7 +146,13 @@ export type Action =
   | { type: 'partner'; tier: number }
   | { type: 'rumor' }
   | { type: 'buyBusiness'; business: BusinessId }
+  | { type: 'upgrade'; site: number }
   | { type: 'deposit'; euros: number }
+  | { type: 'withdraw'; euros: number }
+  | { type: 'choose'; event: number; choice: number }
+  | { type: 'claim'; mission: number }
+  | { type: 'autoDeposit'; on: boolean }
+  | { type: 'retire' }
   | { type: 'rob'; target: number }
   | { type: 'exploitBug'; crypto?: string };
 
