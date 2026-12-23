@@ -100,7 +100,9 @@ Parties de 8 bots, places et effectifs tournants :
 |---|---|---|---|---|---|
 | Rapide | 1000 | 25,5 % | 27,2 % | 47,3 % | environ 4500 € |
 | Semaine | 1000 | 29,1 % | 24,3 % | 46,6 % | environ 22 800 € |
-| Carrière, après 21 jours | 100 | 35 % | 15 % | 50 % | environ 3 M€ |
+| Carrière, après 21 jours | 100 | 35 % | 15 % | 50 % | environ 3,8 M€ |
+
+En Carrière, la stratégie filou sort de la plage visée (20 à 50 %) depuis que les bots animent le marché des coins : à recaler.
 
 Dans Semaine et Carrière, les bots distancés par le joueur accélèrent (`bots.chase`), pour que la course reste serrée.
 
