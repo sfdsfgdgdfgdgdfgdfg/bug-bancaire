@@ -3,6 +3,7 @@ import { newPool, poolPrice, quoteBuy, quoteSell } from './amm';
 import { companyAction } from './companies';
 import { casinoAction } from './casino';
 import { coinAction, launchPrice, postPower } from './coin';
+import { manageAction } from './manage';
 import { gainAudience } from './crowd';
 import { chance, say } from './chat';
 import { resolveEvent } from './events';
@@ -342,6 +343,8 @@ export function performMut(s: GameState, playerId: number, action: Action): Outc
       return yes(action.on ? 'Tes revenus iront droit au coffre.' : 'Tes revenus restent sur ton compte.', 'info');
     case 'found': case 'hire': case 'fire': case 'bonus': case 'grow': case 'list': case 'sellCompany': case 'buyBank':
       return p.bot ? no('Réservé au joueur.') : companyAction(s, p, action);
+    case 'restock': case 'setPrice': case 'repair': case 'strategy': case 'signContract': case 'helpContract': case 'crisis':
+      return p.bot ? no('Réservé au joueur.') : manageAction(s, p, action);
     case 'live': case 'answer': case 'burn': case 'closeCoin':
       return coinAction(s, p, action);
     case 'casino':

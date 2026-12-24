@@ -1,5 +1,5 @@
 import { useRef, useState, type ComponentType } from 'react';
-import { HUMAN, jobPay, jobTired, JOBS, robOdds, rulesOf, topTier, type GameState, type JobId } from '../engine';
+import { HUMAN, jobPay, jobTired, JOBS, robOdds, levelOf, rulesOf, topTier, type Action, type GameState, type JobId } from '../engine';
 import { euros } from './format';
 import { JobIcon } from './icons';
 import { Billets } from './jeux/Billets';
@@ -25,7 +25,13 @@ export const HEIST: JobId[] = ['code', 'chasse', 'livraison'];
 const HEIST_STEP = ['Ouvre le coffre', 'Coupe l’alarme', 'Prends la fuite'];
 
 /** Ce qui se joue : un boulot, un duel, ou un gros coup en trois manches. */
-export type Session = { kind: 'casino' } | { kind: 'job'; job: JobId } | { kind: 'duel' } | { kind: 'heist'; target: number };
+export type Session = { kind: 'casino' } | { kind: 'job'; job: JobId } | { kind: 'task'; job: JobId; title: string; send: (score: number) => Action } | { kind: 'duel' } | { kind: 'heist'; target: number };
+
+/** Un mini-jeu au hasard parmi ceux déjà ouverts, pour réparer ou aider soi-même. */
+export const randomJob = (game: GameState): JobId => {
+  const open = JOBS.filter((j) => j.level <= levelOf(game, game.players[HUMAN]) && j.id !== 'code');
+  return open[Math.floor(Math.random() * open.length)].id;
+};
 
 interface Props {
   game: GameState;
@@ -52,7 +58,7 @@ export function Arcade({ game, session, onResult, onClose }: Props) {
   // Un duel impose sa difficulté. Un gros coup est plus dur quand le coffre est plein.
   const [heistTier] = useState(() => (session.kind === 'heist' && game.players[session.target].vault > 5000 ? 2 : 1));
   const tier = session.kind === 'job' ? chosen : session.kind === 'duel' ? duel?.tier ?? 1 : heistTier;
-  const job: JobId = session.kind === 'job' ? session.job : session.kind === 'duel' ? duel?.job ?? 'chasse' : HEIST[round];
+  const job: JobId = session.kind === 'job' || session.kind === 'task' ? session.job : session.kind === 'duel' ? duel?.job ?? 'chasse' : HEIST[round];
   const spec = JOBS.find((j) => j.id === job)!;
   const Game = GAMES[job];
   const rival = duel && game.players[duel.bot];
@@ -75,7 +81,7 @@ export function Arcade({ game, session, onResult, onClose }: Props) {
 
   return (
     <div className="arcade" role="dialog" aria-modal="true" aria-label={spec.name}>
-      <header><h2>{session.kind === 'heist' ? `Gros coup : ${HEIST_STEP[round]}` : session.kind === 'duel' ? `Duel contre ${rival?.name}` : spec.name}</h2>
+      <header><h2>{session.kind === 'heist' ? `Gros coup : ${HEIST_STEP[round]}` : session.kind === 'duel' ? `Duel contre ${rival?.name}` : session.kind === 'task' ? session.title : spec.name}</h2>
         {phase !== 'play' && !(session.kind === 'heist' && round > 0 && more) && <button onClick={onClose}>Fermer</button>}</header>
       {phase === 'intro' && (
         <div className="scene">
@@ -89,6 +95,7 @@ export function Arcade({ game, session, onResult, onClose }: Props) {
               {TIERS.map((n, t) => <button key={n} aria-pressed={t === tier} disabled={t > top} onClick={() => setChosen(t)}><b>{n}</b><span>{t > top ? `${R.life.unlock} en ${TIERS[t - 1].toLowerCase()}` : `${euros(jobPay(game, me, 60, t))} pour 60`}</span><span>{t > top ? '' : bestScore(job, t) ? `Record ${bestScore(job, t)}` : ''}</span></button>)}
             </div>
           )}
+          {session.kind === 'task' && <p className="quiet">Il faut {R.life.passMark} ou plus.</p>}
           {session.kind === 'job' && <p className="quiet">Sous {R.life.passMark}, tu n’es pas payé.{jobTired(game) && ' Paie réduite jusqu’à minuit.'}</p>}
           <button className="primary" onClick={() => setPhase('play')}>Commencer</button>
         </div>
@@ -100,6 +107,7 @@ export function Arcade({ game, session, onResult, onClose }: Props) {
           {record && <p className="record">Record battu</p>}
           {message && <p className="gain">{message}</p>}
           {more ? <button className="primary" onClick={() => { setRound(round + 1); setPhase('intro'); }}>Manche suivante</button>
+            : session.kind === 'task' && score < R.life.passMark ? <><button className="primary" onClick={again}>Réessayer</button><button onClick={onClose}>Quitter</button></>
             : session.kind === 'job' ? <><button className="primary" onClick={again}>Rejouer</button><button onClick={() => setPhase('intro')}>Changer de difficulté</button><button onClick={onClose}>Quitter</button></>
               : <button className="primary" onClick={onClose}>Quitter</button>}
         </div>

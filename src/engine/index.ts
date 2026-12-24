@@ -19,3 +19,5 @@ export { handValue, maxBet, RED, REELS, roulettePays, slotPays, TWO_CHERRIES } f
 export { bankNeeds, bankOpen, bankPrice, bankReadyAt, bonusPrice, companiesProfit, foundPrice, growPrice, growTicks, hirePrice, listingPrice, potential, profit, resale, sales, sectorOf, sectorTrend, staffNeeded, wages } from './companies';
 export { launchPrice, postPower } from './coin';
 export { QUESTIONS, THEMES, WISHES } from './coinTalk';
+export { contractOutlook, demandOf, priceFactor, repairPrice, restockPrice, shopBase, shopFactor, shopOf, workSpeed } from './manage';
+export { BREAKDOWNS, CRISES, type CrisisEffect } from './manageContent';

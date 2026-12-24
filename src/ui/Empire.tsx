@@ -1,12 +1,29 @@
 import { rules } from '../config/balance';
 import {
-  buildTicks, businessIncome, businessPrice, businessSpec, countOf, customerFactor, HUMAN, levelFactor, nextUpgrade, shopIncome, upgradePrice, upgradeTicks,
-  vaultCapacity, vaultRoom, workSlots, type Action, type GameState,
+  buildTicks, BREAKDOWNS, businessIncome, businessPrice, businessSpec, countOf, customerFactor, HUMAN, levelFactor, nextUpgrade, shopIncome, upgradePrice, upgradeTicks, demandOf, priceFactor, repairPrice, restockPrice, shopFactor, shopOf,
+  vaultCapacity, vaultRoom, workSlots, type Action, type BusinessId, type GameState,
 } from '../engine';
+import { randomJob, type Session } from './Arcade';
 import { euros, percent, span } from './format';
 import { BusinessArt } from './icons';
 
-export function Empire({ game, act, frozen }: { game: GameState; act: (a: Action) => boolean; frozen: boolean }) {
+const PRICES = ['Bas', 'Normal', 'Haut'] as const;
+const DEMAND = ['faible', 'normale', 'forte'] as const;
+
+/** Ce qui réclame une décision dans les boutiques. */
+export function shopTasks(game: GameState): { id: BusinessId; kind: 'panne' | 'stock' | 'prix' }[] {
+  const me = game.players[HUMAN];
+  return rules(game).businesses.filter((b) => me.sites.some((x) => x.id === b.id)).flatMap((b) => {
+    const shop = shopOf(me, b.id);
+    return [
+      ...(shop.broken ? [{ id: b.id, kind: 'panne' as const }] : []),
+      ...(shop.stock <= 15 ? [{ id: b.id, kind: 'stock' as const }] : []),
+      ...(priceFactor(game, me, b.id) < 1 ? [{ id: b.id, kind: 'prix' as const }] : []),
+    ];
+  });
+}
+
+export function Empire({ game, act, frozen, play }: { game: GameState; act: (a: Action) => boolean; frozen: boolean; play: (s: Session) => void }) {
   const me = game.players[HUMAN];
   const R = rules(game);
   const cap = vaultCapacity(game, me);
@@ -17,6 +34,8 @@ export function Empire({ game, act, frozen }: { game: GameState; act: (a: Action
   const busy = me.works.length >= slots;
   // Les trois derniers jours, on montre ce qu'un achat peut encore rapporter.
   const soon = R.realTime && game.total !== null && game.total - game.t < 3 * R.time.dayTicks;
+  const manage = R.manage.on && me.sites.length > 0;
+  const refill = R.businesses.reduce((n, b) => n + (shopOf(me, b.id).stock < 95 ? restockPrice(game, me, b.id) : 0), 0);
   const last = (ticks: number) => span(ticks * R.tickSeconds);
   return (
     <>
@@ -46,6 +65,7 @@ export function Empire({ game, act, frozen }: { game: GameState; act: (a: Action
       <section>
         <h2>Boutiques</h2>
         <p className="quiet">Tu gagnes <b>{euros(shopIncome(game, me))}</b> par jour. Réputation {Math.round(me.reputation)} sur 100 : {Math.abs(effect) < 0.005 ? 'aucun effet sur tes revenus' : `${percent(effect)} de clients`}.</p>
+        {manage && refill > 0 && <button className="refill" disabled={frozen || me.cash < refill} onClick={() => act({ type: 'restock' })}>Refaire tous les stocks pour {euros(refill)}</button>}
         <ul className="shops">
           {R.businesses.map((b) => {
             const cost = businessPrice(game, me, b.id);
@@ -54,6 +74,9 @@ export function Empire({ game, act, frozen }: { game: GameState; act: (a: Action
             const level = up >= 0 ? me.sites[up].level : 0;
             const upCost = up >= 0 ? upgradePrice(game, b.id, level) : 0;
             const unit = businessIncome(game, b.id) * customerFactor(game, me);
+            const shop = shopOf(me, b.id);
+            const demand = demandOf(game, b.id);
+            const factor = shopFactor(game, me, b.id);
             return (
               <li key={b.id}>
                 <BusinessArt id={b.id} />
@@ -68,6 +91,18 @@ export function Empire({ game, act, frozen }: { game: GameState; act: (a: Action
                   <button className="primary" disabled={frozen || busy || me.cash < cost} onClick={() => act({ type: 'buyBusiness', business: b.id })} aria-label={`${R.realTime ? 'Construire' : 'Acheter'} ${b.name} pour ${euros(cost)}`}>{R.realTime && <small>Construire</small>}{euros(cost)}{R.realTime && <small>{last(buildTicks(me, b.build))}</small>}</button>
                   {up >= 0 && <button disabled={frozen || busy || me.cash < upCost} onClick={() => act({ type: 'upgrade', site: up })} aria-label={`Améliorer ${b.name} au niveau ${level + 1} pour ${euros(upCost)}`}><small>Améliorer</small>{euros(upCost)}<small>{last(buildTicks(me, upgradeTicks(game, b.id, level)))}</small></button>}
                 </div>
+                {R.manage.on && owned.length > 0 && (
+                  <div className="shopmanage">
+                    {shop.broken && <div className="fault"><p><b>{BREAKDOWNS[b.id]}</b> Revenus −{Math.round((1 - R.manage.broken) * 100)} %</p>
+                      <div><button disabled={frozen || me.cash < repairPrice(game, me, b.id)} onClick={() => act({ type: 'repair', business: b.id })}>Payer {euros(repairPrice(game, me, b.id))}</button>
+                        <button className="primary" disabled={frozen} onClick={() => play({ kind: 'task', job: randomJob(game), title: `Réparer : ${b.name}`, send: (score) => ({ type: 'repair', business: b.id, score }) })}>Le faire toi-même</button></div></div>}
+                    <div className="stock"><span>Stock</span><div className="gauge"><i className={shop.stock <= 15 ? 'low' : ''} style={{ width: `${shop.stock}%` }} /></div>
+                      <button disabled={frozen || shop.stock >= 95 || me.cash < restockPrice(game, me, b.id)} onClick={() => act({ type: 'restock', business: b.id })}>{shop.stock >= 95 ? 'Plein' : euros(restockPrice(game, me, b.id))}</button></div>
+                    <div className="pricing"><span>Prix<small>Demande {DEMAND[demand.level]}, encore {last(demand.until - game.t)}</small></span>
+                      <div role="group" aria-label={`Prix, ${b.name}`}>{PRICES.map((n, k) => <button key={n} aria-pressed={shop.price === k} disabled={frozen} onClick={() => act({ type: 'setPrice', business: b.id, price: k as 0 | 1 | 2 })}>{n}</button>)}</div></div>
+                    <p className={factor >= 1 ? 'up' : 'down'}>Ta gestion : revenus {percent(factor - 1)}</p>
+                  </div>
+                )}
               </li>
             );
           })}

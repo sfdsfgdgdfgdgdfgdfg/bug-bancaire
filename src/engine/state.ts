@@ -3,7 +3,7 @@ import { BOT_CAST } from './content';
 import { between, createRng, intBetween, pick, rand } from './rng';
 import type { Bug, BugKind, GameState, Player, Strategy, Tone, TrapHint } from './types';
 
-export const STATE_VERSION = 5;
+export const STATE_VERSION = 6;
 export const HUMAN = 0;
 
 export interface GameOptions {
@@ -84,7 +84,7 @@ export function newGame({ seed, mode = 'rapide', playerName = 'Client n° 8', st
       launchAt: rand(s.rng, 'bots') < B.launchChance ? intBetween(s.rng, 'bots', B.launchFrom, B.launchTo) : -1,
       bugSeen: 0, bugGo: false,
     } : null,
-    cash: R.start.cash, crypto: {}, tokens: {}, companies: [], sites: [], works: [], boosts: [], vault: 0, autoDeposit: false,
+    cash: R.start.cash, crypto: {}, tokens: {}, companies: [], shops: {}, sites: [], works: [], boosts: [], vault: 0, autoDeposit: false,
     suspicion: R.start.suspicion, reputation: R.start.reputation,
     frozenUntil: 0, shadyToday: false, lastRob: -1e6, best: null, worst: null,
     stats: {

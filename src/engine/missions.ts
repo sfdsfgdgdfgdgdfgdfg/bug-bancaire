@@ -32,6 +32,8 @@ const SPECS: Spec[] = [
   { id: 'duel', metric: (_, p) => p.stats.duels, target: () => 1 },
   { id: 'niveau', metric: (s, p) => levelOf(s, p), target: () => 1 },
   { id: 'objet', metric: (_, p) => Object.keys(p.items).length, target: () => 1, when: (_, p) => Object.keys(p.items).length < 30 },
+  { id: 'gerer', metric: (_, p) => p.stats.managed ?? 0, target: () => 2, when: (_, p) => p.sites.length > 1 },
+  { id: 'contrat', metric: (_, p) => p.stats.contracts ?? 0, target: () => 1, when: (_, p) => p.companies.length > 0 },
   { id: 'sage', metric: () => 0, target: () => 1 },
 ];
 

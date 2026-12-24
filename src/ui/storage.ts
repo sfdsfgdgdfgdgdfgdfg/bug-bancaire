@@ -21,12 +21,22 @@ export const load = (mode: Mode): Save | null => safe(() => {
   if (x?.game?.version === 2) upgrade(x.game);
   if (x?.game?.version === 3) upgradeCrowd(x.game);
   if (x?.game?.version === 4) upgradeCompanies(x.game);
+  if (x?.game?.version === 5) upgradeManage(x.game);
   return x && x.game?.version === STATE_VERSION && x.game.mode === mode ? x : null;
 }, null);
 
+/** Ajoute la gestion : stocks pleins, aucune panne, stratégie équilibrée. */
+function upgradeManage(g: GameState): void {
+  g.version = STATE_VERSION;
+  for (const p of g.players) {
+    p.shops = {};
+    for (const c of p.companies) Object.assign(c, { strategy: 'equilibre', strategyAt: -1e6, offers: [], offersAt: g.t, contract: null, last: null, crisis: null });
+  }
+}
+
 /** Ajoute les entreprises, le rachat de la banque et le salon des coins. */
 function upgradeCompanies(g: GameState): void {
-  g.version = STATE_VERSION;
+  g.version = 5;
   g.bank = { percent: 0, spent: 0, boughtAt: -1e6 };
   g.nextCompanyId = 1;
   for (const c of g.coins) {

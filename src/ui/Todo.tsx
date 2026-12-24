@@ -32,6 +32,8 @@ const MISSIONS: Record<string, (n: number) => string> = {
   duel: () => 'Gagne un duel',
   niveau: () => 'Passe un niveau',
   objet: () => 'Trouve un nouvel objet',
+  gerer: (n) => `Règle ${n} stocks, pannes ou crises`,
+  contrat: () => 'Tiens un contrat',
   sage: () => 'Aucune triche jusqu’à minuit',
 };
 const MONEY = new Set(['depot', 'gain']);

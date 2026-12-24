@@ -7,6 +7,7 @@ import { coinTick } from './coin';
 import { companiesTick } from './companies';
 import { crowdTick } from './crowd';
 import { eventsTick } from './events';
+import { manageTick } from './manage';
 import { flashTick, lifeTick } from './life';
 import { missionsMidnight, missionsTick } from './missions';
 import { between, gaussian, rand } from './rng';
@@ -120,6 +121,7 @@ export function tickMut(s: GameState): void {
 
   for (const p of s.players) {
     if (p.companies.length) companiesTick(s, p);
+    if (R.manage.on && !p.bot) manageTick(s, p);
     // Des sociétés en perte vident le compte, mais ne créent jamais de dette.
     const income = Math.max(-p.cash, dailyIncome(s, p) / R.time.dayTicks);
     p.cash += income;

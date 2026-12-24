@@ -6,8 +6,8 @@ import { AbsenceSummary } from './Absence';
 import { Badges } from './Badges';
 import { BugAlert, bugText } from './BugAlert';
 import { Casino } from './Casino';
-import { Companies } from './Companies';
-import { Empire } from './Empire';
+import { Companies, firmTasks } from './Companies';
+import { Empire, shopTasks } from './Empire';
 import { End } from './End';
 import { Face } from './Face';
 import { FeedList } from './Feed';
@@ -77,6 +77,9 @@ export function App() {
   const blocked = frozen || (paused && !long);
   const count = game.events.length + game.missions.filter((m) => m.done && !m.claimed).length;
   const alerts = Number(game.offer.length > 0) + Number(!!game.duel);
+  const shopAlerts = long ? shopTasks(game).length : 0;
+  const firmAlerts = long ? firmTasks(game) : 0;
+  const badge: Partial<Record<Tab, number>> = { afaire: count, rue: alerts, empire: shopAlerts, societes: firmAlerts };
   const outside = me.cash + invested;
 
   return (
@@ -117,8 +120,8 @@ export function App() {
         {tab === 'marche' && long && <div className="switch" role="group" aria-label="Rubrique du marché"><button aria-pressed={market === 'cryptos'} onClick={() => setMarket('cryptos')}>Cryptos</button><button aria-pressed={market === 'coin'} onClick={() => setMarket('coin')}>Mon coin</button></div>}
         {(tab === 'marche' || (tab === 'afaire' && !long)) && !(long && market === 'coin') && <Market key={pick} game={game} act={act} frozen={blocked} start={pick} />}
         {(tab === 'coin' || (tab === 'marche' && long && market === 'coin')) && <MyCoin game={game} act={act} frozen={blocked} quiet={quiet} />}
-        {tab === 'empire' && <Empire game={game} act={act} frozen={blocked} />}
-        {tab === 'societes' && long && <Companies game={game} act={act} frozen={blocked} />}
+        {tab === 'empire' && <Empire game={game} act={act} frozen={blocked} play={setSession} />}
+        {tab === 'societes' && long && <Companies game={game} act={act} frozen={blocked} play={setSession} />}
         {tab === 'classement' && <Ranking game={game} act={act} frozen={blocked} heist={long ? (target) => setSession({ kind: 'heist', target }) : undefined} />}
       </main>
 
@@ -130,7 +133,7 @@ export function App() {
       <nav aria-label="Rubriques" className={long ? 'six' : ''}>
         {TABS.filter(([id]) => (long ? id !== 'coin' : !['afaire', 'rue', 'societes'].includes(id))).map(([id, label]) => (
           <button key={id} aria-current={tab === id ? 'page' : undefined} className={focus === id ? 'focus' : ''} onClick={() => setTab(id)}>
-            <TabIcon name={id} />{(id === 'afaire' ? count : id === 'rue' ? alerts : 0) > 0 && <mark>{id === 'afaire' ? count : alerts}<span className="sr"> en attente</span></mark>}{label}
+            <TabIcon name={id} />{(badge[id] ?? 0) > 0 && <mark>{badge[id]}<span className="sr"> en attente</span></mark>}{label}
           </button>
         ))}
       </nav>
@@ -157,7 +160,7 @@ export function App() {
       {session?.kind === 'casino' && !paused && <Casino game={game} quiet={quiet} frozen={blocked} onClose={() => setSession(null)} />}
       {session && session.kind !== 'casino' && !paused && (
         <Arcade key={JSON.stringify(session)} game={game} session={session} onClose={() => setSession(null)}
-          onResult={(score, tier) => quiet(session.kind === 'job' ? { type: 'job', job: session.job, score, tier } : session.kind === 'duel' ? { type: 'duel', score } : { type: 'rob', target: session.target, skill: score })?.message ?? ''} />
+          onResult={(score, tier) => quiet(session.kind === 'job' ? { type: 'job', job: session.job, score, tier } : session.kind === 'task' ? session.send(score) : session.kind === 'duel' ? { type: 'duel', score } : { type: 'rob', target: session.target, skill: score })?.message ?? ''} />
       )}
       {badgeSheet}
     </div>

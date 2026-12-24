@@ -172,6 +172,22 @@ const RAPIDE = {
       { id: 'media', name: 'Télévision', price: 30000000, revenue: 12000000, swing: 0.45 },
     ],
   },
+  /** Gestion au quotidien (modes longs). Facteurs appliqués aux revenus d'une boutique, durées et fréquences des soucis. */
+  manage: {
+    on: false,
+    stocked: 1.12, empty: 0.8, stockHours: 9, stockCost: 0.05,
+    priceMatch: 1.22, priceMiss: 0.72, demandTicks: 60,
+    broken: 0.6, breakPerDay: 1.1, maxBroken: 2, repairCost: 0.06,
+    /** `growth` : durée des développements. `loss` : usure du moral. `contract` : prime sur les contrats tenus. */
+    strategies: {
+      equilibre: { sales: 1, loss: 1, growth: 1, contract: 1 },
+      volume: { sales: 1.2, loss: 2, growth: 1, contract: 1 },
+      qualite: { sales: 0.92, loss: 0.55, growth: 1, contract: 1.3 },
+      recherche: { sales: 0.8, loss: 1, growth: 0.6, contract: 1 },
+    },
+    strategyWait: 0, contractSales: 0.75, penalty: 0.25, help: 0.12, offersMin: 1, offersMax: 1,
+    crisis: 0.75, crisisPerDay: 1.2, maxCrises: 2,
+  },
   /** Rachat de la banque, but final du mode infini : un pour cent à la fois, de plus en plus cher. */
   bank: { on: false, price: 20000, growth: 1.105, cooldown: 0 },
   /** Placement maximal par crypto : fixe + jours de revenus. 0 : sans limite. */
@@ -240,6 +256,7 @@ const SEMAINE: Balance = {
   events: { ...RAPIDE.events, min: 20 * MIN, max: 50 * MIN, queue: 3, stakeShare: 0.012, stakeMin: 50 },
   missions: { ...RAPIDE.missions, perDay: 3, reward: 0.8 },
   companies: { ...RAPIDE.companies, on: true, growTicks: 10 * MIN },
+  manage: { ...RAPIDE.manage, on: true, demandTicks: 100 * MIN, strategyWait: 30 * MIN, offersMin: 45 * MIN, offersMax: 2 * H },
   life: {
     ...RAPIDE.life, on: true,
     duel: { ...RAPIDE.life.duel, min: 12 * MIN, max: 35 * MIN },
@@ -257,8 +274,8 @@ const INFINI: Balance = {
   cryptos: SEMAINE.cryptos.map((c) => ({ ...c, trend: c.trend * 0.6 })),
   // Sans fin, les fortunes grandissent : les plafonds suivent et un braquage prend une plus petite part.
   rob: { ...SEMAINE.rob, lootMax: 200_000, lootRatio: 0.25, fineRatio: 0.02 },
-  reputation: { ...SEMAINE.reputation, incomeBonus: 0.08 },
-  bots: { ...SEMAINE.bots, chase: 0.1, sideShare: 0.08, robChance: { ...SEMAINE.bots.robChance, filou: 0.2 } },
+  reputation: { ...SEMAINE.reputation, incomeBonus: 0.06 },
+  bots: { ...SEMAINE.bots, chase: 0.1, sideShare: 0.08, bugNotice: { legale: 0, filou: 1, mixte: 0.05 }, robChance: { ...SEMAINE.bots.robChance, filou: 0.02 } },
   bugs: { ...SEMAINE.bugs, doubleMaxBonus: 5000, swapMaxGain: 5000 },
 };
 

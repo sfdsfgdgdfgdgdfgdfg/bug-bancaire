@@ -305,3 +305,12 @@ nav.six { grid-template-columns: repeat(6, 1fr); padding-inline: 0; } nav.six bu
 @media (max-width: 374px) { nav.six button { font-size: 10.5px; letter-spacing: -.01em; } nav.six svg { padding: 3px 6px; } }
 .closing .duo { margin-top: 10px; } .closecoin { padding: 0; color: var(--down); }
 .others { margin-top: 14px; }
+
+/* Gestion des boutiques et des sociétés */
+.refill { width: 100%; margin: 12px 0 4px; } .shopmanage { grid-column: 1 / -1; display: grid; gap: 8px; font-size: 15px; } .shops .shopmanage p { color: inherit; } .shops .shopmanage .up { color: var(--up); } .shops .shopmanage .down { color: var(--down); }
+.stock { display: grid; grid-template-columns: 48px 1fr 88px; gap: 12px; align-items: center; } .stock .gauge { margin: 0; height: 10px; background: var(--line); } .stock .gauge i.low { background: var(--coral); } .stock button { padding: 0 6px; font-size: 15px; }
+.pricing { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: center; } .pricing small { display: block; color: var(--soft); } .pricing > div, .plans { display: flex; } .pricing button { font-size: 14.5px; padding: 0 11px; border-radius: 0; } .pricing [aria-pressed=true], .plans [aria-pressed=true] { background: var(--plum); color: #fff; }
+.fault, .crisis { background: #fdeeec; padding: 12px; border-radius: 4px; } .fault b { display: block; } .fault div { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 8px; } .fault button { padding: 4px 6px; line-height: 1.2; font-size: 15px; } .fault button:not(.primary) { background: #fff; }
+.crisis, .contract, .offers { display: grid; gap: 7px; margin-bottom: 12px; } .crisis button, .offers button { text-align: left; background: #fff; box-shadow: inset 0 0 0 1px #a99fa6; padding: 9px 12px; } .crisis b, .crisis small, .offers b, .offers small { display: block; } .crisis small, .offers small { font-weight: 450; }
+.offers button { display: flex; justify-content: space-between; align-items: center; gap: 10px; } .offers em, .offers i { font-style: normal; } .offers i { font-weight: 650; } .contract .gauge { height: 10px; margin: 0; background: var(--line); }
+.plans { margin-top: 4px; } .plans button { flex: 1 1 auto; padding: 0 5px; font-size: 14px; border-radius: 0; }

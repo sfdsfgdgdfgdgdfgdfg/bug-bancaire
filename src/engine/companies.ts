@@ -26,7 +26,8 @@ export const staffNeeded = (c: Company) => 2 + c.level;
 export const potential = (s: GameState, c: Company) => sectorOf(s, c.sector).revenue * rules(s).companies.revenueGrowth ** (c.level - 1);
 export const wages = (s: GameState, c: Company) => (potential(s, c) * rules(s).companies.wageShare * c.staff) / staffNeeded(c);
 export const sales = (s: GameState, c: Company) =>
-  potential(s, c) * Math.min(1, c.staff / staffNeeded(c)) * (0.5 + 0.6 * (c.morale / 100)) * sectorTrend(s, c.sector);
+  potential(s, c) * Math.min(1, c.staff / staffNeeded(c)) * (0.5 + 0.6 * (c.morale / 100)) * sectorTrend(s, c.sector)
+  * rules(s).manage.strategies[c.strategy].sales * (c.crisis ? rules(s).manage.crisis : 1) * (c.contract ? rules(s).manage.contractSales : 1);
 /** Bénéfice par jour pour le joueur. Peut être négatif. */
 export function profit(s: GameState, c: Company): number {
   const net = sales(s, c) - wages(s, c);
@@ -37,7 +38,7 @@ export const hirePrice = (s: GameState, c: Company) => Math.ceil((potential(s, c
 export const bonusPrice = (s: GameState, c: Company) => Math.ceil(wages(s, c) * rules(s).companies.bonusDays);
 export const growPrice = (s: GameState, c: Company) =>
   Math.round((sectorOf(s, c.sector).price * 0.5 * rules(s).companies.costGrowth ** (c.level - 1)) / 10) * 10;
-export const growTicks = (s: GameState, c: Company) => Math.round(rules(s).companies.growTicks * c.level ** 1.4);
+export const growTicks = (s: GameState, c: Company) => Math.round(rules(s).companies.growTicks * c.level ** 1.4 * rules(s).manage.strategies[c.strategy].growth);
 export const listingPrice = (s: GameState, c: Company) => Math.round(potential(s, c) * (1 - rules(s).companies.wageShare) * rules(s).companies.listing.days);
 export const resale = (s: GameState, c: Company) => Math.round(c.invested * (c.listed ? 0.3 : rules(s).companies.resale));
 
@@ -67,7 +68,8 @@ export function companyAction(s: GameState, p: Player, a: CompanyAction): Outcom
     if (p.companies.length >= C.max) return no(`${C.max} sociétés au plus.`);
     const price = foundPrice(s, p, a.sector);
     if (!pay(price)) return no(`Il te faut ${eur(price)} sur le compte.`);
-    p.companies.push({ id: s.nextCompanyId++, sector: a.sector, name, foundedAt: s.t, level: 1, staff: 1, morale: 70, growth: null, listed: false, invested: price });
+    p.companies.push({ id: s.nextCompanyId++, sector: a.sector, name, foundedAt: s.t, level: 1, staff: 1, morale: 70, growth: null, listed: false, invested: price,
+      strategy: 'equilibre', strategyAt: -1e6, offers: [], offersAt: s.t, contract: null, last: null, crisis: null });
     p.stats.founded++;
     return yes(`${name} est créée. Il lui faut ${staffNeeded(p.companies[p.companies.length - 1])} employés.`);
   }
@@ -140,7 +142,7 @@ export function companiesTick(s: GameState, p: Player): void {
   const { moraleLoss } = rules(s).companies;
   for (const c of p.companies) {
     const short = c.staff < staffNeeded(c) ? 1.6 : 1;
-    c.morale = Math.max(10, c.morale - (moraleLoss * short) / rules(s).time.dayTicks);
+    c.morale = Math.max(10, c.morale - (moraleLoss * short * rules(s).manage.strategies[c.strategy].loss) / rules(s).time.dayTicks);
     if (c.growth && s.t >= c.growth.endsAt) { c.growth = null; c.level++; p.xp += 10; }
   }
 }

@@ -1,6 +1,7 @@
 import { rules } from '../config/balance';
 import { quoteBuy, quoteSell } from './amm';
 import { companiesProfit } from './companies';
+import { shopFactor } from './manage';
 import { DAY_NAMES } from './content';
 import { fullSets } from './items';
 import type { Bug, BusinessId, Coin, Crypto, GameState, Player } from './types';
@@ -66,7 +67,7 @@ export const boostFactor = (s: GameState, p: Player) =>
 /** Revenus des commerces seuls. */
 export function shopIncome(s: GameState, p: Player): number {
   if (!p.sites.length) return 0;
-  return customerFactor(s, p) * boostFactor(s, p) * p.sites.reduce((sum, x) => sum + levelFactor(s, x.level) * businessIncome(s, x.id), 0);
+  return customerFactor(s, p) * boostFactor(s, p) * p.sites.reduce((sum, x) => sum + levelFactor(s, x.level) * businessIncome(s, x.id) * shopFactor(s, p, x.id), 0);
 }
 
 /** Revenus par jour, bénéfices des sociétés compris. Peut être négatif si elles perdent de l'argent. */

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BALANCES, type Mode } from '../src/config/balance';
 import {
-  ACHIEVEMENTS, bankPrice, foundPrice, profit, staffNeeded, levelOf, SETS, ranking, worth, activeBug, advance, applyAction, clock, countOf, dailyIncome, dayOf, eventContent, HUMAN, newGame, tick,
+  ACHIEVEMENTS, CRISES, demandOf, growTicks, restockPrice, sales, shopFactor, bankPrice, foundPrice, profit, staffNeeded, levelOf, SETS, ranking, worth, activeBug, advance, applyAction, clock, countOf, dailyIncome, dayOf, eventContent, HUMAN, newGame, tick,
   unlocked, vaultCapacity, vaultRoom, type Action, type GameState,
 } from '../src/engine';
 import { EVENTS } from '../src/engine/eventsContent';
@@ -649,5 +649,109 @@ describe('activité des bots', () => {
       seen += s.feed.filter((f) => /achète .*MonCoin/.test(f.text)).length;
     }
     expect(seen).toBeGreaterThanOrEqual(6);
+  });
+});
+
+describe('gestion des boutiques', () => {
+  const shop = () => { const s = game('semaine', 'gestion'); me(s).cash = 1e5; me(s).sites = [{ id: 'kebab', level: 0 }]; return tick(s); };
+  it('le stock baisse, un stock vide coûte, le refaire se paie', () => {
+    const s = shop();
+    me(s).shops.kebab!.broken = false;
+    const full = shopFactor(s, me(s), 'kebab');
+    me(s).shops.kebab!.stock = 0;
+    expect(shopFactor(s, me(s), 'kebab')).toBeLessThan(full * 0.75);
+    const price = restockPrice(s, me(s), 'kebab');
+    const r = act(s, { type: 'restock', business: 'kebab' });
+    expect(me(r).cash).toBeCloseTo(me(s).cash - price);
+    expect(me(r).shops.kebab!.stock).toBe(100);
+    expect(applyAction(r, 0, { type: 'restock' }).outcome.ok).toBe(false);
+    expect(me(advance(r, r.t + 10 * HOUR)).shops.kebab!.stock).toBe(0);
+  });
+  it('le bon prix dépend de la demande, qui change', () => {
+    const s = shop();
+    const at = (price: 0 | 1 | 2) => shopFactor(act(s, { type: 'setPrice', business: 'kebab', price }), me(act(s, { type: 'setPrice', business: 'kebab', price })), 'kebab');
+    const d = demandOf(s, 'kebab').level;
+    expect(at(d)).toBeGreaterThanOrEqual(Math.max(at(0), at(1), at(2)));
+    const seen = new Set<number>();
+    for (let i = 0; i < 40; i++) { seen.add(demandOf(s, 'kebab').level); s.t += 600; }
+    expect(seen.size).toBe(3);
+  });
+  it('une panne se répare en payant ou soi-même, si le mini-jeu est réussi', () => {
+    const s = shop();
+    me(s).shops.kebab!.broken = true;
+    expect(me(act(s, { type: 'repair', business: 'kebab' })).cash).toBeLessThan(me(s).cash);
+    const failed = act(s, { type: 'repair', business: 'kebab', score: 20 });
+    expect(me(failed).shops.kebab!.broken).toBe(true);
+    const done = act(s, { type: 'repair', business: 'kebab', score: 70 });
+    expect(me(done).shops.kebab!.broken).toBe(false);
+    expect(me(done).cash).toBe(me(s).cash);
+  });
+  it('en absence, jamais plus de deux pannes, et les revenus ne tombent pas à zéro', () => {
+    const s = game('infini', 'absent');
+    me(s).sites = (['atm', 'laundry', 'kebab', 'truck', 'gym'] as const).map((id) => ({ id, level: 0 }));
+    const r = advance(s, 6 * DAY);
+    expect(Object.values(me(r).shops).filter((x) => x!.broken).length).toBeLessThanOrEqual(2);
+    expect(dailyIncome(r, me(r))).toBeGreaterThan(1000);
+  });
+  it('rien à gérer pour les bots ni en partie rapide', () => {
+    const r = newGame({ seed: 'r' });
+    r.players[0].sites = [{ id: 'kebab', level: 0 }];
+    expect(shopFactor(r, r.players[0], 'kebab')).toBe(1);
+    const s = shop();
+    expect(shopFactor(s, s.players[2], 'kebab')).toBe(1);
+  });
+});
+
+describe('gestion des sociétés', () => {
+  const firm = () => {
+    let s = game('infini', 'gestionboite');
+    me(s).cash = 1e6;
+    s = act(s, { type: 'found', sector: 'livraison', name: 'Colis' });
+    return tick(act(s, { type: 'hire', company: 1, count: 9 }));
+  };
+  const c = (s: GameState) => me(s).companies[0];
+  it('deux offres de contrat, une seule signée, payée si le travail est fini à temps', () => {
+    const s = firm();
+    expect(c(s).offers).toHaveLength(2);
+    let r = act(s, { type: 'signContract', company: 1, offer: c(s).offers[0].id });
+    expect(applyAction(r, 0, { type: 'signContract', company: 1, offer: c(r).offers[0].id }).outcome.ok).toBe(false);
+    r = act(r, { type: 'helpContract', company: 1, score: 100 });
+    expect(c(r).contract!.done).toBeGreaterThan(0.15);
+    c(r).contract!.done = 0.999;
+    expect(c(advance(r, r.t + 30)).last).toMatchObject({ won: true });
+    const late = structuredClone(r);
+    c(late).contract!.done = 0; c(late).contract!.until = late.t + 5;
+    const lost = advance(late, late.t + 6);
+    expect(c(lost).last).toMatchObject({ won: false });
+    expect(c(lost).last!.cash).toBeLessThan(0);
+  });
+  it('les stratégies ont un prix, et on ne peut pas en changer sans arrêt', () => {
+    const s = firm();
+    c(s).crisis = null;
+    const volume = act(s, { type: 'strategy', company: 1, strategy: 'volume' });
+    expect(sales(volume, c(volume))).toBeCloseTo(sales(s, c(s)) * 1.2);
+    expect(applyAction(volume, 0, { type: 'strategy', company: 1, strategy: 'qualite' }).outcome.ok).toBe(false);
+    const research = act(s, { type: 'strategy', company: 1, strategy: 'recherche' });
+    expect(growTicks(research, c(research))).toBeLessThan(growTicks(s, c(s)));
+  });
+  it('chaque choix de chaque crise se résout, et la crise coûte tant qu’elle dure', () => {
+    for (const crisis of CRISES) crisis.choices.forEach((o, i) => {
+      expect(o.outcomes.reduce((n, e) => n + (e.p ?? 1), 0)).toBeCloseTo(1);
+      const s = firm();
+      c(s).crisis = null;
+      const calm = sales(s, c(s));
+      c(s).crisis = crisis.id;
+      expect(sales(s, c(s))).toBeLessThan(calm);
+      const r = act(s, { type: 'crisis', company: 1, choice: i });
+      expect(c(r).crisis).toBeNull();
+      expect(me(r).cash).toBeGreaterThanOrEqual(0);
+      expect(c(r).staff).toBeGreaterThanOrEqual(1);
+    });
+  });
+  it('deux crises au plus en même temps, même après une longue absence', () => {
+    let s = game('infini', 'crises');
+    me(s).cash = 1e9;
+    for (let i = 0; i < 6; i++) s = act(s, { type: 'found', sector: 'menage', name: `S${i}` });
+    expect(me(advance(s, 6 * DAY)).companies.filter((x) => x.crisis).length).toBe(2);
   });
 });

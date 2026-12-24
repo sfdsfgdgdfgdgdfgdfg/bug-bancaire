@@ -66,7 +66,17 @@ export interface Control { nextAt: number; stage: number; goal: number; last: { 
 export interface Company {
   id: number; sector: SectorId; name: string; foundedAt: number; level: number; staff: number; morale: number;
   growth: { startsAt: number; endsAt: number } | null; listed: boolean; invested: number;
+  strategy: CompanyStrategy; strategyAt: number;
+  offers: Offer[]; offersAt: number; contract: Contract | null; last: { client: string; won: boolean; cash: number } | null;
+  crisis: string | null;
 }
+
+export type CompanyStrategy = 'equilibre' | 'volume' | 'qualite' | 'recherche';
+/** Offre de contrat : travail en battements d'équipe complète, délai et prix. */
+export interface Offer { id: number; client: string; work: number; time: number; pay: number }
+export interface Contract { client: string; work: number; pay: number; done: number; startsAt: number; until: number }
+/** Gestion d'un type de boutique. `price` : 0 bas, 1 normal, 2 haut. */
+export interface ShopState { stock: number; price: 0 | 1 | 2; broken: boolean }
 
 export type JobId = 'chasse' | 'kebab' | 'billets' | 'livraison' | 'eclair' | 'code';
 /** Un bot te défie sur un petit boulot : fais au moins `score` pour empocher `bet`. */
@@ -85,6 +95,8 @@ export interface Flash { crypto: string; up: boolean; push: number; until: numbe
 export interface Stats {
   /** Coins supprimés. Absent des parties commencées avant cette possibilité. */
   coinsClosed?: number;
+  managed?: number;
+  contracts?: number;
   founded: number; casinoPlays: number; casinoNet: number;
   jobs: number; tips: number; duels: number; duelsLost: number;
   trades: number; bugs: number; traps: number; rumors: number; dumps: number;
@@ -109,6 +121,7 @@ export interface Player {
   crypto: Record<string, Position>;
   tokens: Record<number, Position>;
   companies: Company[];
+  shops: Partial<Record<BusinessId, ShopState>>;
   sites: Site[];
   works: Work[];
   boosts: Boost[];
@@ -206,6 +219,13 @@ export type Action =
   | { type: 'hire'; company: number; count: number }
   | { type: 'fire' | 'bonus' | 'grow' | 'list' | 'sellCompany'; company: number }
   | { type: 'buyBank' }
+  | { type: 'restock'; business?: BusinessId }
+  | { type: 'setPrice'; business: BusinessId; price: 0 | 1 | 2 }
+  | { type: 'repair'; business: BusinessId; /** Note du mini-jeu, quand le joueur répare lui-même. */ score?: number }
+  | { type: 'strategy'; company: number; strategy: CompanyStrategy }
+  | { type: 'signContract'; company: number; offer: number }
+  | { type: 'helpContract'; company: number; score: number }
+  | { type: 'crisis'; company: number; choice: number }
   | { type: 'claim'; mission: number }
   | { type: 'autoDeposit'; on: boolean }
   | { type: 'retire' }
