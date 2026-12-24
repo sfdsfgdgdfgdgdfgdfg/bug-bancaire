@@ -578,7 +578,7 @@ describe('salon du coin', () => {
     expect(own(r).question).toBeNull();
     expect(applyAction(s, 0, { type: 'answer', choice: 9 }).outcome.ok).toBe(false);
     expect(own(act(s, { type: 'live', score: 90 })).audience).toBeGreaterThan(own(s).audience + 100);
-    expect(own(act(s, { type: 'live', score: 10 })).hype).toBeLessThan(own(s).hype);
+    expect(own(act(s, { type: 'live', score: 10 })).hype).toBe(own(s).hype);
     s = act(s, { type: 'live', score: 90 });
     expect(applyAction(s, 0, { type: 'live', score: 90 }).outcome.ok).toBe(false);
     const b = act(s, { type: 'burn', euros: 100 });

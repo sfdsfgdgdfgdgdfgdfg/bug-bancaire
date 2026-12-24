@@ -46,7 +46,7 @@ const RAPIDE = {
     dumpWindow: 60,
     dumpThreshold: 0.5,
     /** Salon du coin : envies du public, questions et directs. */
-    talk: { wishMin: 22, wishMax: 45, questionMin: 18, questionMax: 40, liveCooldown: 75, livePeople: 160 },
+    talk: { wishMin: 22, wishMax: 45, questionMin: 18, questionMax: 40, liveCooldown: 50, livePeople: 320 },
     /** Petits acheteurs (modes longs). `pace` : chance d'un ordre par battement, puis part de l'écart achetée ou vendue. `floor` : hype minimale qui fait encore acheter les fidèles, `fade` : part du public perdue par battement. Public gagné au lancement et par post. Une pub touche entre `luckMin` et `luckMax` fois son public prévu. */
     crowd: { on: true, pace: 0.6, buy: 0.05, sell: 0.03, panic: 0.35, floor: 14, fade: 0, launch: 700, post: 45, rumor: 450, luckMin: 0.35, luckMax: 1.6 },
   },
@@ -212,7 +212,7 @@ const SEMAINE: Balance = {
   cryptos: RAPIDE.cryptos.map((c) => ({ ...c, drift: c.drift / K, trend: c.trend / K, vol: c.vol / Math.sqrt(K), wave: { stable: 0.001, classique: 0.02, volatile: 0.045 }[c.kind] })),
   market: { ...RAPIDE.market, waves: true, regimeMin: 5 * H, regimeMax: 13 * H, stablePull: RAPIDE.market.stablePull / K },
   coin: { ...RAPIDE.coin, hypeDecay: 22 / DAY, dumpWindow: 12 * H, crowd: { ...RAPIDE.coin.crowd, pace: 0.85, buy: 0.045, sell: 0.02, fade: 0.06 / DAY },
-    talk: { wishMin: 8 * MIN, wishMax: 20 * MIN, questionMin: 90 / 10, questionMax: 5 * MIN, liveCooldown: 6 * MIN, livePeople: 160 } },
+    talk: { wishMin: 8 * MIN, wishMax: 20 * MIN, questionMin: 90 / 10, questionMax: 5 * MIN, liveCooldown: 2 * MIN, livePeople: 320 } },
   hype: {
     ...RAPIDE.hype,
     post: { ...RAPIDE.hype.post, cooldown: 2 * MIN },

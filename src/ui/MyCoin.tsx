@@ -137,7 +137,7 @@ function Dashboard({ game, act, frozen, quiet }: Props) {
           <div className="duo"><button onClick={() => setClosing(false)}>Garder</button><button className="danger" disabled={frozen} onClick={() => act({ type: 'closeCoin' })}>Supprimer</button></div></div>
           : <button className="link closecoin" onClick={() => setClosing(true)}>Supprimer ce coin</button>}
       </section>
-      {live && createPortal(<Direct emoji={coin.emoji} onClose={() => setLive(false)} onEnd={(score) => quiet({ type: 'live', score })?.message ?? ''} />, document.querySelector('.app.play') ?? document.body)}
+      {live && createPortal(<Direct emoji={coin.emoji} name={coin.name} onClose={() => setLive(false)} onEnd={(score) => quiet({ type: 'live', score })?.message ?? ''} />, document.querySelector('.app.play') ?? document.body)}
     </>
   );
 }

@@ -301,7 +301,6 @@ nav.six { grid-template-columns: repeat(6, 1fr); padding-inline: 0; } nav.six bu
 .orders { min-height: 0; } .orders li { grid-template-columns: 1fr auto; } .orders li:first-child { animation: rise .25s; }
 .ask p { font-size: 18px; margin: 2px 0 10px; } .ask div { display: grid; gap: 6px; } .ask button { text-align: left; background: #fff; box-shadow: inset 0 0 0 1px #a99fa6; }
 .themes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 10px 0 6px; } .themes button { min-height: 54px; padding: 0 4px; } .golive { width: 100%; min-height: 54px; background: var(--coral); color: #fff; } .burn { width: 100%; margin-top: 10px; line-height: 1.25; padding: 8px; } .burn small { display: block; font-weight: 450; }
-.live .scene { background: #1c1420; color: #fff; justify-content: flex-start; } .cam { position: relative; display: grid; place-items: center; padding: 14px; background: #f7b916; } .cam span { position: absolute; right: 18px; bottom: 10px; font-size: 44px; } .live .chat { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; gap: 6px; min-height: 380px; } .live .chat button { width: 100%; text-align: left; background: #3a2f42; font-weight: 450; line-height: 1.25; padding: 9px 12px; touch-action: manipulation; } .live .chat b { color: var(--gold); }
 @media (max-width: 374px) { nav.six button { font-size: 10.5px; letter-spacing: -.01em; } nav.six svg { padding: 3px 6px; } }
 .closing .duo { margin-top: 10px; } .closecoin { padding: 0; color: var(--down); }
 .others { margin-top: 14px; }
@@ -314,3 +313,15 @@ nav.six { grid-template-columns: repeat(6, 1fr); padding-inline: 0; } nav.six bu
 .crisis, .contract, .offers { display: grid; gap: 7px; margin-bottom: 12px; } .crisis button, .offers button { text-align: left; background: #fff; box-shadow: inset 0 0 0 1px #a99fa6; padding: 9px 12px; } .crisis b, .crisis small, .offers b, .offers small { display: block; } .crisis small, .offers small { font-weight: 450; }
 .offers button { display: flex; justify-content: space-between; align-items: center; gap: 10px; } .offers em, .offers i { font-style: normal; } .offers i { font-weight: 650; } .contract .gauge { height: 10px; margin: 0; background: var(--line); }
 .plans { margin-top: 4px; } .plans button { flex: 1 1 auto; padding: 0 5px; font-size: 14px; border-radius: 0; }
+
+/* Direct : tout tient dans l'écran, rien ne défile. */
+.arcade.live { overflow: hidden; } .show { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 10px; padding: 0 16px 16px; }
+.studio { position: relative; margin: 0 -16px; padding: 12px 16px 10px; background: #1c1420; color: #fff; text-align: center; } .studio p { font-weight: 700; margin-top: 4px; }
+.onair { position: absolute; left: 16px; top: 12px; background: var(--coral); padding: 2px 8px; font-size: 13px; font-weight: 750; border-radius: 2px; } .seen { position: absolute; right: 16px; top: 12px; font-size: 15px; font-weight: 600; } .seen .up { color: #7ed9a8; } .seen .down { color: #ff9d94; }
+.host { display: flex; justify-content: center; align-items: flex-end; gap: 8px; margin-top: 26px; } .host span { font-size: 34px; line-height: 1; }
+.heart { position: absolute; right: 26%; bottom: 30px; width: 18px; height: 18px; background: var(--coral); transform: rotate(45deg); animation: coeur .5s ease-out forwards; } .heart::before, .heart::after { content: ''; position: absolute; width: 18px; height: 18px; border-radius: 50%; background: inherit; } .heart::before { left: -9px; } .heart::after { top: -9px; }
+@keyframes coeur { to { transform: translateY(-60px) rotate(45deg); opacity: 0; } }
+.step { font-size: 14px; color: var(--soft); }
+.message { flex: 1; min-height: 120px; display: flex; flex-direction: column; justify-content: center; gap: 6px; padding: 16px; border: 2px solid var(--line); border-radius: 4px; } .message p { font-size: 23px; line-height: 1.25; font-weight: 600; overflow-wrap: anywhere; } .message b { color: var(--soft); } .message em { font-style: normal; font-weight: 700; } .message.ok { border-color: var(--up); } .message.ok em { color: var(--up); } .message.ko { border-color: var(--down); } .message.ko em { color: var(--down); }
+.show .duo button { min-height: 84px; font-size: 21px; }
+@media (max-height: 700px) { .host { margin-top: 20px; } .host .face { width: 56px; height: 56px; } .host span { font-size: 26px; } .message p { font-size: 20px; } .show .duo button { min-height: 72px; } }

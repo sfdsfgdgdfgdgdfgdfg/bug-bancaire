@@ -34,7 +34,7 @@ export function coinAction(s: GameState, p: Player, a: CoinAction): Outcome {
       if (s.t < c.lastLive + T.liveCooldown) return no('Ta voix a besoin d’une pause.');
       const score = Number.isFinite(a.score) ? clamp(a.score) : 0;
       c.lastLive = s.t;
-      if (score < 30) { c.hype = clamp(c.hype - 6); return { ok: true, tone: 'bad', message: 'Direct raté, la hype baisse.' }; }
+      if (score < 30) return { ok: true, tone: 'info', message: 'Le public n’a pas accroché, personne n’achète.' };
       c.hype = clamp(c.hype + score / 4);
       const bought = gainAudience(s, c, T.livePeople * (score / 60));
       return { ok: true, tone: 'good', message: `Hype +${Math.round(score / 4)}, ${eur(bought)} d’achats pendant le direct.` };
