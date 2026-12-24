@@ -1,127 +1,108 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import { Face } from './Face';
-import { calm, roll, useLoop } from './jeux/outils';
+import { calm, roll } from './jeux/outils';
 
-type Kind = 'fan' | 'arnaque' | 'insulte';
-interface Message { id: number; who: string; text: string; kind: Kind }
+const SECONDS = 20;
+/** Énergie pour un direct parfait. Un tap vaut 1, un cadeau 6 : tranquille à trois taps par seconde. */
+const FULL = 55;
+const CHAT = ['trop bien', 'salut !!', 'j’en prends', 'allez !', 'coucou de Lyon', 'je découvre', 'on est là', 'encore', 'le logo mdr', 'j’achète', 'ma mère regarde', 'énorme', 'continue', 'c’est parti'];
+const NAMES = ['lulu_69', 'momo93', 'Inès', 'sam_bzh', 'Rachid', 'Ophélie', 'Yanis', 'Corinne', 'Théo', 'Fatou', 'marie-jo', 'Bastien'];
+const COLORS = ['#e23d32', '#ff8fc0', '#f7b916', '#ff7a2e'];
+/** Le plus petit score possible paie déjà : un direct ne se rate pas. */
+const scoreOf = (energy: number) => Math.round(35 + 65 * Math.min(1, energy / FULL));
 
-const TEXTS: Record<Kind, string[]> = {
-  fan: [
-    'J’en ai pris pour 20 €, j’ai bien fait ?', 'Salut depuis Lyon !', 'C’est quoi la suite pour le coin ?', 'Mon frère est dedans aussi', 'J’adore le nom', 'Tu fais un direct demain ?',
-    'Je découvre, tu peux expliquer ?', 'Ma mère te regarde', 'Le logo est trop bien', 'On est combien à en avoir ?', 'Première fois que j’achète un truc comme ça', 'Tu peux dire bonjour à Inès ?',
-    'Ça monte depuis hier non ?', 'T’as commencé comment ?', 'Franchement continue', 'Un petit mot pour mon anniversaire ?',
-  ],
-  arnaque: [
-    'Gagne 500 € en cliquant sur mon lien', 'Donne ton mot de passe pour vérifier ton compte', 'Envoie-moi 1 jeton, je t’en rends 10', 'Je suis le vrai créateur, suivez-moi', 'Offre gratuite, il me faut juste ta carte',
-    'Vire l’argent sur ce compte, vite', 'Je vends des comptes piratés', 'Clique avant la fermeture du site', 'Le support te demande ton code', 'Double tes jetons ici, sans risque',
-  ],
-  insulte: ['T’es nul, ferme ton direct', 'Votre coin c’est de la m****', 'Bande de moutons', 'Il est moche lui', 'Personne t’aime, arrête', 'Va te cacher', 'Pire direct de l’année', 'Dégage'],
-};
-const NAMES = ['lulu_69', 'momo93', 'Inès', 'sam_bzh', 'Rachid', 'Ophélie', 'dylan4000', 'Yanis', 'Corinne', 'Théo', 'Fatou', 'le_vrai_Gégé', 'marie-jo', 'Bastien', 'nadia.b'];
-const TOTAL = 16;
-/** Secondes pour répondre : large au début, plus serré à la fin. */
-const timeFor = (n: number) => 6.5 - (n / TOTAL) * 2.5;
-
-/** Seize messages, sans deux fois le même : un peu plus de fans que de gens à virer. */
-function script(): Message[] {
-  const kinds: Kind[] = [...Array<Kind>(9).fill('fan'), ...Array<Kind>(4).fill('arnaque'), ...Array<Kind>(3).fill('insulte')].sort(() => Math.random() - 0.5);
-  // On commence toujours par un fan, le temps de prendre le coup.
-  kinds.splice(kinds.indexOf('fan'), 1);
-  const pools = { fan: [...TEXTS.fan], arnaque: [...TEXTS.arnaque], insulte: [...TEXTS.insulte] };
-  return (['fan', ...kinds] as Kind[]).map((kind, id) => ({ id, kind, who: NAMES[roll(NAMES.length)], text: pools[kind].splice(roll(pools[kind].length), 1)[0] }));
-}
-
+interface Heart { id: number; x: number; y: number; color: string; drift: number }
 interface Props { emoji: string; name: string; onEnd: (score: number) => string; onClose: () => void }
+let uid = 1;
 
-/** Un direct : un message à la fois, on répond ou on vire. Rien ne bouge pendant qu'on lit. */
+/** Direct : vingt secondes à taper l'écran pour faire monter l'ambiance. Aucune erreur possible. */
 export function Direct({ emoji, name, onEnd, onClose }: Props) {
-  const [phase, setPhase] = useState<'intro' | 'live' | 'end'>('intro');
-  const [result, setResult] = useState({ score: 0, viewers: 0, message: '' });
+  const [phase, setPhase] = useState<'live' | 'end'>('live');
+  const [result, setResult] = useState({ viewers: 0, message: '' });
+  // Le direct ne se termine qu'une fois, même si le jeu se redessine pendant qu'il tourne.
+  const ended = useRef(false);
+  const finish = (energy: number, viewers: number) => {
+    if (ended.current) return;
+    ended.current = true;
+    setResult({ viewers, message: onEnd(scoreOf(energy)) });
+    setPhase('end');
+  };
   return (
     <div className="arcade live" role="dialog" aria-modal="true" aria-label="Direct">
-      <header><h2>{phase === 'live' ? name : 'Direct'}</h2>{phase !== 'live' && <button onClick={onClose}>Fermer</button>}</header>
-      {phase === 'intro' && (
-        <div className="scene">
-          <h3>{TOTAL} messages à traiter</h3>
-          <p>Un fan te parle ? <b>Réponds</b>. Une arnaque ou une insulte ? <b>Vire</b>.</p>
-          <p className="quiet">Chaque bonne décision fait venir du monde. Plus tu en réussis, plus ça achète.</p>
-          <button className="primary" onClick={() => setPhase('live')}>Lancer le direct</button>
-        </div>
-      )}
-      {phase === 'live' && <Show emoji={emoji} onEnd={(score, viewers) => { setResult({ score, viewers, message: onEnd(score) }); setPhase('end'); }} />}
-      {phase === 'end' && (
-        <div className="scene">
-          <p className="note">{result.viewers}<small> spectateurs</small></p>
-          <p>{Math.round((result.score / 100) * TOTAL)} bonnes décisions sur {TOTAL}.</p>
-          <p className="gain">{result.message}</p>
-          <button className="primary" onClick={onClose}>Revenir au coin</button>
-        </div>
+      {phase === 'live' ? <Show emoji={emoji} name={name} onEnd={finish} onClose={onClose} /> : (
+        <>
+          <header><h2>Direct terminé</h2><button onClick={onClose}>Fermer</button></header>
+          <div className="scene">
+            <p className="note">{result.viewers}<small> spectateurs</small></p>
+            <p className="gain">{result.message}</p>
+            <button className="primary" onClick={onClose}>Revenir au coin</button>
+          </div>
+        </>
       )}
     </div>
   );
 }
 
-function Show({ emoji, onEnd }: { emoji: string; onEnd: (score: number, viewers: number) => void }) {
-  const [list] = useState(script);
-  const [at, setAt] = useState(0);
-  const [viewers, setViewers] = useState(24);
-  const [rest, setRest] = useState(1);
-  /** Retour sur la dernière décision, affiché un court instant avant le message suivant. */
-  const [verdict, setVerdict] = useState<{ ok: boolean; text: string; delta: number } | null>(null);
-  const good = useRef(0);
-  const age = useRef(0);
-  const m = list[at];
+function Show({ emoji, name, onEnd, onClose }: { emoji: string; name: string; onEnd: (energy: number, viewers: number) => void; onClose: () => void }) {
+  const [left, setLeft] = useState(SECONDS);
+  const [energy, setEnergy] = useState(0);
+  const [hearts, setHearts] = useState<Heart[]>([]);
+  const [chat, setChat] = useState<{ id: number; who: string; text: string }[]>([]);
+  const [gift, setGift] = useState<{ id: number; x: number; y: number } | null>(null);
+  const started = energy > 0;
+  const now = useRef(energy);
+  now.current = energy;
+  const end = useRef(onEnd);
+  end.current = onEnd;
+  const viewers = 12 + Math.round(energy * 6.5);
 
-  const decide = (choice: 'repondre' | 'virer' | null) => {
-    if (verdict) return;
-    const ok = choice !== null && (choice === 'repondre') === (m.kind === 'fan');
-    if (ok) good.current++;
-    const delta = ok ? 8 + roll(9) + Math.floor(viewers * 0.08) : -Math.min(viewers - 5, 6 + Math.floor(viewers * 0.06));
-    const text = ok ? (m.kind === 'fan' ? 'Il est ravi' : 'Viré') : choice === null ? 'Trop tard' : m.kind === 'fan' ? 'C’était un fan' : m.kind === 'arnaque' ? 'C’était une arnaque' : 'C’était une insulte';
-    setVerdict({ ok, text, delta });
-    setViewers(Math.max(5, viewers + delta));
+  // Le compte à rebours part au premier tap : on a le temps de comprendre.
+  useEffect(() => {
+    if (!started) return;
+    const from = Date.now();
+    const id = setInterval(() => {
+      const rest = SECONDS - Math.floor((Date.now() - from) / 1000);
+      setLeft(Math.max(0, rest));
+      if (rest <= 0) { clearInterval(id); end.current(now.current, 12 + Math.round(now.current * 6.5)); }
+    }, 200);
+    return () => clearInterval(id);
+  }, [started]);
+  useEffect(() => {
+    if (!started) return;
+    const talk = setInterval(() => setChat((c) => [...c, { id: uid++, who: NAMES[roll(NAMES.length)], text: CHAT[roll(CHAT.length)] }].slice(-4)), 750);
+    // Un cadeau apparaît de temps en temps et reste là jusqu'au suivant : inutile d'être rapide.
+    const present = setInterval(() => setGift({ id: uid++, x: 12 + roll(62), y: 14 + roll(40) }), 4200);
+    return () => { clearInterval(talk); clearInterval(present); };
+  }, [started]);
+
+  const burst = (x: number, y: number, count: number) => {
+    const fresh = Array.from({ length: count }, () => ({ id: uid++, x, y, color: COLORS[roll(4)], drift: roll(90) - 45 }));
+    setHearts((h) => [...h, ...fresh].slice(-24));
   };
-  useEffect(() => {
-    if (!verdict) return;
-    const id = setTimeout(() => {
-      if (at + 1 >= TOTAL) { onEnd(Math.round((good.current / TOTAL) * 100), viewers); return; }
-      age.current = 0;
-      setRest(1);
-      setVerdict(null);
-      setAt(at + 1);
-    }, verdict.ok ? 480 : 1000);
-    return () => clearTimeout(id);
-  // `onEnd` change à chaque rendu du parent : le relancer remettrait le délai à zéro.
-  }, [verdict, at]);
-  // Le premier message attend autant qu'il faut : le chrono ne part qu'ensuite.
-  useLoop((dt) => {
-    if (verdict || at === 0) return;
-    age.current += dt;
-    const left = Math.max(0, 1 - age.current / timeFor(at));
-    const shown = Math.ceil(left * 25) / 25;
-    if (shown !== rest) setRest(shown);
-    if (left <= 0) decide(null);
-  });
-  const key = useRef(decide);
-  key.current = decide;
-  useEffect(() => {
-    const press = (e: KeyboardEvent) => { if (e.key === 'ArrowLeft') key.current('virer'); if (e.key === 'ArrowRight') key.current('repondre'); };
-    window.addEventListener('keydown', press);
-    return () => window.removeEventListener('keydown', press);
-  }, []);
+  const tap = (e: PointerEvent<HTMLElement>) => {
+    const box = e.currentTarget.getBoundingClientRect();
+    burst(e.clientX - box.left, e.clientY - box.top, 1);
+    setEnergy((n) => n + 1);
+  };
+  const take = (e: PointerEvent<HTMLElement>) => {
+    e.stopPropagation();
+    const box = e.currentTarget.parentElement!.getBoundingClientRect();
+    burst(e.clientX - box.left, e.clientY - box.top, 6);
+    setGift(null);
+    setEnergy((n) => n + 6);
+  };
+  const fill = Math.min(100, (energy / FULL) * 100);
 
   return (
-    <div className="show">
-      <div className="studio">
-        <span className="onair">EN DIRECT</span>
-        <span className="seen">{viewers} spectateurs{verdict && <b className={verdict.ok ? 'up' : 'down'}> {verdict.delta >= 0 ? '+' : '−'}{Math.abs(verdict.delta)}</b>}</span>
-        <div className="host"><Face id={0} size={84} /><span aria-hidden="true">{emoji}</span></div>
-        {!calm() && verdict?.ok && <i key={at} className="heart" aria-hidden="true" />}
-      </div>
-      <p className="step">Message {at + 1} sur {TOTAL}</p>
-      <div className={`message ${verdict ? (verdict.ok ? 'ok' : 'ko') : ''}`} aria-live="polite"><b>{m.who}</b><p>{m.text}</p>{verdict && <em>{verdict.text}</em>}</div>
-      <div className="gauge fuse"><i style={{ width: `${rest * 100}%` }} /></div>
-      <div className="duo"><button className="danger" onClick={() => decide('virer')}>Virer</button><button className="vrai" onClick={() => decide('repondre')}>Répondre</button></div>
+    <div className="stage" role="button" tabIndex={0} aria-label="Taper pour faire monter l’ambiance" onPointerDown={tap} onContextMenu={(e) => e.preventDefault()}
+      onKeyDown={(e) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); setEnergy((n) => n + 1); } }}>
+      <div className="stagetop"><span className="onair">DIRECT</span><b>{name}</b>{started ? <span>{viewers} spectateurs</span> : <button onPointerDown={(e) => e.stopPropagation()} onClick={onClose}>Fermer</button>}</div>
+      <div className="mood-bar"><i style={{ width: `${fill}%` }} /></div>
+      <div className="star"><Face id={0} size={132} /><span aria-hidden="true">{emoji}</span></div>
+      <p className="hint2">{!started ? 'Tape l’écran pour lancer le direct' : fill >= 100 ? 'Ambiance au maximum !' : `Encore ${left} s, tape !`}</p>
+      <ul className="talk" aria-hidden="true">{chat.map((c) => <li key={c.id}><b>{c.who}</b> {c.text}</li>)}</ul>
+      {!calm() && hearts.map((h) => <i key={h.id} className="float" aria-hidden="true" style={{ left: h.x, top: h.y, color: h.color, ['--drift' as string]: `${h.drift}px` }} onAnimationEnd={() => setHearts((all) => all.filter((x) => x.id !== h.id))}><svg viewBox="0 0 24 22" width="34" height="31"><path d="M12 21C5 15 1 11 1 6.5 1 3 3.5 1 6.5 1 9 1 11 2.5 12 4.5 13 2.5 15 1 17.5 1 20.5 1 23 3 23 6.5 23 11 19 15 12 21z" fill="currentColor" /></svg></i>)}
+      {gift && <button className="gift" style={{ left: `${gift.x}%`, top: `${gift.y}%` }} aria-label="Ouvrir le cadeau" onPointerDown={take}><svg viewBox="0 0 60 60" width="60" height="60" aria-hidden="true"><path d="M8 26h44v28H8z" fill="#e23d32" /><path d="M4 16h52v12H4z" fill="#ff6b5e" /><path d="M25 16h10v38H25z" fill="#f7b916" /><path d="M30 16C18 16 14 4 22 4c6 0 8 6 8 12 0-6 2-12 8-12 8 0 4 12-8 12z" fill="none" stroke="#f7b916" strokeWidth="5" /></svg></button>}
     </div>
   );
 }
