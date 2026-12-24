@@ -87,7 +87,7 @@ export function App() {
       <header className="top">
         <div className="bar">
           <span className="brand"><Plum />Mirabelle</span>
-          <span className="when"><b>{now.dayName}</b> {now.label}</span>
+          <span className="when"><b>{game.total === null ? `Jour ${now.day + 1},` : now.dayName}</b> {now.label}</span>
           {!long && <button onClick={() => setSpeed(speed === 1 ? 2 : 1)} aria-label={`Vitesse ${speed}, changer`}>×{speed}</button>}
           <button onClick={() => setPaused(true)} aria-label={long ? 'Menu' : 'Pause'}><svg width="16" height="14" viewBox="0 0 16 14" aria-hidden="true"><path d={long ? 'M1 2h14M1 7h14M1 12h14' : 'M4 1v12M12 1v12'} stroke="currentColor" strokeWidth={long ? 2.4 : 3.6} /></svg></button>
         </div>

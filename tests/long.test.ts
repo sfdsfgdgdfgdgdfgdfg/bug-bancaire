@@ -182,10 +182,10 @@ describe('missions', () => {
 });
 
 describe('mode infini', () => {
-  it('contrôle tous les 3 jours à 20 h : 25 % du non protégé, palier si l’objectif est au coffre', () => {
+  it('contrôle toutes les 24 h réelles : 25 % du non protégé, palier si l’objectif est au coffre', () => {
     for (const vault of [0, 2000]) {
       const s = game('infini');
-      expect(clock(s, s.control!.nextAt)).toMatchObject({ day: 3, hour: 20, minute: 0 });
+      expect(clock(s, s.control!.nextAt)).toMatchObject({ day: 24, hour: 20, minute: 0 });
       me(s).vault = vault;
       const at = s.control!.nextAt;
       run(s, at - 1);
@@ -195,7 +195,7 @@ describe('mode infini', () => {
       expect(me(s).cash).toBeCloseTo(cash * 0.75);
       expect(me(s).vault).toBe(vault);
       expect(s.control!.stage).toBe(vault ? 2 : 1);
-      expect(s.control!.nextAt).toBe(at + 3 * DAY);
+      expect(s.control!.nextAt).toBe(at + DAY);
     }
   });
   it('on peut retirer du coffre avec 10 % de frais, seulement ici', () => {
@@ -788,5 +788,31 @@ describe('cryptos à la seconde', () => {
     me(s).cash = 1e6;
     const r = act(s, { type: 'buyCrypto', crypto: 'goeland', euros: 1e6 });
     expect(1e6 - me(r).cash).toBeCloseTo(1500);
+  });
+});
+
+describe('un jour du jeu dure une heure en Carrière', () => {
+  it('l’horloge avance de 24 h en une heure réelle, les revenus aussi', () => {
+    const s = game('infini', 'heure');
+    me(s).sites = [{ id: 'kebab', level: 0 }];
+    const c = clock(s, 0);
+    const later = clock(s, HOUR);
+    expect(later.day).toBe(c.day + 1);
+    expect(later.hour).toBe(c.hour);
+    const perDay = dailyIncome(s, me(s));
+    const earned = me(advance(s, HOUR)).stats.income;
+    expect(earned).toBeGreaterThan(perDay * 0.6);
+    expect(earned).toBeLessThan(perDay * 1.6);
+  });
+  it('la Semaine garde ses vraies journées', () => {
+    const s = game('semaine', 'heure');
+    expect(clock(s, HOUR).hour).toBe(clock(s, 0).hour + 1);
+  });
+  it('les bugs durent moins qu’une journée de jeu et restent espacés', () => {
+    const s = game('infini', 'bugsvite');
+    const seen = new Map<number, number>();
+    for (let i = 0; i < 24 * HOUR; i++) { tickMut(s); for (const b of s.bugs) seen.set(b.id, b.endsAt - b.startsAt); }
+    expect(seen.size).toBeGreaterThan(5);
+    for (const d of seen.values()) expect(d).toBeLessThanOrEqual(90);
   });
 });

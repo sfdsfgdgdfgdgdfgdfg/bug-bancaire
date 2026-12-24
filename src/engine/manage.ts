@@ -53,7 +53,7 @@ export function contractOutlook(s: GameState, c: Company): number {
 
 function offer(s: GameState, c: Company): Offer {
   const day = rules(s).time.dayTicks;
-  const work = between(s.rng, 'actions', 0.08, 0.35) * day;
+  const work = between(s.rng, 'actions', rules(s).manage.contractMin, rules(s).manage.contractMax) * day;
   // Marge entre le travail à fournir et le délai : les contrats serrés paient beaucoup mieux.
   const slack = between(s.rng, 'actions', 1.02, 1.7);
   const pay = potential(s, c) * (work / day) * (2.9 - slack) * between(s.rng, 'actions', 0.9, 1.15);

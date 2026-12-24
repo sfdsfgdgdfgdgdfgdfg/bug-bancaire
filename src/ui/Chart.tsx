@@ -65,9 +65,9 @@ export function Chart({ game, points: pts, step, label }: Props) {
 type Range = 'direct' | 'courte' | 'jour' | 'tout';
 /** Courbe avec choix de la période : la partie rapide n'a que deux échelles. */
 export function PriceChart({ game, item, current, label, second = 0 }: { game: GameState; item: { history: number[]; long: number[] }; current: number; label: string; second?: number }) {
-  const { realTime, history: H, time } = rules(game);
+  const { realTime, history: H, tickSeconds } = rules(game);
   const [range, setRange] = useState<Range>(realTime ? 'direct' : 'jour');
-  const perDay = time.dayTicks / H.every;
+  const perDay = 86400 / tickSeconds / H.every;
   const [points, step] = !realTime ? [range === 'tout' ? item.history : item.history.slice(-86), 1]
     : range === 'direct' ? ('next' in item ? [secondsSeries(game, item as Crypto, 18, second), 0.1] : [[...item.history.slice(-30), current], 1])
     : range === 'courte' ? [item.history, 1] : [[...item.long.slice(range === 'jour' ? -perDay : 0), current], H.every];

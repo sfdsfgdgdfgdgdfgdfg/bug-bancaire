@@ -185,7 +185,7 @@ const RAPIDE = {
       qualite: { sales: 0.92, loss: 0.55, growth: 1, contract: 1.3 },
       recherche: { sales: 0.8, loss: 1, growth: 0.6, contract: 1 },
     },
-    strategyWait: 0, contractSales: 0.75, penalty: 0.25, help: 0.12, offersMin: 1, offersMax: 1,
+    strategyWait: 0, /** Travail d'un contrat, en jours d'équipe complète. */ contractMin: 0.08, contractMax: 0.35, contractSales: 0.75, penalty: 0.25, help: 0.12, offersMin: 1, offersMax: 1,
     crisis: 0.75, crisisPerDay: 1.2, maxCrises: 2,
   },
   /** Rachat de la banque, but final du mode infini : un pour cent à la fois, de plus en plus cher. */
@@ -268,17 +268,26 @@ const SEMAINE: Balance = {
 
 const INFINI: Balance = {
   ...SEMAINE,
-  time: { ...SEMAINE.time, days: 0 },
-  bank: { ...RAPIDE.bank, on: true, cooldown: 20 * H },
+  // Un jour du jeu dure une vraie heure. Chantiers, délais et rachat de la banque restent en temps réel.
+  time: { ...SEMAINE.time, days: 0, dayTicks: H },
+  bank: { on: true, price: 1_000_000, growth: 1.11, cooldown: 20 * H },
   // Sans plafond, l'argent placé en crypto doublerait sans fin et rendrait tout le reste inutile.
   cryptoCap: { base: 2500, days: 0.3 },
-  control: { ...RAPIDE.control, days: 3, goalPower: 3 },
+  control: { ...RAPIDE.control, days: 24, goalPower: 3 },
+  suspicion: { ...SEMAINE.suspicion, cleanDay: -2, freezeTicks: H },
+  companies: { ...SEMAINE.companies, moraleLoss: 2, maxLevel: 100 },
+  manage: { ...SEMAINE.manage, stockHours: 72, breakPerDay: 0.12, crisisPerDay: 0.12, contractMin: 0.6, contractMax: 3 },
+  events: { ...SEMAINE.events, stakeShare: 0.05 },
+  life: { ...SEMAINE.life, wageShare: 0.03 },
   cryptos: SEMAINE.cryptos.map((c) => ({ ...c, trend: c.trend * 0.6 })),
   // Sans fin, les fortunes grandissent : les plafonds suivent et un braquage prend une plus petite part.
   rob: { ...SEMAINE.rob, lootMax: 200_000, lootRatio: 0.25, fineRatio: 0.02 },
-  reputation: { ...SEMAINE.reputation, incomeBonus: 0.06 },
-  bots: { ...SEMAINE.bots, chase: 0.1, sideShare: 0.08, bugNotice: { legale: 0, filou: 1, mixte: 0.05 }, robChance: { ...SEMAINE.bots.robChance, filou: 0.02 } },
-  bugs: { ...SEMAINE.bugs, doubleMaxBonus: 5000, swapMaxGain: 5000 },
+  reputation: { ...SEMAINE.reputation, incomeBonus: 0.06, cleanDay: 2 },
+  bots: {
+    ...SEMAINE.bots, every: 5 * MIN, stagger: 4, chase: 0.004, sideShare: 0.001, investBase: 0.08, investTalent: 0.12,
+    coinAppetite: 0.02, coinBored: 0.006, coinWhim: 0.0004, bugNotice: { legale: 0, filou: 1, mixte: 0.05 }, robChance: { ...SEMAINE.bots.robChance, filou: 0.002, mixte: 0.0006 },
+  },
+  bugs: { ...SEMAINE.bugs, perDayMin: 0, perDayMax: 1, durationMin: 8 * MIN, durationMax: 15 * MIN, firstAt: 20 * MIN, doubleMaxBonus: 5000, swapMaxGain: 5000 },
 };
 
 export const BALANCES: Record<Mode, Balance> = { rapide: RAPIDE, semaine: SEMAINE, infini: INFINI };

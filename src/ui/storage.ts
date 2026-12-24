@@ -23,12 +23,23 @@ export const load = (mode: Mode): Save | null => safe(() => {
   if (x?.game?.version === 4) upgradeCompanies(x.game);
   if (x?.game?.version === 5) upgradeManage(x.game);
   if (x?.game?.version === 6) upgradeWaves(x.game);
+  if (x?.game?.version === 7) upgradeClock(x.game);
   return x && x.game?.version === STATE_VERSION && x.game.mode === mode ? x : null;
 }, null);
 
+/** En Carrière, un jour dure désormais une heure. On garde le numéro du jour et l'heure affichée, tout le reste continue. */
+function upgradeClock(g: GameState): void {
+  g.version = STATE_VERSION;
+  if (g.mode !== 'infini') return;
+  const before = 8640;
+  const now = BALANCES.infini.time.dayTicks;
+  const at = g.startOfDay + g.t;
+  g.startOfDay = Math.floor(at / before) * now + Math.floor(((at % before) / before) * now) - g.t;
+}
+
 /** Ajoute les vagues rapides des cryptos, à partir du prix en cours. */
 function upgradeWaves(g: GameState): void {
-  g.version = STATE_VERSION;
+  g.version = 7;
   for (const c of g.cryptos) Object.assign(c, { slow: c.price, wave: 0, waveSpeed: 0, next: c.price });
 }
 

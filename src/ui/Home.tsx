@@ -7,7 +7,7 @@ import type { Slots } from './useGame';
 
 const TEXT: Record<Mode, [string, string]> = {
   semaine: ['Semaine', 'Sept vrais jours, la partie continue appli fermée'],
-  infini: ['Carrière', 'Monte des sociétés jusqu’à racheter la banque. Compte plusieurs mois'],
+  infini: ['Carrière', 'Rachète la banque. Un jour dans le jeu dure une heure, compte plusieurs mois'],
   rapide: ['Rapide', 'La semaine en 10 minutes, sans mini-jeux'],
 };
 

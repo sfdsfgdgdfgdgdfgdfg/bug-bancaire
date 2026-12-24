@@ -9,7 +9,7 @@ Argent 100 % fictif : aucune vraie crypto, aucun paiement, aucun compte, aucun s
 | Mode | Durée | Particularités |
 |---|---|---|
 | **Semaine** | 7 vrais jours, fin le septième à 20 h | Le jeu continue appli fermée |
-| **Carrière** (`infini` dans le code) | Plusieurs mois | But : racheter 100 % de la banque. Contrôle tous les 3 jours, retraits du coffre avec 10 % de frais, score selon le patrimoine |
+| **Carrière** (`infini` dans le code) | Plusieurs mois | Un jour du jeu dure une vraie heure. But : racheter 100 % de la banque. Contrôle toutes les 24 h réelles, retraits du coffre avec 10 % de frais, score selon le patrimoine |
 | **Rapide** | Environ 10 minutes | La partie d'origine : 3 business, ni chantier, ni événement, ni mission |
 
 Une partie par mode peut être en cours. Les 55 succès sont gardés d'une partie à l'autre.
@@ -23,7 +23,7 @@ Une partie par mode peut être en cours. Les 55 succès sont gardés d'une parti
 - **Entreprises** : jusqu'à 12 sociétés dans 10 secteurs. La création se paie, de plus en plus cher. Il faut embaucher, tenir le moral, suivre la conjoncture du secteur, développer (60 niveaux) et, dès le niveau 10, entrer en bourse. Une société peut perdre de l'argent, jamais créer de dette.
 - **Gestion des boutiques** : stock à refaire, prix à adapter à une demande qui change toutes les 100 minutes, pannes à payer ou à réparer soi-même avec un mini-jeu.
 - **Gestion des sociétés** : stratégie (équilibre, volume, qualité, recherche), contrats à choisir et à tenir dans les délais, 10 crises à trancher. Un joueur automatique qui s'en occupe finit premier là où le même, sans rien gérer, finit 7e ou 8e. Rien ne s'accumule sans fin en absence : deux pannes et deux crises au plus.
-- **Racheter la banque** (Carrière) : 1 % toutes les 20 h au plus, de 20 000 € à 392 M€, avec toujours plus de sociétés exigées. Un joueur automatique qui passe 8 fois par jour en est à 88 % après 93 jours. En passant 3 fois, il en est à 90 % après 153 jours.
+- **Racheter la banque** (Carrière) : 1 % toutes les 20 h réelles au plus, de 1 M€ à 31 Md€, avec toujours plus de sociétés exigées. Même sans aucun problème d'argent, il faut 83 vrais jours. Un joueur automatique bien réglé, qui passe 3 fois par jour, met 101 jours.
 - **Niveaux** : chaque niveau donne un atout à choisir parmi trois (13 atouts en tout).
 - **Duels** : les bots te défient sur un boulot, avec une mise.
 - **Gros coup** : braquer un bot se joue en trois manches, et l'adresse compte.
@@ -51,7 +51,7 @@ npm run dev
 | `npm test` | Tests du moteur |
 | `npm run simulate` | 1000 parties rapides entre stratégies, échoue si l'une sort de 20 à 50 % de victoires |
 | `npm run simulate -- semaine` | 1000 parties en mode Semaine |
-| `npm run simulate -- infini` | 200 parties en mode Infini, arrêtées après 21 jours |
+| `npm run simulate -- infini` | 200 parties en mode Carrière, arrêtées après 21 jours de jeu |
 | `npm run simulate -- rapide 300 autre` | 300 parties avec d'autres seeds |
 
 **Site public** : la branche `gh-pages` contient la version construite, servie par GitHub Pages.
@@ -105,7 +105,7 @@ Parties de 8 bots, places et effectifs tournants :
 |---|---|---|---|---|---|
 | Rapide | 1000 | 25,5 % | 27,2 % | 47,3 % | environ 4500 € |
 | Semaine | 600 | 30,2 % | 22,8 % | 47 % | environ 21 700 € |
-| Carrière, après 21 jours | 250 | 36 % | 20,8 % | 43,2 % | environ 3,2 M€ |
+| Carrière, après 21 jours de jeu | 24 | 29,2 % | 41,7 % | 29,2 % | environ 475 000 € |
 
 Dans Semaine et Carrière, les bots distancés par le joueur accélèrent (`bots.chase`), pour que la course reste serrée.
 

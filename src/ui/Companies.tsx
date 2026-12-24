@@ -135,7 +135,7 @@ function Firm({ c, game, act, frozen, play, open, toggle }: Props & { c: Company
             {!c.listed && <button disabled={frozen || c.level < R.companies.listing.level} onClick={() => go('list')}>Entrer en bourse<small>{c.level < R.companies.listing.level ? `Au niveau ${R.companies.listing.level}` : `+${euros(listingPrice(game, c))}, puis ${R.companies.listing.share * 100} % des bénéfices en moins`}</small></button>}
             <button className={sure ? 'danger' : ''} disabled={frozen} onClick={() => (sure ? go('sellCompany') : setSure(true))}>{sure ? 'Confirmer la vente' : 'Vendre'}<small>+{euros(resale(game, c))}</small></button>
           </div>
-          <p className="quiet">Équipe complète et marché normal : {euros(potential(game, c))} de ventes par jour. Créée {clock(game, c.foundedAt).dayName.toLowerCase()}, jour {clock(game, c.foundedAt).day + 1}.</p>
+          <p className="quiet">Équipe complète et marché normal : {euros(potential(game, c))} de ventes par jour. Créée le jour {Math.max(1, clock(game, c.foundedAt).day + 1)}.</p>
         </div>
       )}
     </li>
