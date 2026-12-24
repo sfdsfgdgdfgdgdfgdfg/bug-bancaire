@@ -7,13 +7,13 @@ import { Orders } from './MyCoin';
 import { TradePanel } from './TradePanel';
 
 const KIND = { stable: 'Stable', classique: 'Classique', volatile: 'Très volatile' } as const;
-/** Variation récente et mini-courbe : 30 s en partie rapide, 6 h en temps réel. */
-function recent(game: GameState, x: { history: number[]; long: number[] }) {
-  const h = rules(game).realTime ? [...x.long.slice(-36), x.history[x.history.length - 1]] : x.history.slice(-31);
+/** Variation récente et mini-courbe : 30 s en partie rapide, 10 min en temps réel. */
+function recent(game: GameState, x: { history: number[]; long: number[] }, now?: number) {
+  const h = rules(game).realTime ? [...x.history.slice(-60), now ?? x.history[x.history.length - 1]] : x.history.slice(-31);
   return { change: h[h.length - 1] / h[0] - 1, curve: rules(game).realTime ? h : x.history.slice(-60) };
 }
 
-export function Market({ game, act, frozen, start }: { game: GameState; act: (a: Action) => boolean; frozen: boolean; start?: string }) {
+export function Market({ game, act, frozen, start, second }: { game: GameState; act: (a: Action) => boolean; frozen: boolean; start?: string; second?: number }) {
   const me = game.players[HUMAN];
   const [selected, setSelected] = useState(start || 'quiche');
   const coins = game.coins.filter((c) => c.id !== HUMAN);
@@ -24,7 +24,7 @@ export function Market({ game, act, frozen, start }: { game: GameState; act: (a:
     : { name: cryptoSpec(game, crypto.id).name, sub: KIND[cryptoSpec(game, crypto.id).kind], price: crypto.price, src: crypto };
   const pos = coin ? me.tokens[coin.id] : me.crypto[crypto.id];
   const value = !pos ? 0 : coin ? quoteCoinSell(coin, pos.qty) : pos.qty * crypto.price;
-  const delta = recent(game, item.src).change;
+  const delta = recent(game, item.src, item.price).change;
   const choose = (id: string) => { setSelected(id); document.querySelector('main')?.scrollTo({ top: 0 }); };
 
   return (
@@ -35,7 +35,7 @@ export function Market({ game, act, frozen, start }: { game: GameState; act: (a:
           <div><h2>{item.name}</h2><p>{item.sub}</p></div>
           <div className="now"><strong>{price(item.price)}</strong><span className={delta >= 0 ? 'up' : 'down'}>{delta >= 0 ? '▲' : '▼'} {percent(delta)}</span></div>
         </div>
-        <PriceChart game={game} item={item.src} current={item.price} label={item.name} />
+        <PriceChart game={game} item={item.src} current={item.price} second={second} label={item.name} />
         <TradePanel key={selected} cash={me.cash} value={value} cost={pos?.cost ?? 0} disabled={frozen}
           max={coin ? undefined : cryptoRoom(game, me, crypto.id)} onBuy={(e) => act(coin ? { type: 'buyCoin', coin: coin.id, euros: e } : { type: 'buyCrypto', crypto: crypto.id, euros: e })}
           onSell={(fraction) => act(coin ? { type: 'sellCoin', coin: coin.id, fraction } : { type: 'sellCrypto', crypto: crypto.id, fraction })} />
@@ -44,12 +44,12 @@ export function Market({ game, act, frozen, start }: { game: GameState; act: (a:
 
       <section>
         <h2>Cryptos</h2>
-        {rules(game).realTime && <p className="quiet">Variations sur 6 heures.</p>}
+        {rules(game).realTime && <p className="quiet">Variations sur 10 minutes.</p>}
         <ul className="list">
           {game.cryptos.map((c) => {
             const spec = cryptoSpec(game, c.id);
             return <Row key={c.id} on={!coin && c.id === crypto.id} pick={() => choose(c.id)} badge={spec.symbol} kind={spec.kind} name={spec.name}
-              sub={me.crypto[c.id] ? 'En portefeuille' : KIND[spec.kind]} {...recent(game, c)} price={c.price} />;
+              sub={me.crypto[c.id] ? 'En portefeuille' : KIND[spec.kind]} {...recent(game, c, c.price)} price={c.price} />;
           })}
         </ul>
       </section>

@@ -27,7 +27,7 @@ const TABS = [['rue', 'Ma rue'], ['afaire', 'À faire'], ['marche', 'Marché'], 
 export type Tab = (typeof TABS)[number][0];
 
 export function App() {
-  const { game, slots, paused, setPaused, speed, setSpeed, toast, act, quiet, notify, start, resume, home, absence, closeAbsence, badges } = useGame();
+  const { game, second, slots, paused, setPaused, speed, setSpeed, toast, act, quiet, notify, start, resume, home, absence, closeAbsence, badges } = useGame();
   const [tab, setTab] = useState<Tab>('marche');
   const [sheet, setSheet] = useState<'fil' | 'succes' | 'album' | null>(null);
   const [leaving, setLeaving] = useState(false);
@@ -118,7 +118,7 @@ export function App() {
           album={() => setSheet('album')} goMarket={(id) => { setPick(id); setMarket('cryptos'); setTab('marche'); }} />}
         {tab === 'afaire' && long && <Todo game={game} act={act} frozen={blocked} />}
         {tab === 'marche' && long && <div className="switch" role="group" aria-label="Rubrique du marché"><button aria-pressed={market === 'cryptos'} onClick={() => setMarket('cryptos')}>Cryptos</button><button aria-pressed={market === 'coin'} onClick={() => setMarket('coin')}>Mon coin</button></div>}
-        {(tab === 'marche' || (tab === 'afaire' && !long)) && !(long && market === 'coin') && <Market key={pick} game={game} act={act} frozen={blocked} start={pick} />}
+        {(tab === 'marche' || (tab === 'afaire' && !long)) && !(long && market === 'coin') && <Market key={pick} game={game} act={act} frozen={blocked} start={pick} second={second} />}
         {(tab === 'coin' || (tab === 'marche' && long && market === 'coin')) && <MyCoin game={game} act={act} frozen={blocked} quiet={quiet} />}
         {tab === 'empire' && <Empire game={game} act={act} frozen={blocked} play={setSession} />}
         {tab === 'societes' && long && <Companies game={game} act={act} frozen={blocked} play={setSession} />}

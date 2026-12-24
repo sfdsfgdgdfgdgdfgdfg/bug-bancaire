@@ -10,7 +10,7 @@ export interface BusinessSpec { id: BusinessId; name: string; price: number; inc
 export type SectorId = 'menage' | 'livraison' | 'immo' | 'jeux' | 'mode' | 'transport' | 'energie' | 'pharma' | 'spatial' | 'media';
 /** `revenue` : chiffre d'affaires par jour au niveau 1. `swing` : ampleur des hauts et des bas du secteur. */
 export interface SectorSpec { id: SectorId; name: string; price: number; revenue: number; swing: number }
-export interface CryptoSpec { id: string; name: string; symbol: string; kind: 'stable' | 'classique' | 'volatile'; price: number; drift: number; vol: number; trend: number }
+export interface CryptoSpec { id: string; name: string; symbol: string; kind: 'stable' | 'classique' | 'volatile'; price: number; drift: number; vol: number; trend: number; /** Vagues rapides (modes longs) : ampleur typique, en part du prix. */ wave?: number }
 
 const RAPIDE = {
   /** Durée réelle d'un battement du moteur, en secondes. Toutes les durées de ce fichier sont en battements. */
@@ -32,7 +32,7 @@ const RAPIDE = {
     { id: 'goeland', name: 'Turbogoéland', symbol: 'TGL', kind: 'volatile', price: 2.4, drift: 0, vol: 0.018, trend: 0.0105 },
     { id: 'chaos', name: 'Chaosette', symbol: 'CHO', kind: 'volatile', price: 0.08, drift: 0, vol: 0.023, trend: 0.0125 },
   ],
-  market: { regimeMin: 18, regimeMax: 45, stablePull: 0.15, floorRatio: 0.02 },
+  market: { /** Vagues : freinage de l'élan et retour vers le prix de fond, par battement. `micro` : agitation à la seconde, en part de la vague. */ waves: false, waveDrag: 0.12, wavePull: 0.03, micro: 0.12, regimeMin: 18, regimeMax: 45, stablePull: 0.15, floorRatio: 0.02 },
 
   coin: {
     launchCost: 200,
@@ -209,8 +209,8 @@ const SEMAINE: Balance = {
   time: { days: 7, dayTicks: DAY, dayStartHour: 0, dayEndHour: 20 },
   history: { recent: 360, every: 10 * MIN, long: 1100 },
   // Tendances et agitation étalées sur la journée : une crypto varie autant en un jour réel qu'en un jour de partie rapide.
-  cryptos: RAPIDE.cryptos.map((c) => ({ ...c, drift: c.drift / K, trend: c.trend / K, vol: c.vol / Math.sqrt(K) })),
-  market: { ...RAPIDE.market, regimeMin: 5 * H, regimeMax: 13 * H, stablePull: RAPIDE.market.stablePull / K },
+  cryptos: RAPIDE.cryptos.map((c) => ({ ...c, drift: c.drift / K, trend: c.trend / K, vol: c.vol / Math.sqrt(K), wave: { stable: 0.001, classique: 0.02, volatile: 0.045 }[c.kind] })),
+  market: { ...RAPIDE.market, waves: true, regimeMin: 5 * H, regimeMax: 13 * H, stablePull: RAPIDE.market.stablePull / K },
   coin: { ...RAPIDE.coin, hypeDecay: 22 / DAY, dumpWindow: 12 * H, crowd: { ...RAPIDE.coin.crowd, pace: 0.85, buy: 0.045, sell: 0.02, fade: 0.06 / DAY },
     talk: { wishMin: 8 * MIN, wishMax: 20 * MIN, questionMin: 90 / 10, questionMax: 5 * MIN, liveCooldown: 6 * MIN, livePeople: 160 } },
   hype: {
@@ -256,6 +256,8 @@ const SEMAINE: Balance = {
   events: { ...RAPIDE.events, min: 20 * MIN, max: 50 * MIN, queue: 3, stakeShare: 0.012, stakeMin: 50 },
   missions: { ...RAPIDE.missions, perDay: 3, reward: 0.8 },
   companies: { ...RAPIDE.companies, on: true, growTicks: 10 * MIN },
+  // Les vagues rapides se rejouent à l'infini : un plafond évite qu'elles remplacent tout le reste.
+  cryptoCap: { base: 1500, days: 0.3 },
   manage: { ...RAPIDE.manage, on: true, demandTicks: 100 * MIN, strategyWait: 30 * MIN, offersMin: 45 * MIN, offersMax: 2 * H },
   life: {
     ...RAPIDE.life, on: true,
@@ -269,7 +271,7 @@ const INFINI: Balance = {
   time: { ...SEMAINE.time, days: 0 },
   bank: { ...RAPIDE.bank, on: true, cooldown: 20 * H },
   // Sans plafond, l'argent placé en crypto doublerait sans fin et rendrait tout le reste inutile.
-  cryptoCap: { base: 20000, days: 2 },
+  cryptoCap: { base: 2500, days: 0.3 },
   control: { ...RAPIDE.control, days: 3, goalPower: 3 },
   cryptos: SEMAINE.cryptos.map((c) => ({ ...c, trend: c.trend * 0.6 })),
   // Sans fin, les fortunes grandissent : les plafonds suivent et un braquage prend une plus petite part.

@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { rules, type Mode } from '../config/balance';
-import { ACHIEVEMENTS, advance, applyAction, HUMAN, newGame, tick, unlocked, type Action, type GameState, type Outcome, type Tone } from '../engine';
+import { ACHIEVEMENTS, advance, applyAction, atSecond, HUMAN, newGame, tick, unlocked, type Action, type GameState, type Outcome, type Tone } from '../engine';
 import { clear, load, loadAchievements, migrate, MODES, save, saveAchievements } from './storage';
 
 export interface Toast { id: number; text: string; tone: Tone }
@@ -29,6 +29,8 @@ export function useGame() {
   const startedAt = useRef(0);
   const savedAt = useRef(0);
   const known = useRef(badges);
+  // Seconde en cours dans le battement : le marché bouge entre deux pas du moteur.
+  const [second, setSecond] = useState(0);
 
   const say = useCallback((text: string, tone: Tone) => setToast({ id: Date.now() + Math.random(), text, tone }), []);
   const store = useCallback(() => {
@@ -48,6 +50,13 @@ export function useGame() {
     const first = ACHIEVEMENTS.find((a) => a.id === fresh[0])!;
     say(`Succès débloqué : ${first.name}${fresh.length > 1 ? ` et ${fresh.length - 1} de plus` : ''}`, 'good');
   }, [say]);
+
+  const secondNow = useCallback(() => {
+    const g = ref.current;
+    if (!g || !rules(g).realTime) return 0;
+    const { tickSeconds } = rules(g);
+    return Math.max(0, Math.min(tickSeconds - 1, Math.floor((Date.now() - startedAt.current) / 1000) - g.t * tickSeconds));
+  }, []);
 
   /** Temps réel : amène la partie à l'heure qu'il est. Une horloge reculée ne fait rien revenir en arrière. */
   const sync = useCallback(() => {
@@ -74,13 +83,13 @@ export function useGame() {
     if (!running) return;
     const id = setInterval(() => {
       if (!ref.current) return;
-      if (realTime) { sync(); return; }
+      if (realTime) { sync(); setSecond(secondNow()); return; }
       const next = tick(ref.current);
       commit(next);
       if (next.t % 3 === 0 || next.finished) store();
     }, 1000 / (realTime ? 1 : speed));
     return () => clearInterval(id);
-  }, [running, realTime, speed, commit, store, sync]);
+  }, [running, realTime, speed, commit, store, sync, secondNow]);
 
   useEffect(() => {
     const change = () => {
@@ -104,19 +113,19 @@ export function useGame() {
   const act = useCallback((action: Action): boolean => {
     if (!ref.current) return false;
     sync();
-    const { state, outcome } = applyAction(ref.current, HUMAN, action);
+    const { state, outcome } = applyAction(atSecond(ref.current, secondNow()), HUMAN, action);
     say(outcome.message, outcome.ok ? outcome.tone : 'bad');
     if (outcome.ok) { commit(state); store(); }
     return outcome.ok;
-  }, [commit, say, store, sync]);
+  }, [commit, say, store, sync, secondNow]);
 
   /** Comme `act`, mais sans message : pour les gains en rafale de la rue et les mini-jeux. */
   const quiet = useCallback((action: Action): Outcome | null => {
     if (!ref.current) return null;
-    const { state, outcome } = applyAction(ref.current, HUMAN, action);
+    const { state, outcome } = applyAction(atSecond(ref.current, secondNow()), HUMAN, action);
     if (outcome.ok) { commit(state); store(); }
     return outcome;
-  }, [commit, store]);
+  }, [commit, store, secondNow]);
   const notify = useCallback((text: string) => say(text, 'info'), [say]);
 
   const start = useCallback((mode: Mode, seed?: string) => {
@@ -152,5 +161,6 @@ export function useGame() {
     commit(null);
   }, [commit, store]);
 
-  return { game, slots, paused, setPaused, speed, setSpeed, toast, act, quiet, notify, start, resume, home, absence, closeAbsence: () => setAbsence(null), badges };
+  const view = useMemo(() => (game ? atSecond(game, second) : null), [game, second]);
+  return { game: view, second, slots, paused, setPaused, speed, setSpeed, toast, act, quiet, notify, start, resume, home, absence, closeAbsence: () => setAbsence(null), badges };
 }

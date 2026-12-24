@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { rules } from '../config/balance';
-import { clock, type GameState } from '../engine';
+import { clock, secondsSeries, type Crypto, type GameState } from '../engine';
 import { price } from './format';
 
 interface Props { game: GameState; points: number[]; /** Battements entre deux points. Le dernier est l'instant présent. */ step: number; label: string }
@@ -62,15 +62,16 @@ export function Chart({ game, points: pts, step, label }: Props) {
   );
 }
 
-type Range = 'courte' | 'jour' | 'tout';
+type Range = 'direct' | 'courte' | 'jour' | 'tout';
 /** Courbe avec choix de la période : la partie rapide n'a que deux échelles. */
-export function PriceChart({ game, item, current, label }: { game: GameState; item: { history: number[]; long: number[] }; current: number; label: string }) {
+export function PriceChart({ game, item, current, label, second = 0 }: { game: GameState; item: { history: number[]; long: number[] }; current: number; label: string; second?: number }) {
   const { realTime, history: H, time } = rules(game);
-  const [range, setRange] = useState<Range>('jour');
+  const [range, setRange] = useState<Range>(realTime ? 'direct' : 'jour');
   const perDay = time.dayTicks / H.every;
   const [points, step] = !realTime ? [range === 'tout' ? item.history : item.history.slice(-86), 1]
+    : range === 'direct' ? ('next' in item ? [secondsSeries(game, item as Crypto, 18, second), 0.1] : [[...item.history.slice(-30), current], 1])
     : range === 'courte' ? [item.history, 1] : [[...item.long.slice(range === 'jour' ? -perDay : 0), current], H.every];
-  const names: [Range, string][] = realTime ? [['courte', '1 heure'], ['jour', '24 heures'], ['tout', '7 jours']] : [['jour', '1 jour'], ['tout', 'Semaine']];
+  const names: [Range, string][] = realTime ? [['direct', 'Direct'], ['courte', '1 h'], ['jour', '24 h'], ['tout', '7 j']] : [['jour', '1 jour'], ['tout', 'Semaine']];
   return (
     <>
       <Chart game={game} points={points} step={step} label={label} />

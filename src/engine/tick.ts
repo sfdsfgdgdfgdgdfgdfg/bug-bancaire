@@ -9,38 +9,12 @@ import { crowdTick } from './crowd';
 import { eventsTick } from './events';
 import { manageTick } from './manage';
 import { flashTick, lifeTick } from './life';
+import { market, record } from './market';
 import { missionsMidnight, missionsTick } from './missions';
-import { between, gaussian, rand } from './rng';
-import { activeBug, businessSpec, cryptoSpec, dailyIncome, dayOf, liquid, vaultRoom } from './selectors';
+import { rand } from './rng';
+import { activeBug, businessSpec, dailyIncome, dayOf, liquid, vaultRoom } from './selectors';
 import { cloneState, HUMAN, planBugs, pushFeed } from './state';
 import type { GameState } from './types';
-
-/** Ajoute un point à la courbe fine et, de temps en temps, à la courbe longue. */
-function record(s: GameState, curve: { history: number[]; long: number[] }, price: number): void {
-  const { recent, every, long } = rules(s).history;
-  curve.history.push(price);
-  if (curve.history.length > recent) curve.history.shift();
-  if (long && s.t % every === 0) {
-    curve.long.push(price);
-    if (curve.long.length > long) curve.long.shift();
-  }
-}
-
-function market(s: GameState): void {
-  const M = rules(s).market;
-  for (const c of s.cryptos) {
-    const spec = cryptoSpec(s, c.id);
-    if (s.t >= c.regimeUntil) {
-      c.trend = between(s.rng, 'market', -1, 1) * spec.trend;
-      c.regimeUntil = s.t + Math.round(between(s.rng, 'market', M.regimeMin, M.regimeMax));
-    }
-    const pull = spec.kind === 'stable' ? M.stablePull * Math.log((spec.price * Math.exp(spec.drift * s.t)) / c.price) : 0;
-    const flash = s.flash?.crypto === c.id ? s.flash.push : 0;
-    const step = flash + spec.drift + c.trend + pull + spec.vol * gaussian(s.rng, 'market') - spec.vol ** 2 / 2;
-    c.price = Math.max(spec.price * M.floorRatio, c.price * Math.exp(step));
-    record(s, c, c.price);
-  }
-}
 
 function endOfDay(s: GameState): void {
   const R = rules(s);

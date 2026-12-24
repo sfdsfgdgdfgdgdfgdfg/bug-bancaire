@@ -22,12 +22,19 @@ export const load = (mode: Mode): Save | null => safe(() => {
   if (x?.game?.version === 3) upgradeCrowd(x.game);
   if (x?.game?.version === 4) upgradeCompanies(x.game);
   if (x?.game?.version === 5) upgradeManage(x.game);
+  if (x?.game?.version === 6) upgradeWaves(x.game);
   return x && x.game?.version === STATE_VERSION && x.game.mode === mode ? x : null;
 }, null);
 
+/** Ajoute les vagues rapides des cryptos, à partir du prix en cours. */
+function upgradeWaves(g: GameState): void {
+  g.version = STATE_VERSION;
+  for (const c of g.cryptos) Object.assign(c, { slow: c.price, wave: 0, waveSpeed: 0, next: c.price });
+}
+
 /** Ajoute la gestion : stocks pleins, aucune panne, stratégie équilibrée. */
 function upgradeManage(g: GameState): void {
-  g.version = STATE_VERSION;
+  g.version = 6;
   for (const p of g.players) {
     p.shops = {};
     for (const c of p.companies) Object.assign(c, { strategy: 'equilibre', strategyAt: -1e6, offers: [], offersAt: g.t, contract: null, last: null, crisis: null });

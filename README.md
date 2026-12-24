@@ -28,6 +28,7 @@ Une partie par mode peut être en cours. Les 55 succès sont gardés d'une parti
 - **Duels** : les bots te défient sur un boulot, avec une mise.
 - **Gros coup** : braquer un bot se joue en trois manches, et l'adresse compte.
 - **Collection** : 36 objets en 6 séries, chaque série complète augmente les revenus.
+- **Cryptos en direct** : les prix changent chaque seconde, avec des vagues de quelques minutes (environ 11 % d'écart sur 10 minutes pour les plus volatiles). Le montant placé dans chaque crypto est plafonné selon les revenus.
 - **Flash info** : une crypto va bouger dans les minutes qui viennent. C'est vrai environ deux fois sur trois.
 - **33 événements à choix**, toutes les 20 à 50 minutes, et 3 missions remplacées dès qu'elles sont réussies.
 - **8 business** à construire (1 minute à 5 heures) et à améliorer 3 fois, avec dépôt automatique.
@@ -65,6 +66,7 @@ npm run dev
 - `src/engine/life.ts`, `levels.ts`, `items.ts` : boulots, rue, duels, flash info, niveaux et collection.
 - `src/engine/companies.ts` : entreprises et rachat de la banque. `src/engine/coin.ts` et `coinTalk.ts` : salon du coin.
 - `src/engine/manage.ts` et `manageContent.ts` : stocks, prix, pannes, contrats et crises.
+- `src/engine/market.ts` : cours des cryptos. Entre deux battements de 10 s, `atSecond` calcule le prix à la seconde, toujours le même pour une même seed.
 - `src/engine/crowd.ts` : le public des coins. `src/engine/casino.ts` : tirages et règlements.
 - `src/ui/jeux` : les six mini-jeux, avec leurs réglages par difficulté en tête de fichier. Chacun reçoit `onEnd(score)`, de 0 à 100, et le moteur décide seul de la paie.
 - `src/engine` : le moteur, sans React ni navigateur. `newGame({ seed })`, `tick(état)` et `applyAction(état, joueur, action)` renvoient un nouvel état et ne modifient jamais celui reçu. L'état est du JSON pur.
@@ -102,8 +104,8 @@ Parties de 8 bots, places et effectifs tournants :
 | Mode | Parties | Légale | Filou | Mixte | Score médian |
 |---|---|---|---|---|---|
 | Rapide | 1000 | 25,5 % | 27,2 % | 47,3 % | environ 4500 € |
-| Semaine | 1000 | 29,1 % | 24,3 % | 46,6 % | environ 22 800 € |
-| Carrière, après 21 jours | 160 | 35,6 % | 26,3 % | 38,1 % | environ 2,5 M€ |
+| Semaine | 600 | 30,2 % | 22,8 % | 47 % | environ 21 700 € |
+| Carrière, après 21 jours | 250 | 36 % | 20,8 % | 43,2 % | environ 3,2 M€ |
 
 Dans Semaine et Carrière, les bots distancés par le joueur accélèrent (`bots.chase`), pour que la course reste serrée.
 

@@ -15,6 +15,11 @@ export interface Crypto {
   price: number;
   trend: number;
   regimeUntil: number;
+  /** Modes longs : prix de fond, vague du moment et son élan, et prix du prochain battement (déjà tiré). */
+  slow: number;
+  wave: number;
+  waveSpeed: number;
+  next: number;
   history: number[];
   /** Un point de temps en temps, pour les courbes longues. Vide en partie rapide. */
   long: number[];

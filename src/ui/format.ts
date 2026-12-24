@@ -8,7 +8,7 @@ export function euros(n: number): string {
 export const signed = (n: number) => `${n >= 0 ? '+' : '−'}${euros(Math.abs(Math.round(n)))}`;
 export const percent = (n: number) => `${n >= 0 ? '+' : '−'}${Math.abs(n * 100).toFixed(1).replace('.', ',')} %`;
 export function price(n: number): string {
-  const digits = n >= 100 ? 0 : n >= 1 ? 2 : n >= 0.01 ? 4 : 6;
+  const digits = n >= 10000 ? 0 : n >= 1000 ? 1 : n >= 100 ? 2 : n >= 10 ? 3 : n >= 1 ? 4 : n >= 0.01 ? 5 : 6;
   return `${n.toLocaleString('fr-FR', { minimumFractionDigits: digits, maximumFractionDigits: digits })} €`;
 }
 export const timer = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;

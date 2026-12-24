@@ -21,3 +21,4 @@ export { launchPrice, postPower } from './coin';
 export { QUESTIONS, THEMES, WISHES } from './coinTalk';
 export { contractOutlook, demandOf, priceFactor, repairPrice, restockPrice, shopBase, shopFactor, shopOf, workSpeed } from './manage';
 export { BREAKDOWNS, CRISES, type CrisisEffect } from './manageContent';
+export { atSecond, secondsSeries } from './market';

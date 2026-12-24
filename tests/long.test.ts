@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BALANCES, type Mode } from '../src/config/balance';
 import {
-  ACHIEVEMENTS, CRISES, demandOf, growTicks, restockPrice, sales, shopFactor, bankPrice, foundPrice, profit, staffNeeded, levelOf, SETS, ranking, worth, activeBug, advance, applyAction, clock, countOf, dailyIncome, dayOf, eventContent, HUMAN, newGame, tick,
+  ACHIEVEMENTS, atSecond, secondsSeries, CRISES, demandOf, growTicks, restockPrice, sales, shopFactor, bankPrice, foundPrice, profit, staffNeeded, levelOf, SETS, ranking, worth, activeBug, advance, applyAction, clock, countOf, dailyIncome, dayOf, eventContent, HUMAN, newGame, tick,
   unlocked, vaultCapacity, vaultRoom, type Action, type GameState,
 } from '../src/engine';
 import { EVENTS } from '../src/engine/eventsContent';
@@ -753,5 +753,40 @@ describe('gestion des sociétés', () => {
     me(s).cash = 1e9;
     for (let i = 0; i < 6; i++) s = act(s, { type: 'found', sector: 'menage', name: `S${i}` });
     expect(me(advance(s, 6 * DAY)).companies.filter((x) => x.crisis).length).toBe(2);
+  });
+});
+
+describe('cryptos à la seconde', () => {
+  it('les prix bougent chaque seconde et rejoignent exactement le battement suivant', () => {
+    const s = advance(game(), 500);
+    const at = (n: number) => atSecond(s, n).cryptos[4].price;
+    const seen = new Set(Array.from({ length: 10 }, (_, k) => at(k)));
+    expect(seen.size).toBe(10);
+    expect(at(0)).toBe(s.cryptos[4].price);
+    expect(tick(s).cryptos[4].price).toBe(s.cryptos[4].next);
+    expect(at(3)).toBe(atSecond(JSON.parse(JSON.stringify(s)), 3).cryptos[4].price);
+    const series = secondsSeries(s, s.cryptos[4], 6, 4);
+    expect(series).toHaveLength(65);
+    expect(series.at(-1)).toBeCloseTo(at(4), 10);
+  });
+  it('acheter au prix de la seconde ne change pas la suite du marché', () => {
+    const s = advance(game(), 500);
+    const bought = act(atSecond(s, 6), { type: 'buyCrypto', crypto: 'goeland', euros: 100 });
+    expect(me(bought).crypto.goeland.qty).toBeCloseTo(100 / atSecond(s, 6).cryptos[4].price);
+    expect(advance(bought, 900).cryptos.map((c) => c.price)).toEqual(advance(s, 900).cryptos.map((c) => c.price));
+  });
+  it('une crypto volatile varie de plusieurs pour cent en dix minutes, un stable presque pas', () => {
+    const s = game();
+    const span = (i: number) => { const h = s.cryptos[i].history.slice(-60); return Math.max(...h) / Math.min(...h) - 1; };
+    let wild = 0; let calm = 0;
+    for (let k = 0; k < 60; k++) { run(s, 60); wild += span(4) / 60; calm += span(0) / 60; }
+    expect(wild).toBeGreaterThan(0.06);
+    expect(calm).toBeLessThan(0.006);
+  });
+  it('le placement est plafonné selon les revenus', () => {
+    const s = game();
+    me(s).cash = 1e6;
+    const r = act(s, { type: 'buyCrypto', crypto: 'goeland', euros: 1e6 });
+    expect(1e6 - me(r).cash).toBeCloseTo(1500);
   });
 });
