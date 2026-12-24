@@ -274,7 +274,7 @@ nav [aria-current] svg { background: none; box-shadow: 0 -3px 0 var(--plum); bor
 .modes { gap: 0; } .modes button, .modes li:first-child button { background: none; color: #fff; border-top: 1px solid #6b3a66; border-radius: 0; padding: 14px 0; } .modes em { background: var(--gold); } .home > .wide { background: none; border-top: 1px solid #6b3a66; border-bottom: 1px solid #6b3a66; border-radius: 0; padding: 0; } .notif { box-shadow: none; }
 .home h1 { font-size: 42px; letter-spacing: -.03em; } .end header { background: var(--plum); color: #fff; } .end h1 { font-size: 52px; } .end header h2 { font-size: 20px; } .end li > span:nth-child(2) { display: flex; align-items: center; gap: 9px; }
 .note { font-size: 76px !important; } .record { background: none; padding: 0; color: var(--up); } .hills { opacity: .35; }
-.lot.hall { width: 138px; height: 176px; padding: 0; background: none; margin-left: 8px; } .hall:active:not(:disabled) { transform: none; } .walker .tag { top: -26px; left: 11px; }
+.lot.hall { width: 138px; height: 176px; padding: 0; background: none; margin-right: 8px; } .hall:active:not(:disabled) { transform: none; } .walker .tag { top: -26px; left: 11px; }
 .tiers { display: grid; } .tiers button { display: grid; grid-template-columns: 84px 1fr auto; gap: 10px; align-items: center; text-align: left; background: none; border-radius: 0; border-top: 1px solid var(--line); min-height: 50px; padding: 0 12px; } .tiers span { font-weight: 450; font-size: 15px; } .tiers [aria-pressed=true] { background: var(--plum); color: #fff; }
 .chasse.c16 { grid-template-columns: repeat(4, 1fr); } .fuse { height: 6px; margin: 0; background: var(--line); } .fuse i { transition: none; background: var(--plum); }
 .arcade.casino .switch { margin: 12px 16px 0; flex: none; } .casino .purse { margin-left: auto; font-weight: 700; } .casino .scene { justify-content: flex-start; }
@@ -327,3 +327,4 @@ nav.six { grid-template-columns: repeat(6, 1fr); padding-inline: 0; } nav.six bu
 @keyframes envol { to { transform: translate(var(--drift), -210px) scale(1.35); opacity: 0; } }
 .gift { position: absolute; width: 84px; height: 84px; padding: 12px; background: none; }
 @media (max-height: 600px) { .star .face { width: 92px; height: 92px; } .talk { height: 92px; } .hint2 { font-size: 19px; } }
+.casinolink { width: 100%; min-height: 56px; margin-bottom: 18px; display: flex; justify-content: space-between; align-items: center; gap: 12px; text-align: left; background: #7d1a22; color: #fff; } .casinolink b { color: #ffd55c; font-size: 18px; } .casinolink span { font-weight: 450; font-size: 14.5px; text-align: right; }

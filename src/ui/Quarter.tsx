@@ -34,6 +34,7 @@ export function Quarter({ game, act, quiet, say, frozen, paused, play, album, go
         </section>
       )}
       <section>
+        <button className="casinolink" disabled={frozen} onClick={() => play({ kind: 'casino' })}><b>Casino</b><span>Machine à sous, roulette, blackjack</span></button>
         <h2>Petits boulots</h2>
         <ul className="jobs">
           {JOBS.map((j) => {

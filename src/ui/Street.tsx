@@ -165,10 +165,11 @@ export function Street({ game, quiet, say, paused, casino }: Props) {
         <div className="world" style={{ width: `max(100%, ${width}px)` }}>
           <div className="hills" aria-hidden="true" />
           <div className="row">
+            {/* Toujours en tête : les constructions ne doivent pas le pousser hors de l’écran. */}
+            <button className="lot hall" onClick={casino} aria-label="Entrer au casino"><Hall /></button>
             {sites.map((x) => <div key={x.i} className="lot"><Facade id={x.id} level={x.level} /></div>)}
             {works.map((w, i) => <div key={`w${i}`} className="lot"><Site share={(game.t - w.startsAt) / Math.max(1, w.endsAt - w.startsAt)} /></div>)}
             {Array.from({ length: lots - sites.length - works.length }, (_, i) => <div key={`v${i}`} className="lot vide"><span>À construire</span></div>)}
-            <button className="lot hall" onClick={casino} aria-label="Entrer au casino"><Hall /></button>
           </div>
           <div className="walk" aria-hidden="true" />
           {walkers.map((w) => (
