@@ -1,5 +1,5 @@
 import { rules } from '../config/balance';
-import { businessPrice, businessSpec, clock, cryptoSpec, HUMAN, type Action, type Bug, type GameState } from '../engine';
+import { bugPrice, businessPrice, businessSpec, clock, cryptoSpec, HUMAN, type Action, type Bug, type GameState } from '../engine';
 import { euros, signed } from './format';
 
 /**
@@ -13,7 +13,7 @@ export function bugText(game: GameState, bug: Bug) {
   const other = game.players[bug.swapWith[HUMAN]];
   const name = businessSpec(game, bug.business).name;
   const body = {
-    prix: vous ? `${name} à ${euros(full * rules(game).bugs.discount)} au lieu de ${euros(full)}. Profitez-en.` : `${name} à ${euros(full * rules(game).bugs.discount)} au lieu de ${euros(full)}. Profites-en.`,
+    prix: vous ? `${name} à ${euros(bugPrice(game, me, bug))} au lieu de ${euros(full)}. Profitez-en.` : `${name} à ${euros(bugPrice(game, me, bug))} au lieu de ${euros(full)}. Profites-en.`,
     double: vous ? 'Votre prochaine vente est payée deux fois. Choisissez une crypto.' : 'Ta prochaine vente est payée deux fois. Choisis une crypto.',
     echange: vous ? `Votre solde peut être échangé avec celui de ${other.name}.` : `Ton solde peut être échangé avec celui de ${other.name}.`,
   }[bug.kind];
@@ -25,18 +25,18 @@ export function bugText(game: GameState, bug: Bug) {
   };
 }
 
-export function BugAlert({ game, bug, act, onIgnore }: { game: GameState; bug: Bug; act: (a: Action) => boolean; onIgnore: () => void }) {
+export function BugAlert({ game, bug, act, onIgnore }: { game: GameState; bug: Bug; act: (a: Action) => boolean; /** Absent pendant le début guidé : ce bug-là ne s'ignore pas. */ onIgnore?: () => void }) {
   const me = game.players[HUMAN];
   const t = bugText(game, bug);
   const max = rules(game).bugs;
   const other = game.players[bug.swapWith[HUMAN]];
   const gain = Math.max(-max.swapMaxGain, Math.min(max.swapMaxGain, other.cash - me.cash));
-  const cost = businessPrice(game, me, bug.business) * max.discount;
+  const cost = bugPrice(game, me, bug);
   const owned = game.cryptos.filter((c) => me.crypto[c.id]);
   const go = (crypto?: string) => act({ type: 'exploitBug', crypto });
   return (
     <aside className="bug" role="alertdialog" aria-label="Bug en cours">
-      <header><h2 data-text={t.title}>{t.title}</h2><button onClick={onIgnore}>Ignorer</button></header>
+      <header><h2 data-text={t.title}>{t.title}</h2>{onIgnore && <button onClick={onIgnore}>Ignorer</button>}</header>
       <p>{t.body}</p>
       {bug.kind === 'echange' && <p className="swap">Toi {euros(me.cash)}, {other.name} {euros(other.cash)}. Effet : <b>{signed(gain)}</b></p>}
       <div className="choices">

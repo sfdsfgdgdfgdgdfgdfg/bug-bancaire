@@ -179,8 +179,10 @@ const RAPIDE = {
       { id: 'media', name: 'Télévision', price: 30000000, revenue: 12000000, swing: 0.45 },
     ],
   },
-  /** Immobilier (modes longs). `rent` : loyer par jour en part du prix. `wear` : points d'état perdus par heure. `fee` : frais de vente. `agent` : part du gérant. */
-  homes: { on: false, max: 10, rent: 0.06, wear: 3, fee: 0.06, agent: 0.15, refresh: 240, fixWait: 120 },
+  /** Immobilier (modes longs) : biens et prix dans `src/engine/estateContent.ts`. `factor` : multiplie tous les revenus. */
+  homes: { on: false, factor: 1 },
+  /** Début guidé de la Carrière : pourboire et nombre de passants, durée du premier bug et calme ensuite (battements), boutiques qui ouvrent les sociétés, et part du prix de la laverie à payer pendant ce bug. */
+  intro: { tip: 10, passers: 3, length: 60, calm: 18, shops: 3, rate: 0.5 },
   /** Bonus contre une pub regardée (modes longs), `perDay` au plus par jour réel. `wait` : délai avant de reproposer chaque bonus, en battements. */
   ads: {
     on: false, perDay: 10, window: 8640, boost: 1.5, boostTicks: 90, buildTicks: 180, growTicks: 360, jobs: 5, taxOff: 0.15, absence: 0.3,
@@ -265,7 +267,8 @@ const SEMAINE: Balance = {
   },
   events: { ...RAPIDE.events, min: 20 * MIN, max: 50 * MIN, queue: 3, stakeShare: 0.012, stakeMin: 50 },
   missions: { ...RAPIDE.missions, perDay: 3, reward: 0.8 },
-  homes: { ...RAPIDE.homes, on: true },
+  // Un jour de jeu y dure un vrai jour : sans ce facteur, aucun bien ne se rembourserait en une semaine.
+  homes: { on: true, factor: 6 },
   tax: { ...RAPIDE.tax, on: true },
   ads: { ...RAPIDE.ads, on: true },
   companies: { ...RAPIDE.companies, on: true, growTicks: 10 * MIN },
@@ -283,6 +286,7 @@ const INFINI: Balance = {
   ...SEMAINE,
   // Un jour du jeu dure une vraie heure. Chantiers, délais et rachat de la banque restent en temps réel.
   time: { ...SEMAINE.time, days: 0, dayTicks: H },
+  homes: { on: true, factor: 1 },
   bank: { on: true, price: 1_000_000, growth: 1.11, cooldown: 20 * H },
   // Sans plafond, l'argent placé en crypto doublerait sans fin et rendrait tout le reste inutile.
   cryptoCap: { base: 2500, days: 0.3 },

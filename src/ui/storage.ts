@@ -1,5 +1,5 @@
 import { BALANCES, type Mode } from '../config/balance';
-import { SECTORS, STATE_VERSION, unitOf, type Company, type GameState } from '../engine';
+import { PLACES, SECTORS, STATE_VERSION, unitOf, type Company, type GameState } from '../engine';
 
 /** Une partie enregistrée. `startedAt` fait le lien entre les battements et l'heure réelle. */
 export interface Save { game: GameState; startedAt: number; savedAt: number; /** Partie entre amis. */ room?: RoomLink }
@@ -30,19 +30,36 @@ export const load = (slot: SlotId): Save | null => safe(() => {
   if (x?.game?.version === 6) upgradeWaves(x.game);
   if (x?.game?.version === 7) upgradeClock(x.game);
   if (x?.game?.version === 8) upgradeSectors(x.game);
-  if (x?.game?.version === 9) upgradeHomes(x.game);
-  if (x?.game?.version === 10) { x.game.version = STATE_VERSION; x.game.ads = { seen: [], last: {} }; }
+  if (x?.game?.version === 9) upgradeTaxes(x.game);
+  if (x?.game?.version === 10) { x.game.version = 11; x.game.ads = { seen: [], last: {} }; }
+  if (x?.game?.version === 11) upgradeEstate(x.game);
   return x && x.game?.version === STATE_VERSION && slotOf(x.game.mode, x.room) === slot ? x : null;
 }, null);
 
-/** Ajoute l'immobilier et les impôts : aucun bien, l'agence ouvre au battement suivant. */
-function upgradeHomes(g: GameState): void {
+/** L'immobilier repart à zéro : tout ce qui a été payé est rendu quand le joueur referme le message. Rien ne se ferme, pas de début guidé. */
+function upgradeEstate(g: GameState): void {
+  g.version = STATE_VERSION;
+  g.intro = null;
+  g.open = [...PLACES];
+  g.news = [];
+  for (const p of g.players) {
+    const old = p as unknown as { homes?: { paid: number }[]; agent?: boolean };
+    const homes = old.homes ?? [];
+    if (homes.length && !p.bot) g.news.push({ kind: 'immo', count: homes.length, euros: Math.round(homes.reduce((n, h) => n + (Number.isFinite(h.paid) ? h.paid : 0), 0)) });
+    delete old.homes;
+    delete old.agent;
+    p.estate = {};
+  }
+  const old = g as unknown as { nextHomeId?: number; agency?: object };
+  delete old.nextHomeId;
+  delete old.agency;
+}
+
+/** Ajoute la lassitude des coins et les impôts : premier avis dans un jour, sur les revenus à venir seulement. */
+function upgradeTaxes(g: GameState): void {
   g.version = 10;
   for (const c of g.coins) c.fatigue = 0;
-  g.nextHomeId = 1;
-  g.agency = { offers: [], until: 0 };
-  for (const p of g.players) { p.homes = []; p.agent = false; p.taxed = p.stats.income; }
-  // Premier avis dans un jour, sur les revenus à venir seulement.
+  for (const p of g.players) p.taxed = p.stats.income;
   g.tax = { nextAt: g.t + BALANCES[g.mode].tax.every, bill: null, debt: 0, last: null };
 }
 

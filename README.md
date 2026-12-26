@@ -12,7 +12,7 @@ Argent 100 % fictif : aucune vraie crypto, aucun paiement, aucun compte, aucun s
 | **Carrière** (`infini` dans le code) | Plusieurs mois | Un jour du jeu dure une vraie heure. But : racheter 100 % de la banque. Contrôle toutes les 24 h réelles, retraits du coffre avec 10 % de frais, score selon le patrimoine |
 | **Rapide** | Environ 10 minutes | La partie d'origine : 3 business, ni chantier, ni événement, ni mission |
 
-Une partie par mode peut être en cours. Les 55 succès sont gardés d'une partie à l'autre.
+Une partie par mode peut être en cours. Les succès sont gardés d'une partie à l'autre.
 
 ## Quoi faire dans Semaine et Carrière
 
@@ -22,11 +22,12 @@ Une partie par mode peut être en cours. Les 55 succès sont gardés d'une parti
 - **Coin** : un public achète et vend en continu selon la taille du public, la hype et la réputation, et l'écran dit pourquoi. On publie en devinant l'envie du public dans ses commentaires, et la lassitude freine ceux qui en font trop, on répond aux questions, on passe en direct (arrêter le curseur dans la zone, douze fois, `src/ui/jeux/viseur.ts`), on détruit des jetons, on paie des pubs. On peut supprimer son coin et en relancer un autre, plus cher et avec moins de public. Existe aussi en partie rapide. Les bots lancent aussi les leurs dès les premières minutes, s'en échangent les jetons et achètent le tien.
 - **Sociétés** : jusqu'à 12, dans 10 secteurs qui se jouent chacun différemment (équipes à répartir, camions, immobilier, création de jeux, mode, lignes de transport, revente d'énergie, recherche, lancements, grille télé). Une société rapporte un peu seule et environ trois fois plus si on s'en occupe. Développement par niveaux, bourse dès le niveau 10.
 - **Gestion des boutiques** : stock à refaire, prix à adapter à une demande qui change toutes les 100 minutes, pannes à payer ou à réparer soi-même avec un mini-jeu.
-- **Immobilier** : dix types de biens, une agence renouvelée toutes les 40 min, onze améliorations visibles sur le dessin, locataires à choisir, usure, gérant. Les biens échappent aux contrôles de la banque.
+- **Immobilier** : vingt biens fixes, du garage (800 €) à la base sur la Lune (10 Md€), avec 4 à 6 améliorations chacun, visibles sur le dessin (`src/ui/PropertyArt.tsx`). Tout s'achète une seule fois et rapporte en continu. Prix et revenus dans `src/engine/estateContent.ts`. Le rendement descend de 5 % à 0,4 % par jour de jeu : à 1,5 % pour les biens chers, l'immobilier rapportait dix fois plus que tout le reste. En Semaine, les revenus sont multipliés par 6 (`homes.factor`).
 - **Impôts** : un avis par vrai jour (`tax` dans `balance.ts`), sur les revenus, avec un barème par tranches. On paie, on oublie (majoration) ou on fraude (risque lié à la suspicion).
 - **Bonus contre une pub** : sept endroits (`src/engine/ads.ts`), dix par jour réel, jamais imposés. Les pubs sont fictives : `AdPlayer` dans `src/ui/Ads.tsx` est le seul composant à remplacer pour brancher une régie. On récompense une pub regardée, jamais un clic, ce que les régies interdisent.
 - **Entre amis** : chaque mode se joue seul ou avec un code de salon. Classement en direct, messages et défis avec mise. Chacun garde sa propre ville et ses bots ; le salon ne transporte que les scores.
 - **Suspicion** : on touche la jauge pour la faire baisser. Avocat (−20, toutes les 2 h réelles, une demi-journée de revenus), boulot réussi (−2), missions, journée sans tricher. Réglages dans `suspicion` de `balance.ts`.
+- **Début guidé** (Carrière) : huit étapes validées en faisant l'action (`src/engine/intro.ts`, `src/ui/Intro.tsx`). L'étape vit dans la partie. Le premier bug est garanti et met la laverie à moitié prix. Le Marché ouvre à la fin, les Sociétés à 3 boutiques, l'Immobilier à 800 €. Pendant le début, ni contrôle ni impôts.
 - **Absence** (Carrière) : passé dix minutes, les bots tournent à mi-vitesse (`bots.awayRate`). En 8 h, le bot médian fait ×5 au lieu de ×18.
 - **Racheter la banque** (Carrière) : 1 % toutes les 20 h réelles au plus, de 1 M€ à 31 Md€, avec toujours plus de sociétés exigées. Même sans aucun problème d'argent, il faut 83 vrais jours. Un joueur automatique qui passe trois fois par jour en possède 70 % au bout de 80 jours (simulation arrêtée là).
 - **Niveaux** : chaque niveau donne un atout à choisir parmi trois (13 atouts en tout).

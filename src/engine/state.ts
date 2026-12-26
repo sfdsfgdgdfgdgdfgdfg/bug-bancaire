@@ -3,7 +3,7 @@ import { BOT_CAST } from './content';
 import { between, createRng, intBetween, pick, rand } from './rng';
 import type { Bug, BugKind, GameState, Player, Strategy, Tone, TrapHint } from './types';
 
-export const STATE_VERSION = 11;
+export const STATE_VERSION = 12;
 export const HUMAN = 0;
 
 export interface GameOptions {
@@ -14,6 +14,8 @@ export interface GameOptions {
   start?: { weekday: number; hour: number; minute: number };
   /** Pour les simulations : toutes les places sont tenues par des bots avec ces stratégies. */
   strategies?: Strategy[];
+  /** Commence par le début guidé, rubriques fermées. */
+  intro?: boolean;
 }
 
 /** Prévoit les bugs d'une journée. */
@@ -54,7 +56,7 @@ export function planBugs(s: GameState, day: number): void {
   }
 }
 
-export function newGame({ seed, mode = 'rapide', playerName = 'Client n° 8', start = { weekday: 0, hour: 9, minute: 0 }, strategies }: GameOptions): GameState {
+export function newGame({ seed, mode = 'rapide', playerName = 'Client n° 8', start = { weekday: 0, hour: 9, minute: 0 }, intro = false, strategies }: GameOptions): GameState {
   const R = rules({ mode });
   const { time } = R;
   const startOfDay = R.realTime ? Math.round(((start.hour * 60 + start.minute) / 1440) * time.dayTicks) : 0;
@@ -66,7 +68,7 @@ export function newGame({ seed, mode = 'rapide', playerName = 'Client n° 8', st
     rng: createRng(seed), t: 0, finished: false,
     cryptos: R.cryptos.map((c) => ({ id: c.id, price: c.price, trend: 0, regimeUntil: 0, slow: c.price, wave: 0, waveSpeed: 0, next: c.price, history: [c.price], long: R.history.long ? [c.price] : [] })),
     players: [], coins: [], bugs: [], feed: [], nextFeedId: 1,
-    events: [], nextEventAt: Math.round(R.events.min / 6), recentEvents: [], missions: [], control: null, bank: { percent: 0, spent: 0, boughtAt: -1e6 }, nextCompanyId: 1, nextHomeId: 1, ads: { seen: [], last: {} }, tax: { nextAt: R.tax.every, bill: null, debt: 0, last: null }, agency: { offers: [], until: 0 },
+    events: [], nextEventAt: Math.round(R.events.min / 6), recentEvents: [], missions: [], control: null, bank: { percent: 0, spent: 0, boughtAt: -1e6 }, nextCompanyId: 1, intro: intro ? { step: 'virement', count: 0 } : null, open: intro ? [] : ['marche', 'societes', 'biens'], news: [], ads: { seen: [], last: {} }, tax: { nextAt: R.tax.every, bill: null, debt: 0, last: null }, 
     today: { jobs: 0, tips: 0, missions: 0 }, offer: [], lastJobAt: -1, casino: { reels: [4, 4, 4], numbers: [], hand: null }, duel: null, nextDuelAt: 30, flash: null, nextFlashAt: 60,
   };
   const B = R.bots;
@@ -84,7 +86,7 @@ export function newGame({ seed, mode = 'rapide', playerName = 'Client n° 8', st
       launchAt: rand(s.rng, 'bots') < B.launchChance ? intBetween(s.rng, 'bots', B.launchFrom, B.launchTo) : -1,
       bugSeen: 0, bugGo: false,
     } : null,
-    cash: R.start.cash, crypto: {}, tokens: {}, companies: [], homes: [], agent: false, taxed: 0, shops: {}, sites: [], works: [], boosts: [], vault: 0, autoDeposit: false,
+    cash: R.start.cash, crypto: {}, tokens: {}, companies: [], estate: {}, taxed: 0, shops: {}, sites: [], works: [], boosts: [], vault: 0, autoDeposit: false,
     suspicion: R.start.suspicion, reputation: R.start.reputation,
     frozenUntil: 0, shadyToday: false, lastRob: -1e6, best: null, worst: null,
     stats: {

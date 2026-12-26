@@ -9,6 +9,7 @@ export function TabIcon({ name }: { name: string }) {
       {name === 'marche' && <path d="M3 17l5-6 4 3 8-9M15 5h5v5" />}
       {name === 'coin' && <><circle cx="12" cy="12" r="9" /><path d="M9 14.5c1.6 1.8 4.4 1.8 6 0M9.5 9.5v.2M14.5 9.5v.2" /></>}
       {(name === 'empire' || name === 'affaires') && <path d="M4 10l1.5-5h13L20 10M4 10c0 3 4 3 4 0 0 3 4 3 4 0 0 3 4 3 4 0 0 3 4 3 4 0M6 13v7h12v-7M10 20v-4h4v4" />}
+      {name === 'societes' && <path d="M3 21V8h7v13M10 21V3h11v18M13.5 7h1M17 7h1M13.5 11h1M17 11h1M13.5 15h1M17 15h1M6 12h1M6 16h1M2 21h20" />}
       {name === 'moi' && <path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-5 4-7 8-7s8 2 8 7" />}
       {name === 'classement' && <path d="M4 20v-7h5v7M9.5 20V5h5v15M15 20v-10h5v10M3 20h18" />}
     </svg>

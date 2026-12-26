@@ -4,7 +4,8 @@ import { companyAction } from './companies';
 import { casinoAction } from './casino';
 import { coinAction, launchPrice, postTo, tire } from './coin';
 import { adAction } from './ads';
-import { homeAction } from './estate';
+import { propertyAction } from './estate';
+import { introAction, introDone, newsAction } from './intro';
 import { manageAction } from './manage';
 import { gainAudience } from './crowd';
 import { chance, say } from './chat';
@@ -14,7 +15,7 @@ import { lifeAction, robOdds } from './life';
 import { rand } from './rng';
 import { lawyerAction } from './calm';
 import { taxAction } from './tax';
-import { activeBug, buildTicks, businessPrice, businessSpec, coinOf, cryptoOf, cryptoRoom, cryptoSpec, isFrozen, isUpgrading, levelFactor, perk, upgradePrice, upgradeTicks, vaultCapacity, vaultRoom, workSlots, wouldDump } from './selectors';
+import { activeBug, bugPrice, buildTicks, businessPrice, businessSpec, coinOf, cryptoOf, cryptoRoom, cryptoSpec, isFrozen, isUpgrading, levelFactor, perk, upgradePrice, upgradeTicks, vaultCapacity, vaultRoom, workSlots, wouldDump } from './selectors';
 import { cloneState, pushFeed } from './state';
 import type { Action, BusinessId, Coin, GameState, Outcome, Player, Tone, Work } from './types';
 
@@ -125,7 +126,7 @@ function exploit(s: GameState, p: Player, cryptoId?: string): Outcome {
   if (bug.kind === 'prix') {
     const b = businessSpec(s, bug.business);
     const full = businessPrice(s, p, b.id);
-    const price = full * rules(s).bugs.discount;
+    const price = bugPrice(s, p, bug);
     if (p.cash + EPS < price) return no(`Il te faut ${eur(price)} sur le compte.`);
     if (p.works.length >= workSlots(s, p)) return no('Tous tes chantiers sont occupés.');
     p.cash = Math.max(0, p.cash - price);
@@ -152,6 +153,7 @@ function exploit(s: GameState, p: Player, cryptoId?: string): Outcome {
   recordMove(s, p, bug.kind === 'prix' ? `${businessSpec(s, bug.business).name} à prix cassé` : bug.kind === 'double' ? 'Vente payée double' : 'Échange de soldes', gain);
   changeReputation(p, rules(s).reputation.bug);
   addSuspicion(s, p, rules(s).suspicion.bug);
+  if (!p.bot) introDone(s, 'bug');
   return yes(message, gain >= 0 ? 'good' : 'bad', gain);
 }
 
@@ -160,7 +162,7 @@ export function performMut(s: GameState, playerId: number, action: Action): Outc
   const p = s.players[playerId];
   if (!p) return no('Joueur inconnu.');
   if (s.finished) return no('La semaine est terminée.');
-  if (action.type !== 'friend' && isFrozen(s, p)) return no('Ton compte est gelé.');
+  if (action.type !== 'friend' && action.type !== 'news' && isFrozen(s, p)) return no('Ton compte est gelé.');
   const own = coinOf(s, p.id);
 
   switch (action.type) {
@@ -346,8 +348,12 @@ export function performMut(s: GameState, playerId: number, action: Action): Outc
       return yes(action.on ? 'Tes revenus iront droit au coffre.' : 'Tes revenus restent sur ton compte.', 'info');
     case 'found': case 'firm': case 'grow': case 'list': case 'sellCompany': case 'buyBank':
       return p.bot ? no('Réservé au joueur.') : companyAction(s, p, action);
-    case 'home':
-      return p.bot ? no('Réservé au joueur.') : homeAction(s, p, action);
+    case 'property':
+      return p.bot ? no('Réservé au joueur.') : propertyAction(s, p, action);
+    case 'intro':
+      return p.bot ? no('Réservé au joueur.') : introAction(s, p, action);
+    case 'news':
+      return p.bot ? no('Réservé au joueur.') : newsAction(s, p);
     case 'ad':
       return p.bot ? no('Réservé au joueur.') : adAction(s, p, action);
     case 'lawyer':

@@ -1,45 +1,49 @@
+import { useState } from 'react';
 import { rules, type Mode } from '../config/balance';
 import { ACHIEVEMENTS, clock, type GameState } from '../engine';
 import { Plum } from './icons';
-import { MODES } from './storage';
 import type { Slots } from './useGame';
 
 const TEXT: Record<Mode, [string, string]> = {
   semaine: ['Semaine', 'Sept vrais jours, la partie continue appli fermée'],
-  infini: ['Carrière', 'Rachète la banque. Un jour dans le jeu dure une heure, compte plusieurs mois'],
+  infini: ['Carrière entre amis', 'La même partie, avec un code à partager'],
   rapide: ['Rapide', 'La semaine en 10 minutes, sans mini-jeux'],
 };
 
 function status(g: GameState): string {
-  if (g.finished) return 'Terminée';
+  if (g.finished) return 'terminée';
   const c = clock(g, g.t);
-  if (!rules(g).realTime) return `${c.dayName} ${c.label}`;
-  return g.total === null ? `Jour ${c.day + 1}, ${g.bank.percent} % de la banque` : `Jour ${c.day + 1} sur 7`;
+  if (!rules(g).realTime) return `${c.dayName} ${c.label}`.toLowerCase();
+  return g.total === null ? `jour ${c.day + 1}, ${g.bank.percent} % de la banque` : `jour ${c.day + 1} sur 7`;
 }
 
-export function Home({ slots, badges, onPick, onJoin, onBadges }: { slots: Slots; badges: string[]; onPick: (m: Mode) => void; onJoin: () => void; onBadges: () => void }) {
+interface Props { slots: Slots; badges: string[]; onPlay: () => void; onPick: (m: Mode) => void; onJoin: () => void; onBadges: () => void }
+
+/** Un seul choix en arrivant : jouer. Le reste est rangé derrière « Autres modes ». */
+export function Home({ slots, badges, onPlay, onPick, onJoin, onBadges }: Props) {
+  const [more, setMore] = useState(false);
+  const game = slots.infini.solo;
+  if (more) return (
+    <div className="pick">
+      <button className="back" onClick={() => setMore(false)}>‹ Retour</button>
+      <h1>Autres modes</h1>
+      {(['semaine', 'rapide', 'infini'] as const).map((m) => {
+        const { solo, friends } = slots[m];
+        return <button key={m} className="choice" onClick={() => onPick(m)}><b>{TEXT[m][0]}</b><small>{TEXT[m][1]}</small>{solo && m !== 'infini' && <small>Seul : {status(solo)}</small>}{friends && <small>Entre amis : {status(friends.game)}</small>}</button>;
+      })}
+      <button className="choice" onClick={onJoin}><b>Rejoindre des amis</b><small>J’ai un code</small></button>
+    </div>
+  );
   return (
     <div className="home">
       <div className="poster" aria-hidden="true"><Plum size={330} /><i><Plum size={330} /></i><i><Plum size={330} /></i></div>
       <div className="notif"><Plum size={34} /><p><b>Banque Mirabelle</b>Virement reçu : +1000,00 €<br />Motif : « test ne pas valider »</p></div>
       <h1>Bug Empire</h1>
-      <p className="pitch">La banque t’a versé 1000 € par erreur. Fais mieux que les autres, seul ou entre amis.</p>
-      <ul className="modes">
-        {MODES.map((m) => {
-          const { solo, friends } = slots[m];
-          const g = solo ?? friends?.game;
-          return (
-            <li key={m}><button className={g ? 'on' : ''} onClick={() => onPick(m)}>
-              <span><b>{TEXT[m][0]}</b><small>{TEXT[m][1]}</small></span>
-              <em>{g ? 'Reprendre' : 'Jouer'}</em>
-              {solo && <i>Seul : {status(solo).toLowerCase()}</i>}{friends && <i>Entre amis : {status(friends.game).toLowerCase()}</i>}
-            </button></li>
-          );
-        })}
-      </ul>
-      <button className="wide" onClick={onJoin}>Rejoindre des amis <b>J’ai un code</b></button>
+      <p className="pitch">La banque t’a versé 1000 € par erreur. Fais-en un empire, puis rachète la banque.</p>
+      <button className="play" onClick={onPlay}>Jouer{game && <small>{status(game)[0].toUpperCase() + status(game).slice(1)}</small>}</button>
+      <button className="wide" onClick={() => setMore(true)}>Autres modes <b>Semaine, Rapide, amis</b></button>
       <button className="wide" onClick={onBadges}>Succès <b>{badges.length} sur {ACHIEVEMENTS.length}</b></button>
-      <small>Argent fictif, casino compris. Parties gardées sur cet appareil.</small>
+      <small>Argent fictif. Parties gardées sur cet appareil.</small>
     </div>
   );
 }

@@ -6,8 +6,9 @@ import { chance, say } from './chat';
 import { coinTick } from './coin';
 import { companiesTick } from './companies';
 import { crowdTick } from './crowd';
-import { estateTick } from './estate';
+import { estateIncome } from './estate';
 import { eventsTick } from './events';
+import { introTick } from './intro';
 import { manageTick } from './manage';
 import { flashTick, lifeTick } from './life';
 import { market, record } from './market';
@@ -99,7 +100,7 @@ export function tickMut(s: GameState, away = false): void {
     const firms = p.companies.length ? companiesTick(s, p) : 0;
     if (R.manage.on && !p.bot) manageTick(s, p);
     // En absence, les bots tournent au ralenti : on retrouve la course à peu près où on l'a laissée.
-    const rent = R.homes.on && !p.bot ? estateTick(s, p) : 0;
+    const rent = p.bot ? 0 : estateIncome(s, p) / R.time.dayTicks;
     const income = rent + (shopIncome(s, p) * (away && p.bot ? R.bots.awayRate : 1)) / R.time.dayTicks;
     p.cash += income;
     p.stats.income += income;
@@ -138,7 +139,8 @@ export function tickMut(s: GameState, away = false): void {
   buzzTick(s);
   if (R.coin.crowd.on) crowdTick(s);
   coinTick(s);
-  if (R.events.queue && !s.players[HUMAN].bot) {
+  if (!s.players[HUMAN].bot) introTick(s);
+  if (R.events.queue && !s.players[HUMAN].bot && !s.intro) {
     eventsTick(s);
     missionsTick(s);
     lifeTick(s);

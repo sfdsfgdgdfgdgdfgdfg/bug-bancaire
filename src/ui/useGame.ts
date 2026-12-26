@@ -138,6 +138,7 @@ export function useGame() {
     link.current = joined;
     setRoom(joined);
     const g = newGame({
+      intro: mode === 'infini',
       seed: seed?.trim().toUpperCase() || randomSeed(), mode, ...(joined ? { playerName: joined.name } : {}),
       start: { weekday: (now.getDay() + 6) % 7, hour: now.getHours(), minute: now.getMinutes() },
     });
@@ -171,6 +172,7 @@ export function useGame() {
     commit(null);
   }, [commit, store]);
 
+  const closeAbsence = useCallback(() => setAbsence(null), []);
   const view = useMemo(() => (game ? atSecond(game, second) : null), [game, second]);
-  return { game: view, room, second, slots, paused, setPaused, speed, setSpeed, toast, act, quiet, notify, start, resume, home, absence, closeAbsence: () => setAbsence(null), badges };
+  return { game: view, room, second, slots, paused, setPaused, speed, setSpeed, toast, act, quiet, notify, start, resume, home, absence, closeAbsence, badges };
 }

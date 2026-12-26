@@ -1,9 +1,8 @@
 import { rules } from '../config/balance';
-import { cryptoSpec, eventContent, firmTodo, fullSets, homeKind, HUMAN, ITEMS, jobTired, JOBS, levelInfo, PERKS, rulesOf, SETS, topTier, type Action, type GameState, type Outcome } from '../engine';
+import { cryptoSpec, eventContent, firmTodo, fullSets, HUMAN, ITEMS, jobTired, JOBS, levelInfo, nextGoal, nextProperty, PERKS, rulesOf, SETS, topTier, type Action, type GameState, type Outcome } from '../engine';
 import { TIERS, type Session } from './Arcade';
 import { AdOffer } from './Ads';
 import { shopTasks } from './Empire';
-import { homeTodo } from './Estate';
 import { Face } from './Face';
 import { euros, percent, span } from './format';
 import { JobIcon } from './icons';
@@ -12,7 +11,7 @@ import { Street } from './Street';
 import { missionName, missionPrize } from './Todo';
 
 /** Où mène une ligne de la liste « À faire ». */
-export interface Go { shop: (id: string) => void; firm: (id: number) => void; friends: () => void; home: (id: number) => void; vault: () => void; market: (crypto: string) => void; event: (key: number | string) => void; jobs: () => void; calm: () => void }
+export interface Go { shop: (id: string) => void; firm: (id: number) => void; friends: () => void; homes: () => void; vault: () => void; market: (crypto: string) => void; event: (key: number | string) => void; jobs: () => void; calm: () => void }
 interface Item { key: string; text: string; sub?: string; label: string; run: () => void; off?: boolean }
 
 /** Tout ce qui attend une décision, du plus pressé au moins pressé. */
@@ -35,10 +34,11 @@ export function todoList(game: GameState, act: (a: Action) => boolean, go: Go, i
   const low = tasks.filter((t) => t.kind === 'stock');
   if (low.length) items.push({ key: 'stock', text: low.length > 1 ? `${low.length} stocks presque vides` : `Stock presque vide : ${name(low[0].id).toLowerCase()}`, label: 'Remplir', run: () => act({ type: 'restock' }) });
   for (const f of me.companies) { const todo = firmTodo(game, f); if (todo) items.push({ key: `f${f.id}`, text: f.name, sub: todo, label: 'Voir', run: () => go.firm(f.id) }); }
-  for (const h of me.homes) { const todo = homeTodo(h); if (todo) items.push({ key: `h${h.id}`, text: homeKind(h.kind).name, sub: todo, label: 'Voir', run: () => go.home(h.id) }); }
   const wrong = tasks.filter((t) => t.kind === 'prix');
   if (wrong.length) items.push({ key: 'prix', text: wrong.length > 1 ? `${wrong.length} prix à revoir` : `Prix à revoir : ${name(wrong[0].id).toLowerCase()}`, label: 'Voir', run: () => go.shop(wrong[0].id) });
-  if (game.flash) items.push({ key: 'flash', text: `${cryptoSpec(game, game.flash.crypto).name} devrait ${game.flash.up ? 'grimper' : 'chuter'}`, sub: `Vrai deux fois sur trois, encore ${time(game.flash.until - game.t)}`, label: 'Voir', run: () => go.market(game.flash!.crypto) });
+  if (game.flash && game.open.includes('marche')) items.push({ key: 'flash', text: `${cryptoSpec(game, game.flash.crypto).name} devrait ${game.flash.up ? 'grimper' : 'chuter'}`, sub: `Vrai deux fois sur trois, encore ${time(game.flash.until - game.t)}`, label: 'Voir', run: () => go.market(game.flash!.crypto) });
+  const home = game.open.includes('biens') ? nextProperty(me) : null;
+  if (home && me.cash >= home.price) items.push({ key: 'bien', text: `Tu peux acheter : ${home.name.toLowerCase()}`, sub: `${euros(home.price)}, une seule fois`, label: 'Voir', run: go.homes });
   if (!me.sites.length && !me.works.length) items.push({ key: 'debut', text: 'Ouvre ta première boutique', sub: 'Elle rapporte chaque jour et te donne un coffre', label: 'Voir', run: () => go.shop('') });
   return items;
 }
@@ -50,10 +50,19 @@ export function Quarter({ game, act, quiet, say, frozen, paused, play, go, incom
   const { level } = levelInfo(game, me);
   const duel = game.duel;
   const items = todoList(game, act, go, incoming);
+  const goal = nextGoal(game);
   const shown = all ? items : items.slice(0, 4);
   return (
     <>
       <Street game={game} quiet={quiet} say={say} paused={paused || frozen} casino={() => play({ kind: 'casino' })} />
+      {goal && (
+        <section className="goal">
+          <small>Prochain objectif</small>
+          <h2>{goal.title}</h2>
+          <div className="gauge"><i style={{ width: `${Math.min(100, (goal.have / goal.need) * 100)}%` }} /></div>
+          <p className="quiet">{goal.money ? `${euros(goal.have)} sur ${euros(goal.need)}` : `${goal.have} sur ${goal.need}`}</p>
+        </section>
+      )}
       {game.offer.length > 0 && (
         <section className="perks">
           <h2>Niveau {level}, choisis un atout</h2>

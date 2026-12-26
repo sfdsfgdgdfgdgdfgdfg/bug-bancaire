@@ -75,14 +75,11 @@ export interface Company {
   growth: { startsAt: number; endsAt: number } | null; listed: boolean; invested: number;
   rate: number; paid: number; news: { text: string; good: boolean } | null; d: object;
 }
-/** `pay` : loyer accepté, en part du loyer normal. `wear` : vitesse d'usure. */
-export interface Tenant { name: string; pay: number; wear: number; length: number; until: number }
-export interface HomeOffer { kind: string; street: string; cond: number; rate: number; up: Record<string, number> }
-/** Un bien du joueur. `cond` : état de 0 à 100. `up` : niveau de chaque amélioration. */
-export interface Home {
-  id: number; kind: string; street: string; cond: number; up: Record<string, number>; paid: number;
-  work: { what: string; startsAt: number; endsAt: number } | null; tenant: Tenant | null; candidates: Tenant[]; fixedAt: number;
-}
+/** Rubriques qui s'ouvrent peu à peu en Carrière. */
+export type Place = 'marche' | 'societes' | 'biens';
+export type IntroStep = 'virement' | 'passants' | 'distributeur' | 'chantier' | 'bug' | 'suspicion' | 'avocat' | 'rival';
+/** À montrer une fois : une rubrique ouverte, ou l'argent rendu des anciens biens. */
+export type News = { kind: 'open'; what: Place } | { kind: 'immo'; euros: number; count: number };
 
 /** Gestion d'un type de boutique. `price` : 0 bas, 1 normal, 2 haut. */
 export interface ShopState { stock: number; price: 0 | 1 | 2; broken: boolean }
@@ -130,9 +127,8 @@ export interface Player {
   crypto: Record<string, Position>;
   tokens: Record<number, Position>;
   companies: Company[];
-  homes: Home[];
-  /** Un gérant reloue tout seul, contre une part des loyers. */
-  agent: boolean;
+  /** Biens achetés, et leurs améliorations installées. */
+  estate: Record<string, string[]>;
   /** Revenus déjà soumis à l'impôt. */
   taxed: number;
   shops: Partial<Record<BusinessId, ShopState>>;
@@ -166,6 +162,8 @@ export interface Bug {
   startsAt: number;
   endsAt: number;
   business: BusinessId;
+  /** Part du prix à payer, si elle diffère de la remise habituelle. */
+  rate?: number;
   /** Partenaire d'échange de soldes pour chaque participant. */
   swapWith: number[];
   exploitedBy: number[];
@@ -199,13 +197,14 @@ export interface GameState {
   control: Control | null;
   bank: { percent: number; spent: number; boughtAt: number };
   nextCompanyId: number;
-  nextHomeId: number;
+  /** Début guidé en cours, ou null. */
+  intro: { step: IntroStep; count: number } | null;
+  open: Place[];
+  news: News[];
   /** Pubs regardées : moments du dernier jour, et dernière fois pour chaque bonus. */
   ads: { seen: number[]; last: Partial<Record<AdPlace, number>> };
   /** Impôts : prochain avis, avis à payer, reste dû, dernier paiement. */
   tax: { nextAt: number; bill: { amount: number; due: number } | null; debt: number; last: { paid: number; text: string } | null };
-  /** Vitrine de l'agence immobilière. */
-  agency: { offers: HomeOffer[]; until: number };
   /** Compteurs remis à zéro à minuit. */
   today: { jobs: number; tips: number; missions: number };
   /** Dernier passage de l'avocat. Absent tant qu'on ne l'a pas appelé. */
@@ -245,8 +244,10 @@ export type Action =
   | { type: 'firm'; company: number; act: string; a?: number; b?: number }
   | { type: 'grow' | 'list' | 'sellCompany'; company: number }
   | { type: 'buyBank' }
-  /** `id` : bien, ou place dans la vitrine pour un achat. `what` : travaux, candidat ou note du mini-jeu. */
-  | { type: 'home'; act: 'buy' | 'rent' | 'work' | 'fix' | 'sell' | 'agent'; id: number; what?: string }
+  /** Sans `upgrade`, achète le bien. */
+  | { type: 'property'; id: string; upgrade?: string }
+  | { type: 'intro'; did: 'virement' | 'passant' | 'distributeur' | 'chantier' | 'jauge' | 'reponse' | 'passer' }
+  | { type: 'news' }
   | { type: 'tax'; fraud: boolean }
   | { type: 'ad'; place: AdPlace; company?: number; /** Gains de l'absence, pour ce bonus seulement. */ gained?: number }
   /** Résultat d'un défi entre amis. */

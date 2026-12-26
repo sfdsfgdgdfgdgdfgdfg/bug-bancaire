@@ -1,84 +1,84 @@
 import { describe, expect, it } from 'vitest';
 import { BALANCES } from '../src/config/balance';
-import { advance, applyAction, HOME_KINDS, homeIncome, homeRent, homeSale, homeUpgrades, homeUpgradePrice, homeWorth, newGame, offerPrice, taxOn, tick, worth, type Action, type GameState } from '../src/engine';
+import { advance, applyAction, dailyIncome, estateCount, estateIncome, newGame, PROPERTIES, propertyIncome, propertyUpgradePrice, taxOn, tick, unlocked, worth, type Action, type GameState } from '../src/engine';
 
-const HOUR = 360;
 const me = (s: GameState) => s.players[0];
 const act = (s: GameState, a: Action) => { const r = applyAction(s, 0, a); if (!r.outcome.ok) throw new Error(r.outcome.message); return r.state; };
 const refused = (s: GameState, a: Action) => !applyAction(s, 0, a).outcome.ok;
 const rich = (cash = 1e9) => { const s = newGame({ seed: 'biens', mode: 'infini', start: { weekday: 1, hour: 9, minute: 0 } }); s.players[0].cash = cash; return tick(s); };
-const owner = (kind = 'maison') => { const s = rich(); s.agency.offers[0] = { kind, street: 'rue Haute', cond: 60, rate: 1, up: {} }; return act(s, { type: 'home', act: 'buy', id: 0 }); };
 
 describe('immobilier', () => {
-  it('l’agence propose trois biens différents, renouvelés, et adaptés à la bourse', () => {
-    const s = rich(3000);
-    expect(new Set(s.agency.offers.map((o) => o.kind)).size).toBe(3);
-    expect(s.agency.offers.some((o) => offerPrice(s, o) < 5000)).toBe(true);
-    expect(advance(s, 300).agency.until).toBeGreaterThan(s.agency.until);
+  it('vingt biens fixes, du moins cher au plus cher, à écarts réguliers', () => {
+    expect(PROPERTIES).toHaveLength(20);
+    expect([PROPERTIES[0].price, PROPERTIES[19].price]).toEqual([800, 10e9]);
+    PROPERTIES.forEach((x, i) => {
+      expect(x.upgrades.length).toBeGreaterThanOrEqual(4);
+      expect(x.upgrades.length).toBeLessThanOrEqual(6);
+      if (!i) return;
+      expect(x.price / PROPERTIES[i - 1].price).toBeGreaterThan(2);
+      expect(x.price / PROPERTIES[i - 1].price).toBeLessThan(2.7);
+      expect(x.income).toBeGreaterThan(PROPERTIES[i - 1].income);
+    });
   });
-  it('acheter puis revendre aussitôt fait toujours perdre un peu', () => {
-    for (let i = 0; i < 20; i++) {
-      const s = advance(rich(), 1 + i * 240);
-      const r = act(s, { type: 'home', act: 'buy', id: i % 3 });
-      const h = me(r).homes[0];
-      expect(homeSale(r, h)).toBeLessThan(h.paid);
+  it('un bien ne s’achète qu’une fois', () => {
+    const s = act(rich(5000), { type: 'property', id: 'garage' });
+    expect(me(s).cash).toBeCloseTo(me(rich(5000)).cash - 800);
+    expect(refused(s, { type: 'property', id: 'garage' })).toBe(true);
+    expect(refused(s, { type: 'property', id: 'villa' })).toBe(true);
+    for (const id of ['', 'nimporte', 'constructor', '__proto__']) expect(refused(rich(), { type: 'property', id })).toBe(true);
+  });
+  it('chaque amélioration ne s’installe qu’une fois ; ensemble elles coûtent le prix du bien et doublent son revenu', () => {
+    for (const x of PROPERTIES) {
+      let s = rich(1e12);
+      const [first] = x.upgrades[0];
+      expect(refused(s, { type: 'property', id: x.id, upgrade: first })).toBe(true);
+      s = act(s, { type: 'property', id: x.id });
+      let cost = 0;
+      for (const [u] of x.upgrades) {
+        const before = estateIncome(s, me(s));
+        s = act(s, { type: 'property', id: x.id, upgrade: u });
+        cost += propertyUpgradePrice(x, u);
+        expect(estateIncome(s, me(s)), `${x.id} ${u}`).toBeGreaterThan(before);
+        expect(refused(s, { type: 'property', id: x.id, upgrade: u })).toBe(true);
+      }
+      expect(estateIncome(s, me(s))).toBeCloseTo(2 * x.income, 4);
+      expect(Math.abs(cost - x.price)).toBeLessThan(5);
+      expect(refused(s, { type: 'property', id: x.id, upgrade: 'inconnue' })).toBe(true);
     }
   });
-  it('chaque amélioration de chaque bien augmente loyer et valeur, sans se rembourser à la revente', () => {
-    for (const k of HOME_KINDS) for (const u of homeUpgrades({ kind: k.id })) {
-      let s = owner(k.id);
-      const before = me(s).homes[0]; const at = s.t;
-      const price = homeUpgradePrice(before, u.id);
-      s = act(s, { type: 'home', act: 'work', id: 1, what: u.id });
-      expect(refused(s, { type: 'home', act: 'work', id: 1, what: u.id })).toBe(true);
-      s = advance(s, s.t + 400);
-      const h = me(s).homes[0];
-      expect(h.up[u.id]).toBe(1);
-      expect(homeRent(s, h)).toBeGreaterThan(homeRent(s, before));
-      const gain = homeWorth(s, h, at) - homeWorth(s, before, at);
-      expect(gain).toBeGreaterThan(0);
-      expect(gain).toBeLessThan(price);
-    }
+  it('rapporte en continu, même jeu fermé, et paie l’impôt', () => {
+    const base = rich(1e6);
+    const s = act(base, { type: 'property', id: 'villa' });
+    const away = advance(s, s.t + 1000);
+    const without = advance(base, s.t + 1000);
+    expect(me(away).stats.income - me(without).stats.income).toBeCloseTo((6500 * 1000) / 360, 0);
+    expect(dailyIncome(s, me(s)) - dailyIncome(base, me(base))).toBeCloseTo(6500);
   });
-  it('un bien vide ne rapporte rien, loué il paie, puis le bail finit', () => {
-    let s = owner();
-    expect(homeIncome(s, me(s), me(s).homes[0])).toBe(0);
-    s = act(s, { type: 'home', act: 'rent', id: 1, what: '1' });
-    const h = me(s).homes[0];
-    expect(homeIncome(s, me(s), h)).toBeGreaterThan(homeRent(s, h));
-    expect(refused(s, { type: 'home', act: 'rent', id: 1, what: '0' })).toBe(true);
-    s = advance(s, s.t + 9 * HOUR);
-    expect(me(s).homes[0].tenant).toBeNull();
-    expect(me(s).homes[0].candidates).toHaveLength(2);
-    expect(me(s).homes[0].cond).toBeLessThan(60);
+  it('la banque n’y touche pas ; le patrimoine en compte la moitié', () => {
+    const base = rich(1e6);
+    const s = act(base, { type: 'property', id: 'villa' });
+    expect(worth(s, me(s))).toBeCloseTo(worth(base, me(base)) - 165000);
+    expect(estateCount(me(advance(s, s.control!.nextAt + 2)))).toBe(1);
   });
-  it('le gérant reloue tout seul contre une part', () => {
-    let s = act(owner(), { type: 'home', act: 'agent', id: 0 });
-    s = advance(s, s.t + 24 * HOUR);
-    const h = me(s).homes[0];
-    expect(h.tenant).not.toBeNull();
-    expect(homeIncome(s, me(s), h)).toBeCloseTo(homeRent(s, h) * h.tenant!.pay * 0.85);
+  it('en Semaine, un bien se rembourse avant la fin', () => {
+    const s = newGame({ seed: 'b', mode: 'semaine' });
+    expect(PROPERTIES[0].price / propertyIncome(s, PROPERTIES[0])).toBeLessThan(4);
   });
-  it('remise en état, bricolage, et contrôle de la banque sans effet sur les biens', () => {
-    let s = owner();
-    const fixed = act(s, { type: 'home', act: 'fix', id: 1, what: '80' });
-    expect(me(fixed).homes[0].cond).toBe(80);
-    expect(refused(fixed, { type: 'home', act: 'fix', id: 1, what: '80' })).toBe(true);
-    s = advance(act(s, { type: 'home', act: 'work', id: 1, what: 'etat' }), s.t + 200);
-    expect(me(s).homes[0].cond).toBe(100);
-    expect(worth(s, me(s))).toBeGreaterThan(me(s).cash);
-    const n = me(s).homes.length;
-    s = advance(s, s.control!.nextAt + 1);
-    expect(me(s).homes).toHaveLength(n);
+  it('fermé en partie rapide, et tant que la rubrique n’est pas ouverte', () => {
+    const r = newGame({ seed: 'r' }); me(r).cash = 1e5;
+    expect(refused(r, { type: 'property', id: 'garage' })).toBe(true);
+    const s = rich(); s.open = ['marche'];
+    expect(refused(s, { type: 'property', id: 'garage' })).toBe(true);
   });
-  it('ordres absurdes refusés, dix biens au plus, rien en partie rapide', () => {
-    const s = owner();
-    for (const a of ['buy', 'rent', 'work', 'fix', 'sell'] as const) expect(refused(s, { type: 'home', act: a, id: 99, what: 'x' })).toBe(true);
-    expect(refused(s, { type: 'home', act: 'work', id: 1, what: 'piscine' })).toBe(true);
-    const full = structuredClone(s);
-    me(full).homes = Array.from({ length: 10 }, (_, i) => ({ ...me(s).homes[0], id: i + 1 }));
-    expect(refused(full, { type: 'home', act: 'buy', id: 0 })).toBe(true);
-    expect(refused(newGame({ seed: 'r' }), { type: 'home', act: 'buy', id: 0 })).toBe(true);
+  it('succès : premier bien, bien complet, dix, puis vingt', () => {
+    let s = rich(1e12);
+    s = act(s, { type: 'property', id: 'garage' });
+    expect(unlocked(s)).toContain('proprio');
+    expect(unlocked(s)).not.toContain('renove');
+    for (const [u] of PROPERTIES[0].upgrades) s = act(s, { type: 'property', id: 'garage', upgrade: u });
+    expect(unlocked(s)).toContain('renove');
+    for (const x of PROPERTIES.slice(1)) s = act(s, { type: 'property', id: x.id });
+    expect(unlocked(s)).toEqual(expect.arrayContaining(['dix-biens', 'vingt-biens']));
   });
 });
 

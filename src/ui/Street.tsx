@@ -71,10 +71,10 @@ const Hall = () => (
 
 let uid = 1;
 
-interface Props { game: GameState; quiet: (a: Action) => Outcome | null; say: (text: string) => void; paused: boolean; casino: () => void }
+interface Props { game: GameState; quiet: (a: Action) => Outcome | null; say: (text: string) => void; paused: boolean; casino: () => void; /** Début guidé : passants faciles, un seul terrain, pas de casino. */ guide?: { tap: (x: number, y: number) => void; build?: { price: string; run: () => void }; share?: number; hint: boolean } }
 
 /** La rue du joueur : ses business, ses chantiers et des passants à attraper. Toujours en mouvement. */
-export function Street({ game, quiet, say, paused, casino }: Props) {
+export function Street({ game, quiet, say, paused, casino, guide }: Props) {
   const me = game.players[HUMAN];
   const box = useRef<HTMLDivElement>(null);
   const [walkers, setWalkers] = useState<Walker[]>([]);
@@ -91,7 +91,7 @@ export function Street({ game, quiet, say, paused, casino }: Props) {
   // Au plus 14 façades : les mieux équipées d'abord.
   const sites = me.sites.map((x, i) => ({ ...x, i })).sort((a, b) => b.level - a.level || a.i - b.i).slice(0, 14).sort((a, b) => a.i - b.i);
   const works = me.works.filter((w) => w.site === null);
-  const lots = Math.max(2, sites.length + works.length + 1);
+  const lots = guide ? Math.max(1, sites.length + works.length) : Math.max(2, sites.length + works.length + 1);
   const width = (lots + 1) * LOT + 34;
   const hour = clock(game, game.t).hour;
   const sky = hour < 7 || hour >= 21 ? 'nuit' : hour < 9 ? 'aube' : hour >= 18 ? 'soir' : 'jour';
@@ -116,7 +116,7 @@ export function Street({ game, quiet, say, paused, casino }: Props) {
     if (now.current > next.current && list.length < 9) {
       next.current = now.current + 0.5 + Math.random() * 0.8;
       const r = Math.random();
-      const kind: Kind = r < 0.6 ? 'client' : r < 0.72 ? 'presse' : r < 0.8 ? 'vip' : r < 0.88 ? 'voleur' : r < 0.96 ? 'agent' : 'rival';
+      const kind: Kind = guide ? 'client' : r < 0.6 ? 'client' : r < 0.72 ? 'presse' : r < 0.8 ? 'vip' : r < 0.88 ? 'voleur' : r < 0.96 ? 'agent' : 'rival';
       const dir = Math.random() < 0.5 ? 1 : -1;
       const speed = (kind === 'presse' || kind === 'voleur' ? 105 : kind === 'vip' ? 70 : 34 + Math.random() * 26);
       const bots = game.players.filter((p) => p.bot);
@@ -143,10 +143,11 @@ export function Street({ game, quiet, say, paused, casino }: Props) {
     setPops((x) => [...x.slice(-7), p]);
     setTimeout(() => setPops((x) => x.filter((y) => y.id !== p.id)), 1100);
   };
-  const tap = (w: Walker) => {
-    if (!live.current.includes(w)) return;
+  const tap = (w: Walker, at?: { clientX: number; clientY: number }) => {
+    if (!live.current.includes(w) || (guide && !guide.hint)) return;
     live.current = live.current.filter((x) => x !== w);
     setWalkers(live.current);
+    if (guide) { const b = nodes.current.get(w.id)?.getBoundingClientRect(); guide.tap(at?.clientX || (b?.left ?? 0) + 20, at?.clientY || (b?.top ?? 0) + 20); return; }
     if (w.kind === 'agent') { setCombo(1); lastTap.current = -9; pop(w, 'Papiers !', true); return; }
     if (w.kind === 'rival') { say(`${game.players[w.rival].name} : « ${TAUNTS[roll(TAUNTS.length)]} »`); }
     const units = (w.kind === 'presse' ? 3 : w.kind === 'voleur' ? 4 : w.kind === 'vip' ? 5 : w.kind === 'rival' ? 2 : 1) * Math.min(3, 1 + Math.floor((combo - 1) / 5));
@@ -160,21 +161,21 @@ export function Street({ game, quiet, say, paused, casino }: Props) {
 
   const label: Record<Kind, string> = { client: 'Client', presse: 'Client pressé', vip: 'Client important', voleur: 'Voleur', agent: 'Inspecteur, à éviter', rival: 'Rival' };
   return (
-    <div className={`street ${sky}`}>
+    <div className={`street ${sky} ${guide ? 'guide' : ''}`}>
       <div className="strip" ref={box}>
         <div className="world" style={{ width: `max(100%, ${width}px)` }}>
           <div className="hills" aria-hidden="true" />
           <div className="row">
             {/* Toujours en tête : les constructions ne doivent pas le pousser hors de l’écran. */}
-            <button className="lot hall" onClick={casino} aria-label="Entrer au casino"><Hall /></button>
+            {!guide && <button className="lot hall" onClick={casino} aria-label="Entrer au casino"><Hall /></button>}
             {sites.map((x) => <div key={x.i} className="lot"><Facade id={x.id} level={x.level} /></div>)}
-            {works.map((w, i) => <div key={`w${i}`} className="lot"><Site share={(game.t - w.startsAt) / Math.max(1, w.endsAt - w.startsAt)} /></div>)}
-            {Array.from({ length: lots - sites.length - works.length }, (_, i) => <div key={`v${i}`} className="lot vide"><span>À construire</span></div>)}
+            {works.map((w, i) => <div key={`w${i}`} className="lot"><Site share={guide?.share ?? (game.t - w.startsAt) / Math.max(1, w.endsAt - w.startsAt)} /></div>)}
+            {guide?.build ? <button className="lot vide build" onClick={guide.build.run}><span>Distributeur<b>{guide.build.price}</b></span></button> : Array.from({ length: lots - sites.length - works.length }, (_, i) => <div key={`v${i}`} className="lot vide"><span>À construire</span></div>)}
           </div>
           <div className="walk" aria-hidden="true" />
           {walkers.map((w) => (
-            <button key={w.id} ref={(n) => { if (n) nodes.current.set(w.id, n); else nodes.current.delete(w.id); }} className={`walker r${w.row} ${w.kind}`} style={{ transform: `translateX(${w.x}px)` }}
-              onPointerDown={() => tap(w)} onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && tap(w)} aria-label={label[w.kind]}>
+            <button key={w.id} ref={(n) => { if (n) nodes.current.set(w.id, n); else nodes.current.delete(w.id); }} className={`walker r${w.row} ${w.kind} ${guide?.hint ? 'hint' : ''}`} style={{ transform: `translateX(${w.x}px)` }}
+              onPointerDown={(e) => tap(w, e)} onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && tap(w)} aria-label={label[w.kind]}>
               {w.line && <q>{w.line}</q>}
               {w.kind === 'rival' && <span className="tag"><Face id={w.rival} /></span>}
               <Person w={w} />

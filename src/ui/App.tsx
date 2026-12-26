@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { rules, type Mode } from '../config/balance';
-import { ACHIEVEMENTS, activeBug, clock, coinsValue, cryptoValue, dailyIncome, eventContent, HUMAN, isFrozen } from '../engine';
+import { ACHIEVEMENTS, activeBug, clock, coinsValue, cryptoValue, dailyIncome, eventContent, HUMAN, isFrozen, type Place } from '../engine';
 import { Arcade, type Session } from './Arcade';
 import { AbsenceSummary } from './Absence';
 import { AdContext, AdOffer, AdPlayer, type AdRequest } from './Ads';
@@ -11,7 +11,9 @@ import { Calm } from './Calm';
 import { Companies, FirmPage, firmTasks } from './Companies';
 import { Coffre, Shops, shopTasks } from './Empire';
 import { End } from './End';
-import { Estate, HomePage, homeTodo } from './Estate';
+import { Estate, PropertyPage } from './Estate';
+import { Intro } from './Intro';
+import { Party } from './Party';
 import { Taxes } from './Taxes';
 import { FeedList } from './Feed';
 import { FriendsTab, invited, Invite, Pick, Podium } from './Friends';
@@ -41,7 +43,7 @@ export function App() {
   const [part, setPart] = useState<Part>('boutiques');
   const [mine, setMine] = useState<'missions' | 'amis' | 'classement'>('missions');
   const [firm, setFirm] = useState<number | null>(null);
-  const [placeId, setPlaceId] = useState<number | null>(null);
+  const [placeId, setPlaceId] = useState<string | null>(null);
   const [shop, setShop] = useState('');
   const [event, setEvent] = useState<number | string | null>(null);
   const [all, setAll] = useState(false);
@@ -65,18 +67,21 @@ export function App() {
 
   const begin = (mode: Mode, seed?: string, joined?: RoomLink) => {
     const real = rules({ mode }).realTime;
-    setTab(real ? 'rue' : 'marche'); setPart('boutiques'); setFirm(null); setPlaceId(null); setShop(''); setEvent(null); setAll(false); setMine('missions'); setSheet(null); setSession(null); setMarket('cryptos'); setPick(''); setTuto(!tutorialSeen(real)); setFocus(''); setIgnored('');
+    setTab(real ? 'rue' : 'marche'); setPart('boutiques'); setFirm(null); setPlaceId(null); setShop(''); setEvent(null); setAll(false); setMine('missions'); setSheet(null); setSession(null); setMarket('cryptos'); setPick(''); setTuto(mode !== 'infini' && !tutorialSeen(real)); setFocus(''); setIgnored('');
     setChoice(null);
     start(mode, seed, joined);
   };
   const badgeSheet = sheet === 'succes' && <Sheet title="Succès" onClose={() => setSheet(null)}><Badges got={badges} /></Sheet>;
   const back = (m: Mode, friends = false) => { setTuto(false); setTab(rules({ mode: m }).realTime ? 'rue' : 'marche'); setSession(null); setFirm(null); setPlaceId(null); setShop(''); setEvent(null); setPart('boutiques'); setChoice(null); resume(m, friends); };
+  // Fermé pendant le début, le jeu reprend à la même étape : pas de résumé d'absence à ce moment-là.
+  const guided = !!game?.intro;
+  useEffect(() => { if (guided && absence) closeAbsence(); }, [guided, absence, closeAbsence]);
   if (!game) return (
     <div className="app">
       {choice ? <Pick key={choice.mode ?? 'code'} mode={choice.mode} code={code} solo={!!choice.mode && !!slots[choice.mode].solo} friends={choice.mode ? slots[choice.mode].friends?.room ?? null : null}
         onSolo={() => (slots[choice.mode!].solo ? back(choice.mode!) : begin(choice.mode!))} onResume={() => back(choice.mode!, true)}
         onLaunch={(x) => begin(x.mode, x.seed, x.room)} onKnown={(c) => { const m = MODES.find((k) => slots[k].friends?.room.code === c); if (m) back(m, true); return !!m; }} onClose={() => setChoice(null)} />
-        : <Home slots={slots} badges={badges} onPick={(mode) => setChoice({ mode })} onJoin={() => setChoice({ mode: null })} onBadges={() => setSheet('succes')} />}
+        : <Home slots={slots} badges={badges} onPlay={() => (slots.infini.solo ? back('infini') : begin('infini'))} onPick={(mode) => setChoice({ mode })} onJoin={() => setChoice({ mode: null })} onBadges={() => setSheet('succes')} />}
       {badgeSheet}
     </div>
   );
@@ -91,7 +96,7 @@ export function App() {
   // En temps réel, un bug dure des heures : il s'annonce par un bandeau et ne s'ouvre que si on le touche.
   const bugOpen = bugLeft && (long ? opened === bugKey : ignored !== bugKey);
   // Un bug de deux heures ne doit pas faire trembler l'écran deux heures : l'ignorer calme l'appli.
-  const glitch = long ? bugLeft && ignored !== bugKey : !!bug;
+  const glitch = game.intro ? game.intro.step === 'virement' || game.intro.step === 'bug' : long ? bugLeft && ignored !== bugKey : !!bug;
   const frozen = isFrozen(game, me);
   const now = clock(game, game.t);
   const left = game.total === null ? game.control!.nextAt - game.t : game.total - game.t;
@@ -103,25 +108,25 @@ export function App() {
   const shopAlerts = long ? shopTasks(game).length : 0;
   const firmAlerts = long ? firmTasks(game) : 0;
   const claims = game.missions.filter((m) => m.done && !m.claimed).length;
-  const homeAlerts = long ? me.homes.filter(homeTodo).length : 0;
-  const place = me.homes.find((h) => h.id === placeId);
   const friendAlerts = salon ? salon.incoming.length + salon.unread : 0;
-  const badge: Partial<Record<Tab, number>> = { rue: alerts, affaires: shopAlerts + firmAlerts + homeAlerts + Number(!!game.tax.bill), moi: claims + friendAlerts, classement: friendAlerts };
+  const badge: Partial<Record<Tab, number>> = { rue: alerts, affaires: shopAlerts + firmAlerts + Number(!!game.tax.bill), moi: claims + friendAlerts, classement: friendAlerts };
   const company = me.companies.find((c) => c.id === firm);
   const decision = game.events.find((e) => e.key === event);
   const go: Go = {
     shop: (id) => { setShop(id); setPart('boutiques'); setTab('affaires'); },
     firm: (id) => { setFirm(id); setPart('societes'); setTab('affaires'); },
-    home: (id) => { setPlaceId(id); setPart('biens'); setTab('affaires'); },
+    homes: () => { setPlaceId(null); setPart('biens'); setTab('affaires'); },
     vault: () => { setPart('coffre'); setTab('affaires'); },
     market: (id) => { setPick(id); setMarket('cryptos'); setTab('marche'); },
     event: setEvent,
     friends: () => { setMine('amis'); setTab('moi'); },
     jobs: () => setSheet('boulots'),
-    calm: () => setSheet('suspicion'),
+    calm: () => { if (!game.intro) setSheet('suspicion'); else if (game.intro.step === 'suspicion') quiet({ type: 'intro', did: 'jauge' }); },
   };
   const outside = me.cash + invested;
 
+  const news = game.news[0];
+  const visit = (x: Place) => { setFirm(null); setPlaceId(null); if (x === 'marche') setTab('marche'); else { setPart(x); setTab('affaires'); } };
   return (
     <AdContext.Provider value={{ game, watch: setAd }}>
     <div className={`app play ${glitch ? 'glitch' : ''} ${frozen ? 'frozen' : ''}`}>
@@ -132,7 +137,7 @@ export function App() {
         </div>
         <div className="state">
           <p><b>{game.total === null ? `Jour ${now.day + 1},` : now.dayName}</b> {now.label}</p>
-          <p className={`suspicion ${level} ${focus === 'suspicion' ? 'focus' : ''} ${long ? 'tap' : ''}`} onClick={long ? go.calm : undefined} onKeyDown={long ? (e) => { if (e.key === 'Enter') go.calm(); } : undefined} tabIndex={long ? 0 : undefined} role="meter" aria-label="Suspicion" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(me.suspicion)}>Suspicion {Math.round(me.suspicion)}{long && ' ›'}<i><i style={{ width: `${me.suspicion}%` }} /></i></p>
+          <p className={`suspicion ${level} ${focus === 'suspicion' || game.intro?.step === 'suspicion' ? 'focus' : ''} ${long ? 'tap' : ''}`} onClick={long ? go.calm : undefined} onKeyDown={long ? (e) => { if (e.key === 'Enter') go.calm(); } : undefined} tabIndex={long ? 0 : undefined} role="meter" aria-label="Suspicion" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(me.suspicion)}>Suspicion {Math.round(me.suspicion)}{long && ' ›'}<i><i style={{ width: `${me.suspicion}%` }} /></i></p>
           {game.total !== null && <p className={late ? 'down' : ''}>Fin dans {long ? span(left * R.tickSeconds) : timer(left)}</p>}
         </div>
         {!long && <div className="controls"><button onClick={() => setPaused(true)} aria-label={room ? 'Menu' : 'Pause'}><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 1v12M11 1v12" stroke="currentColor" strokeWidth="3.6" /></svg></button>{!room && <button onClick={() => setSpeed(speed === 1 ? 2 : 1)} aria-label={`Vitesse ${speed}, changer`}>×{speed}</button>}</div>}
@@ -140,12 +145,12 @@ export function App() {
 
       {frozen && <p className="ice" role="status">Compte gelé, encore {span((me.frozenUntil - game.t) * R.tickSeconds)}. Tes affaires continuent de tourner.</p>}
       {!frozen && late && game.total !== null && outside > 1 && <p className="hurry">Dernier jour. {euros(outside)} sont encore hors du coffre.</p>}
-      {long && bug && bugLeft && !bugOpen && <button className="reopen" onClick={() => setOpened(bugKey)}><b>Bug en cours : {bugText(game, bug).title}</b><span>Voir</span></button>}
+      {long && !game.intro && bug && bugLeft && !bugOpen && <button className="reopen" onClick={() => setOpened(bugKey)}><b>Bug en cours : {bugText(game, bug).title}</b><span>Voir</span></button>}
 
-      <main>
+      {game.intro ? <Intro game={game} act={act} quiet={quiet} say={notify} /> : <main>
         {tab === 'rue' && long && <Quarter game={game} act={act} quiet={quiet} say={notify} frozen={blocked} paused={paused || !!ad || !!session || !!sheet || !!absence || !!decision} play={setSession} go={go} incoming={salon?.incoming.length ?? 0} all={all} showAll={() => setAll(true)} />}
-        {tab === 'affaires' && (company && part === 'societes' ? <FirmPage key={company.id} game={game} act={act} frozen={blocked} play={setSession} c={company} back={() => setFirm(null)} /> : place && part === 'biens' ? <HomePage key={place.id} game={game} act={act} frozen={blocked} play={setSession} h={place} back={() => setPlaceId(null)} /> : <>
-          <Switch label="Affaires" value={part} set={(x) => { setPart(x); setFirm(null); setPlaceId(null); }} options={[['boutiques', 'Boutiques', shopAlerts], ['societes', 'Sociétés', firmAlerts], ['biens', 'Immobilier', homeAlerts], ['coffre', 'Argent', Number(!!game.tax.bill)]]} />
+        {tab === 'affaires' && (company && part === 'societes' ? <FirmPage key={company.id} game={game} act={act} frozen={blocked} play={setSession} c={company} back={() => setFirm(null)} /> : placeId && part === 'biens' ? <PropertyPage key={placeId} game={game} act={act} frozen={blocked} id={placeId} back={() => setPlaceId(null)} /> : <>
+          <Switch label="Affaires" value={part} set={(x) => { setPart(x); setFirm(null); setPlaceId(null); }} options={([['boutiques', 'Boutiques', shopAlerts], ['societes', 'Sociétés', firmAlerts], ['biens', 'Immobilier', 0], ['coffre', 'Argent', Number(!!game.tax.bill)]] as [Part, string, number][]).filter(([id]) => (id !== 'societes' && id !== 'biens') || game.open.includes(id))} />
           {part === 'boutiques' && <Shops key={shop} game={game} act={act} frozen={blocked} play={setSession} start={shop} />}
           {part === 'societes' && <Companies game={game} act={act} frozen={blocked} open={setFirm} />}
           {part === 'biens' && <Estate game={game} act={act} frozen={blocked} open={setPlaceId} />}
@@ -170,23 +175,23 @@ export function App() {
         </>}
         {salon && self && (tab === 'classement' || (tab === 'moi' && mine === 'amis')) && <FriendsTab game={game} room={salon} me={self} frozen={blocked} play={setSession} />}
         {(tab === 'classement' || (tab === 'moi' && mine === 'classement')) && <Ranking game={game} act={act} frozen={blocked} heist={long ? (target) => setSession({ kind: 'heist', target }) : undefined} />}
-      </main>
+      </main>}
 
       <div className="dock">
-        {toast && !session && <p key={toast.id} className={`toast ${toast.tone}`} role="status">{toast.text}</p>}
-        {bug && bugOpen && !frozen && !paused && !absence && !tuto ? <BugAlert key={bugKey} game={game} bug={bug} act={act} onIgnore={() => { setIgnored(bugKey); setOpened(''); }} />
+        {toast && !session && (!game.intro || toast.tone === 'bad') && <p key={toast.id} className={`toast ${toast.tone}`} role="status">{toast.text}</p>}
+        {bug && bugOpen && !game.intro && !frozen && !paused && !absence && !tuto ? <BugAlert key={bugKey} game={game} bug={bug} act={act} onIgnore={() => { setIgnored(bugKey); setOpened(''); }} />
           : tuto && <Tutorial long={long} paused={paused} setTab={setTab} onFocus={setFocus} onDone={endTuto} />}
       </div>
-      <nav aria-label="Rubriques">
-        {(long ? LONG_TABS : SHORT_TABS).map(([id, label]) => (
+      {!game.intro && <nav aria-label="Rubriques">
+        {(long ? LONG_TABS.filter(([id]) => id !== 'marche' || game.open.includes('marche')) : SHORT_TABS).map(([id, label]) => (
           <button key={id} aria-current={tab === id ? 'page' : undefined} className={focus === id ? 'focus' : ''} onClick={() => { setTab(id); setFirm(null); setPlaceId(null); }}>
             <TabIcon name={id} />{(badge[id] ?? 0) > 0 && <mark>{badge[id]}<span className="sr"> en attente</span></mark>}{label}
           </button>
         ))}
-      </nav>
+      </nav>}
 
       {sheet === 'fil' && <Sheet title="Fil d’actualité" onClose={() => setSheet(null)}><FeedList game={game} limit={80} /></Sheet>}
-      {absence && !paused && <Sheet title="Pendant ton absence" onClose={closeAbsence}><AbsenceSummary {...absence} offer={<AdOffer place="absence" gained={absence.after.players[HUMAN].stats.income - absence.before.players[HUMAN].stats.income} />} /><button className="primary" onClick={closeAbsence}>Continuer</button></Sheet>}
+      {absence && !paused && !game.intro && <Sheet title="Pendant ton absence" onClose={closeAbsence}><AbsenceSummary {...absence} offer={<AdOffer place="absence" gained={absence.after.players[HUMAN].stats.income - absence.before.players[HUMAN].stats.income} />} /><button className="primary" onClick={closeAbsence}>Continuer</button></Sheet>}
       {paused && (
         <Sheet title={long || room ? 'Menu' : 'Pause'} onClose={closeMenu}>
           {leaving ? <>
@@ -212,6 +217,7 @@ export function App() {
         <Arcade key={JSON.stringify(session)} game={game} session={session} onClose={() => setSession(null)}
           onResult={(score, tier) => session.kind === 'friend' ? session.finish(score) : quiet(session.kind === 'job' ? { type: 'job', job: session.job, score, tier } : session.kind === 'task' ? session.send(score) : session.kind === 'duel' ? { type: 'duel', score } : { type: 'rob', target: session.target, skill: score })?.message ?? ''} />
       )}
+      {news && !game.intro && tab !== 'moi' && !absence && !session && !ad && <Party key={`${news.kind}${news.kind === 'open' ? news.what : ''}`} news={news} close={() => act({ type: 'news' })} go={visit} />}
       {badgeSheet}
       {ad && <AdPlayer onDone={(watched) => { setAd(null); if (watched) act({ type: 'ad', ...ad }); }} />}
     </div>
