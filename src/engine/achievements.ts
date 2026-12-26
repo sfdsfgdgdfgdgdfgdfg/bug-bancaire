@@ -1,3 +1,4 @@
+import { homeUpgrades } from './estate';
 import { fullSets } from './items';
 import { levelOf } from './levels';
 import { countOf, ranking, worth } from './selectors';
@@ -65,6 +66,9 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: 'banque-10', name: 'Actionnaire', text: 'Posséder 10 % de la banque.', test: (s) => s.bank.percent >= 10 },
   { id: 'banque-50', name: 'Majorité', text: 'Posséder 50 % de la banque.', test: (s) => s.bank.percent >= 50 },
   { id: 'banque-100', name: 'Propriétaire de la banque', text: 'Racheter toute la banque.', test: (s) => s.bank.percent >= 100 },
+  { id: 'proprio', name: 'Propriétaire', text: 'Acheter un bien immobilier.', test: (_, p) => p.homes.length >= 1 },
+  { id: 'renove', name: 'Tout refait', text: 'Terminer toutes les améliorations d’un bien.', test: (_, p) => p.homes.some((h) => homeUpgrades(h).every((u) => (h.up[u.id] ?? 0) >= u.max)) },
+  { id: 'dix-biens', name: 'Rentier', text: 'Posséder 10 biens à la fois.', test: (_, p) => p.homes.length >= 10 },
   { id: 'gerant', name: 'Bon gérant', text: 'Régler 30 stocks ou pannes dans une partie.', test: (_, p) => (p.stats.managed ?? 0) >= 30 },
   { id: 'contrats', name: 'Sens des affaires', text: 'Réussir 10 opérations dans tes sociétés.', test: (_, p) => (p.stats.contracts ?? 0) >= 10 },
 ];

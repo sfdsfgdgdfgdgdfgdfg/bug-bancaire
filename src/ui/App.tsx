@@ -9,6 +9,8 @@ import { Casino } from './Casino';
 import { Companies, FirmPage, firmTasks } from './Companies';
 import { Coffre, Shops, shopTasks } from './Empire';
 import { End } from './End';
+import { Estate, HomePage, homeTodo } from './Estate';
+import { Taxes } from './Taxes';
 import { FeedList } from './Feed';
 import { euros, signed, span, timer } from './format';
 import { Home } from './Home';
@@ -25,7 +27,7 @@ import { useGame } from './useGame';
 const LONG_TABS = [['rue', 'Rue'], ['affaires', 'Affaires'], ['marche', 'Marché'], ['moi', 'Moi']] as const;
 const SHORT_TABS = [['marche', 'Marché'], ['coin', 'Mon coin'], ['empire', 'Boutiques'], ['classement', 'Rangs']] as const;
 export type Tab = (typeof LONG_TABS)[number][0] | (typeof SHORT_TABS)[number][0];
-export type Part = 'boutiques' | 'societes' | 'coffre';
+export type Part = 'boutiques' | 'societes' | 'biens' | 'coffre';
 
 export function App() {
   const { game, second, slots, paused, setPaused, speed, setSpeed, toast, act, quiet, notify, start, resume, home, absence, closeAbsence, badges } = useGame();
@@ -34,6 +36,7 @@ export function App() {
   const [part, setPart] = useState<Part>('boutiques');
   const [mine, setMine] = useState<'missions' | 'classement'>('missions');
   const [firm, setFirm] = useState<number | null>(null);
+  const [placeId, setPlaceId] = useState<number | null>(null);
   const [shop, setShop] = useState('');
   const [event, setEvent] = useState<number | string | null>(null);
   const [all, setAll] = useState(false);
@@ -48,18 +51,18 @@ export function App() {
   const long = !!game && rules(game).realTime;
   const endTuto = useCallback(() => { setTuto(false); setFocus(''); markTutorial(long); }, [long]);
   const closeMenu = useCallback(() => { setPaused(false); setLeaving(false); }, [setPaused]);
-  useEffect(() => { document.querySelector('main')?.scrollTo({ top: 0 }); }, [tab, part, firm, mine]);
+  useEffect(() => { document.querySelector('main')?.scrollTo({ top: 0 }); }, [tab, part, firm, placeId, mine]);
 
   const begin = (mode: Mode, seed?: string) => {
     const real = rules({ mode }).realTime;
-    setTab(real ? 'rue' : 'marche'); setPart('boutiques'); setFirm(null); setShop(''); setEvent(null); setAll(false); setMine('missions'); setSheet(null); setSession(null); setMarket('cryptos'); setPick(''); setTuto(!tutorialSeen(real)); setFocus(''); setIgnored('');
+    setTab(real ? 'rue' : 'marche'); setPart('boutiques'); setFirm(null); setPlaceId(null); setShop(''); setEvent(null); setAll(false); setMine('missions'); setSheet(null); setSession(null); setMarket('cryptos'); setPick(''); setTuto(!tutorialSeen(real)); setFocus(''); setIgnored('');
     start(mode, seed);
   };
   const badgeSheet = sheet === 'succes' && <Sheet title="Succès" onClose={() => setSheet(null)}><Badges got={badges} /></Sheet>;
   if (!game) return (
     <div className="app">
       <Home slots={slots} badges={badges} onStart={begin} onBadges={() => setSheet('succes')}
-        onResume={(m) => { setTuto(false); setTab(rules({ mode: m }).realTime ? 'rue' : 'marche'); setSession(null); setFirm(null); setShop(''); setEvent(null); setPart('boutiques'); resume(m); }} />
+        onResume={(m) => { setTuto(false); setTab(rules({ mode: m }).realTime ? 'rue' : 'marche'); setSession(null); setFirm(null); setPlaceId(null); setShop(''); setEvent(null); setPart('boutiques'); resume(m); }} />
       {badgeSheet}
     </div>
   );
@@ -85,12 +88,15 @@ export function App() {
   const shopAlerts = long ? shopTasks(game).length : 0;
   const firmAlerts = long ? firmTasks(game) : 0;
   const claims = game.missions.filter((m) => m.done && !m.claimed).length;
-  const badge: Partial<Record<Tab, number>> = { rue: alerts, affaires: shopAlerts + firmAlerts, moi: claims };
+  const homeAlerts = long ? me.homes.filter(homeTodo).length : 0;
+  const place = me.homes.find((h) => h.id === placeId);
+  const badge: Partial<Record<Tab, number>> = { rue: alerts, affaires: shopAlerts + firmAlerts + homeAlerts + Number(!!game.tax.bill), moi: claims };
   const company = me.companies.find((c) => c.id === firm);
   const decision = game.events.find((e) => e.key === event);
   const go: Go = {
     shop: (id) => { setShop(id); setPart('boutiques'); setTab('affaires'); },
     firm: (id) => { setFirm(id); setPart('societes'); setTab('affaires'); },
+    home: (id) => { setPlaceId(id); setPart('biens'); setTab('affaires'); },
     vault: () => { setPart('coffre'); setTab('affaires'); },
     market: (id) => { setPick(id); setMarket('cryptos'); setTab('marche'); },
     event: setEvent,
@@ -119,11 +125,12 @@ export function App() {
 
       <main>
         {tab === 'rue' && long && <Quarter game={game} act={act} quiet={quiet} say={notify} frozen={blocked} paused={paused || !!session || !!sheet || !!absence || !!decision} play={setSession} go={go} all={all} showAll={() => setAll(true)} />}
-        {tab === 'affaires' && (company && part === 'societes' ? <FirmPage key={company.id} game={game} act={act} frozen={blocked} play={setSession} c={company} back={() => setFirm(null)} /> : <>
-          <Switch label="Affaires" value={part} set={(x) => { setPart(x); setFirm(null); }} options={[['boutiques', 'Boutiques', shopAlerts], ['societes', 'Sociétés', firmAlerts], ['coffre', 'Coffre', 0]]} />
+        {tab === 'affaires' && (company && part === 'societes' ? <FirmPage key={company.id} game={game} act={act} frozen={blocked} play={setSession} c={company} back={() => setFirm(null)} /> : place && part === 'biens' ? <HomePage key={place.id} game={game} act={act} frozen={blocked} play={setSession} h={place} back={() => setPlaceId(null)} /> : <>
+          <Switch label="Affaires" value={part} set={(x) => { setPart(x); setFirm(null); setPlaceId(null); }} options={[['boutiques', 'Boutiques', shopAlerts], ['societes', 'Sociétés', firmAlerts], ['biens', 'Immobilier', homeAlerts], ['coffre', 'Argent', Number(!!game.tax.bill)]]} />
           {part === 'boutiques' && <Shops key={shop} game={game} act={act} frozen={blocked} play={setSession} start={shop} />}
           {part === 'societes' && <Companies game={game} act={act} frozen={blocked} open={setFirm} />}
-          {part === 'coffre' && <Coffre game={game} act={act} frozen={blocked} />}
+          {part === 'biens' && <Estate game={game} act={act} frozen={blocked} open={setPlaceId} />}
+          {part === 'coffre' && <><Coffre game={game} act={act} frozen={blocked} /><Taxes game={game} act={act} frozen={blocked} /></>}
         </>)}
         {tab === 'marche' && long && <Switch label="Marché" value={market} set={setMarket} options={[['cryptos', 'Cryptos', 0], ['coin', 'Mon coin', 0]]} />}
         {tab === 'marche' && !(long && market === 'coin') && <Market key={pick} game={game} act={act} frozen={blocked} start={pick} second={second} />}
@@ -152,7 +159,7 @@ export function App() {
       </div>
       <nav aria-label="Rubriques">
         {(long ? LONG_TABS : SHORT_TABS).map(([id, label]) => (
-          <button key={id} aria-current={tab === id ? 'page' : undefined} className={focus === id ? 'focus' : ''} onClick={() => { setTab(id); setFirm(null); }}>
+          <button key={id} aria-current={tab === id ? 'page' : undefined} className={focus === id ? 'focus' : ''} onClick={() => { setTab(id); setFirm(null); setPlaceId(null); }}>
             <TabIcon name={id} />{(badge[id] ?? 0) > 0 && <mark>{badge[id]}<span className="sr"> en attente</span></mark>}{label}
           </button>
         ))}

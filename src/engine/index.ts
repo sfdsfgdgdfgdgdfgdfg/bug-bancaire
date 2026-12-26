@@ -22,4 +22,6 @@ export { QUESTIONS, THEMES, WISHES } from './coinTalk';
 export { demandOf, priceFactor, repairPrice, restockPrice, shopBase, shopFactor, shopOf } from './manage';
 export { BREAKDOWNS } from './manageContent';
 export * from './sectors';
+export { fraudRisk, taxable, taxOn } from './tax';
+export { HOME_KINDS, HOME_UPGRADES, homeIncome, homeKind, homeMarket, homeRent, homeRepairPrice, homeSale, homesIncome, homeUpgradePrice, homeUpgrades, homeWorkTicks, homeWorth, offerPrice } from './estate';
 export { atSecond, secondsSeries } from './market';

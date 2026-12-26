@@ -3,6 +3,7 @@ import { newPool, poolPrice, quoteBuy, quoteSell } from './amm';
 import { companyAction } from './companies';
 import { casinoAction } from './casino';
 import { coinAction, launchPrice, postPower } from './coin';
+import { homeAction } from './estate';
 import { manageAction } from './manage';
 import { gainAudience } from './crowd';
 import { chance, say } from './chat';
@@ -10,6 +11,7 @@ import { resolveEvent } from './events';
 import { claimMission } from './missions';
 import { lifeAction, robOdds } from './life';
 import { rand } from './rng';
+import { taxAction } from './tax';
 import { activeBug, buildTicks, businessPrice, businessSpec, coinOf, cryptoOf, cryptoRoom, cryptoSpec, isFrozen, isUpgrading, levelFactor, perk, upgradePrice, upgradeTicks, vaultCapacity, vaultRoom, workSlots, wouldDump } from './selectors';
 import { cloneState, pushFeed } from './state';
 import type { Action, BusinessId, Coin, GameState, Outcome, Player, Tone, Work } from './types';
@@ -343,6 +345,16 @@ export function performMut(s: GameState, playerId: number, action: Action): Outc
       return yes(action.on ? 'Tes revenus iront droit au coffre.' : 'Tes revenus restent sur ton compte.', 'info');
     case 'found': case 'firm': case 'grow': case 'list': case 'sellCompany': case 'buyBank':
       return p.bot ? no('Réservé au joueur.') : companyAction(s, p, action);
+    case 'home':
+      return p.bot ? no('Réservé au joueur.') : homeAction(s, p, action);
+    case 'tax':
+      return p.bot || !rules(s).tax.on ? no('Pas dans cette partie.') : taxAction(s, p, action);
+    case 'friend': {
+      if (p.bot || !Number.isFinite(action.euros)) return no('Impossible.');
+      p.cash = Math.max(0, p.cash + action.euros);
+      if (action.won) { p.stats.duels++; p.xp += rules(s).life.xp.duel; } else if (action.won === false) p.stats.duelsLost++;
+      return yes(action.label, action.won === false ? 'bad' : action.won ? 'good' : 'info');
+    }
     case 'restock': case 'setPrice': case 'repair':
       return p.bot ? no('Réservé au joueur.') : manageAction(s, p, action);
     case 'live': case 'answer': case 'burn': case 'closeCoin':

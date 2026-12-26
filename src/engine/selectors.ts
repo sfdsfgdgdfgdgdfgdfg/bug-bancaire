@@ -1,6 +1,7 @@
 import { rules } from '../config/balance';
 import { quoteBuy, quoteSell } from './amm';
 import { companiesProfit } from './companies';
+import { homesIncome, homesWorth } from './estate';
 import { shopFactor } from './manage';
 import { DAY_NAMES } from './content';
 import { fullSets } from './items';
@@ -71,7 +72,7 @@ export function shopIncome(s: GameState, p: Player): number {
 }
 
 /** Revenus par jour, bénéfices des sociétés compris. Peut être négatif si elles perdent de l'argent. */
-export const dailyIncome = (s: GameState, p: Player) => shopIncome(s, p) + companiesProfit(s, p);
+export const dailyIncome = (s: GameState, p: Player) => shopIncome(s, p) + companiesProfit(s, p) + homesIncome(s, p);
 
 export const cryptoValue = (s: GameState, p: Player) =>
   s.cryptos.reduce((sum, c) => sum + (p.crypto[c.id]?.qty ?? 0) * c.price, 0);
@@ -100,7 +101,7 @@ export const quoteCoinSell = (coin: Coin, qty: number) => quoteSell(coin, qty);
 /** Patrimoine : la fortune, plus la moitié du prix des business et de leurs améliorations. Sert de score sans date de fin. */
 export const worth = (s: GameState, p: Player) => fortune(s, p) + 0.5 * p.sites.reduce(
   (sum, x) => sum + businessSpec(s, x.id).price * (1 + (rules(s).upgrade.cost * x.level * (x.level + 1)) / 2), 0)
-  + p.companies.reduce((sum, c) => sum + 0.5 * c.invested, 0) + (p.bot ? 0 : s.bank.spent);
+  + p.companies.reduce((sum, c) => sum + 0.5 * c.invested, 0) + homesWorth(s, p) + (p.bot ? 0 : s.bank.spent);
 
 /** Ce qui peut encore être placé dans une crypto. Infini quand il n'y a pas de plafond. */
 export function cryptoRoom(s: GameState, p: Player, id: string): number {

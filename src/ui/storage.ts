@@ -25,12 +25,23 @@ export const load = (mode: Mode): Save | null => safe(() => {
   if (x?.game?.version === 6) upgradeWaves(x.game);
   if (x?.game?.version === 7) upgradeClock(x.game);
   if (x?.game?.version === 8) upgradeSectors(x.game);
+  if (x?.game?.version === 9) upgradeHomes(x.game);
   return x && x.game?.version === STATE_VERSION && x.game.mode === mode ? x : null;
 }, null);
 
+/** Ajoute l'immobilier et les impôts : aucun bien, l'agence ouvre au battement suivant. */
+function upgradeHomes(g: GameState): void {
+  g.version = STATE_VERSION;
+  g.nextHomeId = 1;
+  g.agency = { offers: [], until: 0 };
+  for (const p of g.players) { p.homes = []; p.agent = false; p.taxed = p.stats.income; }
+  // Premier avis dans un jour, sur les revenus à venir seulement.
+  g.tax = { nextAt: g.t + BALANCES[g.mode].tax.every, bill: null, debt: 0, last: null };
+}
+
 /** Chaque secteur a son propre fonctionnement. Les sociétés gardent nom, niveau, bourse et valeur ; un contrat entamé est payé au prorata. */
 function upgradeSectors(g: GameState): void {
-  g.version = STATE_VERSION;
+  g.version = 9;
   for (const p of g.players) p.companies = p.companies.map((old) => {
     const { contract } = old as unknown as { contract?: { pay: number; done: number } | null };
     if (contract) p.cash += contract.pay * Math.min(1, Math.max(0, contract.done));

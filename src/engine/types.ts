@@ -73,6 +73,15 @@ export interface Company {
   growth: { startsAt: number; endsAt: number } | null; listed: boolean; invested: number;
   rate: number; paid: number; news: { text: string; good: boolean } | null; d: object;
 }
+/** `pay` : loyer accepté, en part du loyer normal. `wear` : vitesse d'usure. */
+export interface Tenant { name: string; pay: number; wear: number; length: number; until: number }
+export interface HomeOffer { kind: string; street: string; cond: number; rate: number; up: Record<string, number> }
+/** Un bien du joueur. `cond` : état de 0 à 100. `up` : niveau de chaque amélioration. */
+export interface Home {
+  id: number; kind: string; street: string; cond: number; up: Record<string, number>; paid: number;
+  work: { what: string; startsAt: number; endsAt: number } | null; tenant: Tenant | null; candidates: Tenant[]; fixedAt: number;
+}
+
 /** Gestion d'un type de boutique. `price` : 0 bas, 1 normal, 2 haut. */
 export interface ShopState { stock: number; price: 0 | 1 | 2; broken: boolean }
 
@@ -119,6 +128,11 @@ export interface Player {
   crypto: Record<string, Position>;
   tokens: Record<number, Position>;
   companies: Company[];
+  homes: Home[];
+  /** Un gérant reloue tout seul, contre une part des loyers. */
+  agent: boolean;
+  /** Revenus déjà soumis à l'impôt. */
+  taxed: number;
   shops: Partial<Record<BusinessId, ShopState>>;
   sites: Site[];
   works: Work[];
@@ -183,6 +197,11 @@ export interface GameState {
   control: Control | null;
   bank: { percent: number; spent: number; boughtAt: number };
   nextCompanyId: number;
+  nextHomeId: number;
+  /** Impôts : prochain avis, avis à payer, reste dû, dernier paiement. */
+  tax: { nextAt: number; bill: { amount: number; due: number } | null; debt: number; last: { paid: number; text: string } | null };
+  /** Vitrine de l'agence immobilière. */
+  agency: { offers: HomeOffer[]; until: number };
   /** Compteurs remis à zéro à minuit. */
   today: { jobs: number; tips: number; missions: number };
   /** Atouts proposés au passage de niveau. */
@@ -217,6 +236,11 @@ export type Action =
   | { type: 'firm'; company: number; act: string; a?: number; b?: number }
   | { type: 'grow' | 'list' | 'sellCompany'; company: number }
   | { type: 'buyBank' }
+  /** `id` : bien, ou place dans la vitrine pour un achat. `what` : travaux, candidat ou note du mini-jeu. */
+  | { type: 'home'; act: 'buy' | 'rent' | 'work' | 'fix' | 'sell' | 'agent'; id: number; what?: string }
+  | { type: 'tax'; fraud: boolean }
+  /** Résultat d'un défi entre amis. */
+  | { type: 'friend'; euros: number; won: boolean | null; label: string }
   | { type: 'restock'; business?: BusinessId }
   | { type: 'setPrice'; business: BusinessId; price: 0 | 1 | 2 }
   | { type: 'repair'; business: BusinessId; /** Note du mini-jeu, quand le joueur répare lui-même. */ score?: number }

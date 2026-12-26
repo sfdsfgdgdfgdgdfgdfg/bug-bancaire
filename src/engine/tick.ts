@@ -6,6 +6,7 @@ import { chance, say } from './chat';
 import { coinTick } from './coin';
 import { companiesTick } from './companies';
 import { crowdTick } from './crowd';
+import { estateTick } from './estate';
 import { eventsTick } from './events';
 import { manageTick } from './manage';
 import { flashTick, lifeTick } from './life';
@@ -14,6 +15,7 @@ import { missionsMidnight, missionsTick } from './missions';
 import { rand } from './rng';
 import { activeBug, businessSpec, shopIncome, dayOf, liquid, vaultRoom } from './selectors';
 import { cloneState, HUMAN, planBugs, pushFeed } from './state';
+import { taxTick } from './tax';
 import type { GameState } from './types';
 
 function endOfDay(s: GameState): void {
@@ -97,7 +99,8 @@ export function tickMut(s: GameState, away = false): void {
     const firms = p.companies.length ? companiesTick(s, p) : 0;
     if (R.manage.on && !p.bot) manageTick(s, p);
     // En absence, les bots tournent au ralenti : on retrouve la course à peu près où on l'a laissée.
-    const income = (shopIncome(s, p) * (away && p.bot ? R.bots.awayRate : 1)) / R.time.dayTicks;
+    const rent = R.homes.on && !p.bot ? estateTick(s, p) : 0;
+    const income = rent + (shopIncome(s, p) * (away && p.bot ? R.bots.awayRate : 1)) / R.time.dayTicks;
     p.cash += income;
     p.stats.income += income;
     if (p.autoDeposit && income + firms > 0) {
@@ -114,6 +117,7 @@ export function tickMut(s: GameState, away = false): void {
   if (R.realTime) works(s);
   if ((s.startOfDay + s.t) % R.time.dayTicks === 0) endOfDay(s);
   bankControl(s);
+  if (R.tax.on && !s.players[HUMAN].bot) taxTick(s);
 
   if (activeBug(s)?.startsAt === s.t) say(s, 'bug');
   if (s.total !== null && s.t === s.total - R.time.dayTicks) say(s, 'lastDay');

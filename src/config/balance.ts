@@ -163,7 +163,7 @@ const RAPIDE = {
     sectors: <SectorSpec[]>[
       { id: 'menage', name: 'Nettoyage', price: 4000, revenue: 1700, swing: 0.15 },
       { id: 'livraison', name: 'Livraison', price: 9000, revenue: 3900, swing: 0.25 },
-      { id: 'immo', name: 'Immobilier', price: 20000, revenue: 8600, swing: 0.45 },
+      { id: 'immo', name: 'Promotion immobilière', price: 20000, revenue: 8600, swing: 0.45 },
       { id: 'jeux', name: 'Jeux vidéo', price: 45000, revenue: 20000, swing: 0.55 },
       { id: 'mode', name: 'Vêtements', price: 100000, revenue: 42000, swing: 0.35 },
       { id: 'transport', name: 'Transport', price: 250000, revenue: 102000, swing: 0.25 },
@@ -172,6 +172,13 @@ const RAPIDE = {
       { id: 'spatial', name: 'Fusées', price: 8000000, revenue: 3300000, swing: 0.6 },
       { id: 'media', name: 'Télévision', price: 30000000, revenue: 12000000, swing: 0.45 },
     ],
+  },
+  /** Immobilier (modes longs). `rent` : loyer par jour en part du prix. `wear` : points d'état perdus par heure. `fee` : frais de vente. `agent` : part du gérant. */
+  homes: { on: false, max: 10, rent: 0.06, wear: 3, fee: 0.06, agent: 0.15, refresh: 240, fixWait: 120 },
+  /** Impôts (modes longs) : un avis tous les `every` battements, à payer sous `delay`. Tranches : [seuil, taux]. Frauder paie `fraudPart`, ou `fine` fois l'impôt si on est pris. */
+  tax: {
+    on: false, every: 8640, delay: 4320, brackets: <[number, number][]>[[1000, 0.08], [20000, 0.12], [500000, 0.16]],
+    late: 0.1, lateSuspicion: 8, fraudPart: 0.4, fine: 1.5, risk: 0.25, fraudSuspicion: 6, caughtSuspicion: 25,
   },
   /** Gestion au quotidien (modes longs). Facteurs appliqués aux revenus d'une boutique, durées et fréquences des soucis. */
   manage: {
@@ -247,6 +254,8 @@ const SEMAINE: Balance = {
   },
   events: { ...RAPIDE.events, min: 20 * MIN, max: 50 * MIN, queue: 3, stakeShare: 0.012, stakeMin: 50 },
   missions: { ...RAPIDE.missions, perDay: 3, reward: 0.8 },
+  homes: { ...RAPIDE.homes, on: true },
+  tax: { ...RAPIDE.tax, on: true },
   companies: { ...RAPIDE.companies, on: true, growTicks: 10 * MIN },
   // Les vagues rapides se rejouent à l'infini : un plafond évite qu'elles remplacent tout le reste.
   cryptoCap: { base: 1500, days: 0.3 },

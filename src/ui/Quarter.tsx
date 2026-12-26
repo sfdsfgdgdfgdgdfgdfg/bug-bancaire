@@ -1,7 +1,8 @@
 import { rules } from '../config/balance';
-import { cryptoSpec, eventContent, firmTodo, fullSets, HUMAN, ITEMS, jobTired, JOBS, levelInfo, PERKS, rulesOf, SETS, topTier, type Action, type GameState, type Outcome } from '../engine';
+import { cryptoSpec, eventContent, firmTodo, fullSets, homeKind, HUMAN, ITEMS, jobTired, JOBS, levelInfo, PERKS, rulesOf, SETS, topTier, type Action, type GameState, type Outcome } from '../engine';
 import { TIERS, type Session } from './Arcade';
 import { shopTasks } from './Empire';
+import { homeTodo } from './Estate';
 import { Face } from './Face';
 import { euros, percent, span } from './format';
 import { JobIcon } from './icons';
@@ -10,7 +11,7 @@ import { Street } from './Street';
 import { missionName, missionPrize } from './Todo';
 
 /** Où mène une ligne de la liste « À faire ». */
-export interface Go { shop: (id: string) => void; firm: (id: number) => void; vault: () => void; market: (crypto: string) => void; event: (key: number | string) => void; jobs: () => void }
+export interface Go { shop: (id: string) => void; firm: (id: number) => void; home: (id: number) => void; vault: () => void; market: (crypto: string) => void; event: (key: number | string) => void; jobs: () => void }
 interface Item { key: string; text: string; sub?: string; label: string; run: () => void; off?: boolean }
 
 /** Tout ce qui attend une décision, du plus pressé au moins pressé. */
@@ -21,6 +22,8 @@ export function todoList(game: GameState, act: (a: Action) => boolean, go: Go): 
   const items: Item[] = [];
   const c = game.control;
   if (c && me.sites.length && me.cash > 100 && c.nextAt - game.t < 360) items.push({ key: 'controle', text: `Contrôle dans ${time(c.nextAt - game.t)}`, sub: `${euros(me.cash)} hors du coffre`, label: 'Coffre', run: go.vault });
+  const { bill } = game.tax;
+  if (bill) items.push({ key: 'impots', text: `Impôts : ${euros(bill.amount)}`, sub: `À payer dans ${time(bill.due - game.t)}`, label: 'Voir', run: go.vault });
   for (const e of game.events) items.push({ key: `e${e.key}`, text: eventContent(e.id)?.title ?? 'Événement', label: 'Décider', run: () => go.event(e.key) });
   game.missions.forEach((m, i) => { if (m.done && !m.claimed) items.push({ key: `m${m.id}`, text: 'Mission réussie', sub: missionName(m), label: missionPrize(m), run: () => act({ type: 'claim', mission: i }) }); });
   const tasks = shopTasks(game);
@@ -29,6 +32,7 @@ export function todoList(game: GameState, act: (a: Action) => boolean, go: Go): 
   const low = tasks.filter((t) => t.kind === 'stock');
   if (low.length) items.push({ key: 'stock', text: low.length > 1 ? `${low.length} stocks presque vides` : `Stock presque vide : ${name(low[0].id).toLowerCase()}`, label: 'Remplir', run: () => act({ type: 'restock' }) });
   for (const f of me.companies) { const todo = firmTodo(game, f); if (todo) items.push({ key: `f${f.id}`, text: f.name, sub: todo, label: 'Voir', run: () => go.firm(f.id) }); }
+  for (const h of me.homes) { const todo = homeTodo(h); if (todo) items.push({ key: `h${h.id}`, text: homeKind(h.kind).name, sub: todo, label: 'Voir', run: () => go.home(h.id) }); }
   const wrong = tasks.filter((t) => t.kind === 'prix');
   if (wrong.length) items.push({ key: 'prix', text: wrong.length > 1 ? `${wrong.length} prix à revoir` : `Prix à revoir : ${name(wrong[0].id).toLowerCase()}`, label: 'Voir', run: () => go.shop(wrong[0].id) });
   if (game.flash) items.push({ key: 'flash', text: `${cryptoSpec(game, game.flash.crypto).name} devrait ${game.flash.up ? 'grimper' : 'chuter'}`, sub: `Vrai deux fois sur trois, encore ${time(game.flash.until - game.t)}`, label: 'Voir', run: () => go.market(game.flash!.crypto) });
