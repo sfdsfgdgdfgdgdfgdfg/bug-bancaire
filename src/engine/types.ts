@@ -91,7 +91,12 @@ export type JobId = 'chasse' | 'kebab' | 'billets' | 'livraison' | 'eclair' | 'c
 export interface Duel { bot: number; job: JobId; score: number; bet: number; tier: number }
 
 export type RouletteBet = number | 'rouge' | 'noir' | 'pair' | 'impair' | 'd1' | 'd2' | 'd3';
+/** Grille de 25 cases. `done` : fin de la partie, gains pris ou bombe touchée. */
+export interface Mines { bet: number; bombs: number[]; open: number[]; done: 'pris' | 'saute' | null }
 export type CasinoPlay =
+  | { game: 'rocket'; bet: number } | { game: 'cashout'; at: number } | { game: 'crash' }
+  | { game: 'mines'; bet: number; bombs: number } | { game: 'dig'; cell: number } | { game: 'take' }
+  | { game: 'plinko'; bet: number; wild: boolean } | { game: 'race'; bet: number; on: number }
   | { game: 'slots' | 'deal'; bet: number }
   | { game: 'roulette'; bet: number; on: RouletteBet }
   | { game: 'hit' | 'stand' | 'double' };
@@ -218,7 +223,7 @@ export interface GameState {
   /** Atouts proposés au passage de niveau. */
   offer: string[];
   lastJobAt: number;
-  casino: { reels: number[]; numbers: number[]; hand: Hand | null };
+  casino: { reels: number[]; numbers: number[]; hand: Hand | null; rocket: { bet: number; crash: number } | null; mines: Mines | null; /** Dernière chute du plinko, 0 à gauche et 1 à droite. */ path: number[]; /** Dernier pigeon arrivé premier. */ winner: number };
   duel: Duel | null;
   nextDuelAt: number;
   flash: Flash | null;

@@ -15,7 +15,7 @@ export { JOBS, PERKS, levelInfo, levelOf } from './levels';
 export { jobPay, topTier, jobTired, robOdds, tipValue, wageOf } from './life';
 export { rules as rulesOf } from '../config/balance';
 export { crowdAppetite } from './crowd';
-export { handValue, maxBet, RED, REELS, roulettePays, slotPays, TWO_CHERRIES } from './casino';
+export { handValue, maxBet, MINE_CHOICES, minesPays, PIGEONS, PLINKO, ROCKET_MAX, RED, REELS, roulettePays, slotPays, TWO_CHERRIES } from './casino';
 export { bankNeeds, bankOpen, bankPrice, bankReadyAt, companiesProfit, foundPrice, growPrice, growTicks, listingPrice, potential, profit, resale, sectorOf, sectorTrend, unitOf } from './companies';
 export { freshness, hints, launchPrice } from './coin';
 export { QUESTIONS, THEMES } from './coinTalk';

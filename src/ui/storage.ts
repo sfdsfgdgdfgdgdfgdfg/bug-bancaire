@@ -34,12 +34,13 @@ export const load = (slot: SlotId): Save | null => safe(() => {
   if (x?.game?.version === 10) { x.game.version = 11; x.game.ads = { seen: [], last: {} }; }
   if (x?.game?.version === 11) upgradeEstate(x.game);
   if (x?.game?.version === 12) upgradeShares(x.game);
+  if (x?.game?.version === 13) { x.game.version = STATE_VERSION; Object.assign(x.game.casino, { rocket: null, mines: null, path: [], winner: -1 }); }
   return x && x.game?.version === STATE_VERSION && slotOf(x.game.mode, x.room) === slot ? x : null;
 }, null);
 
 /** Ajoute les coins entre amis. */
 function upgradeShares(g: GameState): void {
-  g.version = STATE_VERSION;
+  g.version = 13;
   g.marketShift = 0;
   for (const c of g.coins) c.until = '';
   for (const p of g.players) p.shares = {};
@@ -127,7 +128,7 @@ function upgradeCompanies(g: GameState): void {
 /** Ajoute le casino, les difficultés et les petits acheteurs. Un coin déjà lancé reçoit son premier public. */
 function upgradeCrowd(g: GameState): void {
   g.version = 4;
-  g.casino = { reels: [4, 4, 4], numbers: [], hand: null };
+  g.casino = { reels: [4, 4, 4], numbers: [], hand: null, rocket: null, mines: null, path: [], winner: -1 };
   if (g.duel) g.duel.tier = 1;
   for (const c of g.coins) { c.audience = BALANCES[g.mode].coin.crowd.on ? 200 : 0; c.crowd = { tokens: 0, euros: 0 }; c.orders = []; c.lastPartner = -1e6; }
   for (const p of g.players) { p.tiers = {}; p.stats = { ...p.stats, casinoPlays: 0, casinoNet: 0 }; }

@@ -45,6 +45,21 @@ export function handValue(cards: number[]): number {
 /** Mise maximale : tout le solde, en euros ronds. L'argent au coffre reste à l'abri. */
 export const maxBet = (p: Player) => Math.max(0, Math.floor(p.cash));
 
+/** Fusée : elle explose à un multiplicateur tiré au départ. S'arrêter à n'importe quel moment rend 96 % en moyenne. */
+export const ROCKET_BACK = 0.96;
+export const ROCKET_MAX = 200;
+/** Mines : multiplicateur après `safe` cases ouvertes, à 97 % des chances réelles. */
+export const MINE_CHOICES = [3, 5, 10] as const;
+export function minesPays(bombs: number, safe: number): number {
+  let odds = 1;
+  for (let i = 0; i < safe; i++) odds *= (25 - i) / (25 - bombs - i);
+  return safe ? 0.97 * odds : 1;
+}
+/** Plinko : dix rebonds, onze cases, symétriques. Retour moyen : 97,5 % en doux, 96,7 % en fou. */
+export const PLINKO = { doux: [6, 2.5, 1.6, 1.2, 0.9, 0.5, 0.9, 1.2, 1.6, 2.5, 6], fou: [50, 9, 2.8, 1, 0.4, 0.2, 0.4, 1, 2.8, 9, 50] };
+/** Course : chance de gagner et cote de chaque pigeon. Retour moyen : environ 95 %. */
+export const PIGEONS = [{ name: 'Turbo', odds: 0.38, pays: 2.5 }, { name: 'Miette', odds: 0.26, pays: 3.6 }, { name: 'Gégé', odds: 0.18, pays: 5.3 }, { name: 'Plume', odds: 0.12, pays: 8 }, { name: 'Boiteux', odds: 0.06, pays: 16 }];
+
 function settle(s: GameState, p: Player, bet: number, back: number, label: string): void {
   p.cash += back;
   p.stats.casinoNet += back - bet;
@@ -69,12 +84,23 @@ function finishHand(s: GameState, p: Player, h: Hand): Outcome {
 }
 const card = (s: GameState) => 1 + Math.floor(rand(s.rng, 'actions') * 13);
 
+function takeMines(s: GameState, p: Player): Outcome {
+  const m = s.casino.mines!;
+  m.done = 'pris';
+  const back = m.bet * minesPays(m.bombs.length, m.open.length);
+  settle(s, p, m.bet, back, 'Mines');
+  return { ok: true, tone: 'good', message: '', gain: back - m.bet };
+}
+
 /** Tous les tirages sont faits par le moteur, avec les probabilités affichées au joueur. */
 export function casinoAction(s: GameState, p: Player, a: CasinoPlay): Outcome {
   const hand = s.casino.hand;
   const playing = hand && !hand.result;
-  if (a.game === 'slots' || a.game === 'roulette' || a.game === 'deal') {
+  if ('bet' in a) {
     if (a.game === 'deal' && playing) return no('Finis d’abord cette main.');
+    if (a.game === 'rocket' && s.casino.rocket) return no('Une fusée est déjà en vol.');
+    if (a.game === 'mines' && (s.casino.mines && !s.casino.mines.done || !MINE_CHOICES.some((n) => n === a.bombs))) return no('Finis d’abord cette grille.');
+    if (a.game === 'race' && !PIGEONS[a.on]) return no('Pigeon inconnu.');
     if (!Number.isFinite(a.bet) || a.bet < 1 || a.bet > maxBet(p) + 1e-6 || a.bet > p.cash) return no(`Mise entre 1 € et ${eur(maxBet(p))}.`);
     if (a.game === 'roulette' && !(typeof a.on === 'number' ? Number.isInteger(a.on) && a.on >= 0 && a.on <= 36 : BETS.includes(a.on))) return no('Pari inconnu.');
     p.cash -= a.bet;
@@ -97,6 +123,60 @@ export function casinoAction(s: GameState, p: Player, a: CasinoPlay): Outcome {
       s.casino.numbers = [...s.casino.numbers, n].slice(-10);
       settle(s, p, a.bet, back, 'Roulette');
       return { ok: true, tone: back ? 'good' : 'bad', message: back ? `${eur(back)} gagnés.` : 'Perdu.', gain: back - a.bet };
+    }
+    case 'rocket':
+      s.casino.rocket = { bet: a.bet, crash: Math.max(1, Math.min(ROCKET_MAX, ROCKET_BACK / (1 - rand(s.rng, 'actions')))) };
+      return { ok: true, tone: 'info', message: '' };
+    case 'cashout': {
+      const r = s.casino.rocket;
+      if (!r) return no('Aucune fusée en vol.');
+      const at = Math.floor(a.at * 100) / 100;
+      s.casino.rocket = null;
+      const won = at >= 1 && at <= r.crash;
+      settle(s, p, r.bet, won ? r.bet * at : 0, 'Fusée');
+      return { ok: true, tone: won ? 'good' : 'bad', message: '', gain: won ? r.bet * (at - 1) : -r.bet };
+    }
+    case 'crash': {
+      const r = s.casino.rocket;
+      if (!r) return no('Aucune fusée en vol.');
+      s.casino.rocket = null;
+      settle(s, p, r.bet, 0, 'Fusée');
+      return { ok: true, tone: 'bad', message: '', gain: -r.bet };
+    }
+    case 'mines': {
+      const cells = Array.from({ length: 25 }, (_, i) => i);
+      const bombs = Array.from({ length: a.bombs }, () => cells.splice(Math.floor(rand(s.rng, 'actions') * cells.length), 1)[0]);
+      s.casino.mines = { bet: a.bet, bombs, open: [], done: null };
+      return { ok: true, tone: 'info', message: '' };
+    }
+    case 'dig': {
+      const m = s.casino.mines;
+      if (!m || m.done || !Number.isInteger(a.cell) || a.cell < 0 || a.cell > 24 || m.open.includes(a.cell)) return no('Case impossible.');
+      if (m.bombs.includes(a.cell)) {
+        m.open.push(a.cell);
+        m.done = 'saute';
+        settle(s, p, m.bet, 0, 'Mines');
+        return { ok: true, tone: 'bad', message: '', gain: -m.bet };
+      }
+      m.open.push(a.cell);
+      // Toutes les cases sûres sont ouvertes : les gains tombent tout seuls.
+      return m.open.length === 25 - m.bombs.length ? takeMines(s, p) : { ok: true, tone: 'info', message: '' };
+    }
+    case 'take':
+      return s.casino.mines && !s.casino.mines.done && s.casino.mines.open.length ? takeMines(s, p) : no('Ouvre au moins une case.');
+    case 'plinko': {
+      s.casino.path = Array.from({ length: 10 }, () => (rand(s.rng, 'actions') < 0.5 ? 0 : 1));
+      const back = a.bet * PLINKO[a.wild ? 'fou' : 'doux'][s.casino.path.reduce((n, x) => n + x, 0)];
+      settle(s, p, a.bet, back, 'Plinko');
+      return { ok: true, tone: back > a.bet ? 'good' : 'bad', message: '', gain: back - a.bet };
+    }
+    case 'race': {
+      let r = rand(s.rng, 'actions');
+      const first = PIGEONS.findIndex((x) => (r -= x.odds) < 0);
+      s.casino.winner = first < 0 ? 0 : first;
+      const back = s.casino.winner === a.on ? a.bet * PIGEONS[a.on].pays : 0;
+      settle(s, p, a.bet, back, 'Course de pigeons');
+      return { ok: true, tone: back ? 'good' : 'bad', message: '', gain: back - a.bet };
     }
     case 'deal': {
       const h: Hand = { bet: a.bet, player: [card(s), card(s)], dealer: [card(s)], result: null };

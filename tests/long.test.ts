@@ -11,7 +11,7 @@ import { EVENTS } from '../src/engine/eventsContent';
 import { stakeFor } from '../src/engine/events';
 import { tickMut } from '../src/engine/tick';
 import { performMut } from '../src/engine/actions';
-import { handValue, REELS, roulettePays, slotPays, type CasinoPlay } from '../src/engine';
+import { handValue, MINE_CHOICES, minesPays, PIGEONS, PLINKO, REELS, roulettePays, slotPays, type CasinoPlay } from '../src/engine';
 
 const DAY = 8640; const HOUR = 360;
 const W = BALANCES.semaine;
@@ -443,6 +443,38 @@ describe('casino', () => {
       ends++;
     }
     expect(ends).toBe(200);
+  });
+  it('fusée, mines, plinko et course : le retour moyen est celui annoncé, sans jamais enrichir à coup sûr', () => {
+    const comb = (n: number, k: number) => { let r = 1; for (let i = 0; i < k; i++) r = (r * (n - i)) / (i + 1); return r; };
+    for (const [name, row] of Object.entries(PLINKO)) { const back = row.reduce((n, x, k) => n + (x * comb(10, k)) / 1024, 0); expect(back, name).toBeGreaterThan(0.95); expect(back, name).toBeLessThan(0.985); }
+    expect(PIGEONS.reduce((n, x) => n + x.odds, 0)).toBeCloseTo(1);
+    for (const x of PIGEONS) { expect(x.odds * x.pays).toBeGreaterThan(0.92); expect(x.odds * x.pays).toBeLessThan(0.97); }
+    for (const bombs of MINE_CHOICES) for (let k = 1; k <= 25 - bombs; k++) expect(minesPays(bombs, k) * (comb(25 - bombs, k) / comb(25, k))).toBeCloseTo(0.97, 6);
+    const s = game(); me(s).cash = 1e9;
+    for (const at of [1.1, 2, 5]) { let back = 0; const n = 20000; for (let i = 0; i < n; i++) { play(s, { game: 'rocket', bet: 1 }); const r = play(s, { game: 'cashout', at }); back += (r.ok ? r.gain! : 0) + 1; } expect(back / n).toBeGreaterThan(0.9); expect(back / n).toBeLessThan(1.02); }
+  });
+  it('fusée et mines : une partie à la fois, argent juste, et reprise après sauvegarde', () => {
+    let s = game(); me(s).cash = 1000;
+    play(s, { game: 'rocket', bet: 1000 });
+    expect(me(s).cash).toBe(0);
+    expect(play(s, { game: 'rocket', bet: 1 }).ok).toBe(false);
+    s = JSON.parse(JSON.stringify(s)); s.casino.rocket!.crash = 3;
+    const late = structuredClone(s); play(late, { game: 'cashout', at: 3.01 }); expect(me(late).cash).toBe(0);
+    for (const at of [NaN, 0.5, -1, 1e9]) { const x = structuredClone(s); play(x, { game: 'cashout', at }); expect(me(x).cash).toBe(0); }
+    play(s, { game: 'cashout', at: 2.5 });
+    expect(me(s).cash).toBe(2500);
+    expect(play(s, { game: 'cashout', at: 2 }).ok).toBe(false);
+    play(s, { game: 'mines', bet: 500, bombs: 3 });
+    expect(play(s, { game: 'take' }).ok).toBe(false);
+    expect(play(s, { game: 'mines', bet: 1, bombs: 3 }).ok).toBe(false);
+    s.casino.mines!.bombs = [0, 1, 2];
+    const boom = structuredClone(s); play(boom, { game: 'dig', cell: 1 }); expect(boom.casino.mines!.done).toBe('saute'); expect(me(boom).cash).toBe(2000);
+    play(s, { game: 'dig', cell: 5 });
+    for (const cell of [5, -1, 25, 1.5, NaN]) expect(play(s, { game: 'dig', cell }).ok).toBe(false);
+    play(s, { game: 'dig', cell: 6 }); play(s, { game: 'take' });
+    expect(me(s).cash).toBeCloseTo(2000 + 500 * minesPays(3, 2));
+    for (const bombs of [0, 1, 25, NaN]) expect(play(s, { game: 'mines', bet: 1, bombs }).ok).toBe(false);
+    for (const on of [-1, 5, 1.5]) expect(play(s, { game: 'race', bet: 1, on }).ok).toBe(false);
   });
   it('fermé en partie rapide', () => expect(play(newGame({ seed: 'r' }), { game: 'slots', bet: 5 }).ok).toBe(false));
 });

@@ -1,16 +1,10 @@
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
-import { HUMAN, handValue, maxBet, RED, REELS, roulettePays, slotPays, TWO_CHERRIES, type Action, type GameState, type Outcome, type RouletteBet } from '../engine';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { HUMAN, handValue, maxBet, RED, REELS, roulettePays, slotPays, TWO_CHERRIES, type RouletteBet } from '../engine';
+import { Bet, part, type Props, type TableProps } from './CasinoBet';
+import { Mines, Plinko, Race, Rocket } from './CasinoGames';
 import { euros, signed } from './format';
 import { calm } from './jeux/outils';
 
-type Table = 'slots' | 'roulette' | 'blackjack';
-interface Props { game: GameState; quiet: (a: Action) => Outcome | null; onClose: () => void; frozen: boolean }
-/** `hold` fige le solde affiché pendant un tirage, pour ne pas dévoiler le résultat. */
-type TableProps = Props & { hold: (on: boolean) => void };
-
-/** Mises toutes prêtes, en part du solde. */
-const QUICK: [number, string][] = [[0.1, '10 %'], [0.25, '25 %'], [0.5, '50 %'], [1, 'Tout']];
-const part = (max: number, share: number) => Math.max(1, Math.floor(max * share));
 
 function Symbol({ id }: { id: number }) {
   return (
@@ -22,28 +16,6 @@ function Symbol({ id }: { id: number }) {
       {id === 4 && <><circle cx="29" cy="36" r="18" fill="#f7b916" /><path d="M29 18c0-9 7-12 16-12 0 8-7 12-16 12z" fill="#e2574a" /><path d="M28 20c-6 8-6 22 0 32" stroke="#c98400" strokeWidth="2.5" fill="none" /></>}
       {id === 5 && <path d="M12 10h36v9C38 28 33 38 32 52H20c1-13 7-23 15-31H12z" fill="#c22b22" />}
     </svg>
-  );
-}
-
-/** La mise : on tape la somme voulue, ou on choisit un montant tout prêt. Toujours entre 1 € et la mise maximale. */
-function Bet({ bet, max, set, disabled }: { bet: number; max: number; set: (n: number) => void; disabled?: boolean }) {
-  const id = useId();
-  // Texte en cours de frappe : la case peut être vide un instant sans changer la mise.
-  const [text, setText] = useState<string | null>(null);
-  const type = (raw: string) => {
-    const digits = raw.replace(/\D/g, '').replace(/^0+/, '').slice(0, 15);
-    const n = Math.min(max, Number(digits));
-    setText(digits && String(n));
-    if (n >= 1) set(n);
-  };
-  return (
-    <div className="stake">
-      <div className="stake-row">
-        <label htmlFor={id}>Ta mise<small>Jusqu’à {euros(max)}, tout ton solde</small></label>
-        <span><input id={id} inputMode="numeric" autoComplete="off" disabled={disabled} value={text ?? String(bet)} onFocus={(e) => e.target.select()} onChange={(e) => type(e.target.value)} onBlur={() => setText(null)} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} />€</span>
-      </div>
-      <div className="bet" role="group" aria-label="Mises rapides">{QUICK.map(([share, name]) => <button key={name} aria-pressed={bet === part(max, share)} disabled={disabled || max < 1} onClick={() => { setText(null); set(part(max, share)); }}>{name}</button>)}</div>
-    </div>
   );
 }
 
@@ -159,6 +131,12 @@ function Blackjack({ game, quiet, frozen }: Props) {
   );
 }
 
+type Table = 'fusee' | 'mines' | 'plinko' | 'course' | 'slots' | 'roulette' | 'blackjack';
+const GAMES: [Table, string, string][] = [
+  ['fusee', 'Fusée', 'Encaisse avant qu’elle explose'], ['mines', 'Mines', 'Ouvre des cases, évite les bombes'], ['plinko', 'Plinko', 'Lâche la bille, jusqu’à 50 fois la mise'], ['course', 'Course de pigeons', 'Parie sur le bon pigeon'],
+  ['slots', 'Machine à sous', 'Trois sept rendent 500 fois la mise'], ['roulette', 'Roulette', 'Une couleur, une douzaine ou un numéro'], ['blackjack', 'Blackjack', 'Bats la banque sans dépasser 21'],
+];
+
 export function Casino(props: Props) {
   const { game, onClose } = props;
   const me = game.players[HUMAN];
@@ -166,15 +144,18 @@ export function Casino(props: Props) {
   const cash = useRef(me.cash);
   cash.current = me.cash;
   const hold = useCallback((on: boolean) => setHeld(on ? cash.current : null), []);
-  const [table, setTable] = useState<Table>(game.casino.hand && !game.casino.hand.result ? 'blackjack' : 'slots');
+  // Une partie laissée en plan se retrouve en entrant.
+  const [table, setTable] = useState<Table | null>(game.casino.hand && !game.casino.hand.result ? 'blackjack' : game.casino.mines && !game.casino.mines.done ? 'mines' : game.casino.rocket ? 'fusee' : null);
+  const all = { ...props, hold };
+  const name = GAMES.find(([id]) => id === table)?.[1];
   return (
     <div className="arcade casino" role="dialog" aria-modal="true" aria-label="Casino">
-      <header><h2>Casino</h2><span className="purse">{euros(held ?? me.cash)}</span><button onClick={onClose}>Fermer</button></header>
-      <div className="switch" role="group" aria-label="Table">{([['slots', 'Machine'], ['roulette', 'Roulette'], ['blackjack', 'Blackjack']] as const).map(([id, n]) => <button key={id} aria-pressed={table === id} disabled={held !== null} onClick={() => setTable(id)}>{n}</button>)}</div>
-      <div className="scene">
-        {table === 'slots' ? <Slots {...props} hold={hold} /> : table === 'roulette' ? <Roulette {...props} hold={hold} /> : <Blackjack {...props} />}
-        {me.stats.casinoPlays > 0 && held === null && <p className="ledger">Depuis le début : {me.stats.casinoPlays} mises, <b className={me.stats.casinoNet >= 0 ? 'up' : 'down'}>{signed(me.stats.casinoNet)}</b></p>}
-      </div>
+      <header><h2>{name ?? 'Casino'}</h2><span className="purse">{euros(held ?? me.cash)}</span><button onClick={onClose}>Fermer</button></header>
+      {!table ? <ul className="lobby">{GAMES.map(([id, n, text]) => <li key={id}><button onClick={() => setTable(id)}><b>{n}</b><small>{text}</small></button></li>)}</ul> : <div className="scene">
+        <button className="back" disabled={held !== null} onClick={() => setTable(null)}>‹ Tous les jeux</button>
+        {{ fusee: () => <Rocket {...all} />, mines: () => <Mines {...all} />, plinko: () => <Plinko {...all} />, course: () => <Race {...all} />, slots: () => <Slots {...all} />, roulette: () => <Roulette {...all} />, blackjack: () => <Blackjack {...all} /> }[table]()}
+      </div>}
+      {me.stats.casinoPlays > 0 && held === null && <p className="ledger">Depuis le début : {me.stats.casinoPlays} mises, <b className={me.stats.casinoNet >= 0 ? 'up' : 'down'}>{signed(me.stats.casinoNet)}</b></p>}
     </div>
   );
 }
