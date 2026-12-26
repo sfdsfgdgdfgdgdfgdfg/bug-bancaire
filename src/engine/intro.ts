@@ -30,7 +30,6 @@ function finish(s: GameState): void {
   const soon = s.t + rules(s).intro.calm;
   s.nextEventAt = Math.max(s.nextEventAt, soon);
   s.nextDuelAt = Math.max(s.nextDuelAt, soon);
-  s.nextFlashAt = Math.max(s.nextFlashAt, soon);
   openPlace(s, 'marche');
 }
 function openPlace(s: GameState, what: Place): void {

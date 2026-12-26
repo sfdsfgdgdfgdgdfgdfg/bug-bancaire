@@ -89,7 +89,7 @@ export function Pick({ mode, solo, friends, code: first, onSolo, onResume, onLau
       </>}
       {step === 'creer' && <form onSubmit={(e) => { e.preventDefault(); void create(); }}>
         {named}
-        <p className="quiet">{mode === 'rapide' ? 'Vous partez tous en même temps, quand tu donnes le départ.' : 'Tu commences tout de suite. Tes amis peuvent arriver quand ils veulent, et chacun joue à son rythme.'}</p>
+        <p className="quiet">{mode === 'rapide' ? 'Vous partez tous en même temps, quand tu donnes le départ.' : 'Tu commences tout de suite, tes amis arrivent quand ils veulent. Vous êtes toujours au même jour, avec les mêmes cours.'}</p>
         {friends && <p>Ta partie {friends.code} sera remplacée sur ce téléphone.</p>}
         <button className="primary" disabled={busy || !name.trim()}>{busy ? 'Création…' : 'Créer la partie'}</button>
       </form>}

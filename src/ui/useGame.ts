@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { rules, type Mode } from '../config/balance';
-import { ACHIEVEMENTS, advance, applyAction, atSecond, HUMAN, newGame, tick, unlocked, type Action, type GameState, type Outcome, type Tone } from '../engine';
+import { ACHIEVEMENTS, advance, applyAction, atSecond, HUMAN, joinClock, newGame, tick, unlocked, type Action, type GameState, type Outcome, type Tone } from '../engine';
 import { clear, load, loadAchievements, migrate, MODES, save, saveAchievements, slotOf, type RoomLink } from './storage';
 
 export interface Toast { id: number; text: string; tone: Tone }
@@ -148,6 +148,24 @@ export function useGame() {
     commit(g);
     store();
   }, [commit, store]);
+  /** Cale la partie sur l'heure de création du salon : même jour et mêmes cours pour tous les amis. */
+  const align = useCallback((room: { seed: string; at: string }) => {
+    sync();
+    const g = ref.current;
+    if (!g || !link.current || link.current.at || g.finished || !rules(g).realTime) return;
+    const from = Date.parse(room.at);
+    const ms = rules(g).tickSeconds * 1000;
+    // Chaque téléphone doit lire la même heure de départ, quel que soit son fuseau.
+    const parts = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Paris', weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(from).map((x) => [x.type, x.value]));
+    const start = { weekday: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].indexOf(parts.weekday), hour: Number(parts.hour), minute: Number(parts.minute) };
+    const tick = Math.max(0, Math.floor((Date.now() - from) / ms));
+    const next = joinClock(g, { seed: room.seed, mode: g.mode, start }, tick);
+    startedAt.current = from + (tick - g.t) * ms;
+    link.current = { ...link.current, at: room.at };
+    setRoom(link.current);
+    commit(next);
+    store();
+  }, [commit, store, sync]);
   const resume = useCallback((mode: Mode, friends = false) => {
     const x = load(friends ? `${mode}-amis` : mode);
     if (!x) return;
@@ -174,5 +192,5 @@ export function useGame() {
 
   const closeAbsence = useCallback(() => setAbsence(null), []);
   const view = useMemo(() => (game ? atSecond(game, second) : null), [game, second]);
-  return { game: view, room, second, slots, paused, setPaused, speed, setSpeed, toast, act, quiet, notify, start, resume, home, absence, closeAbsence, badges };
+  return { game: view, room, second, slots, paused, setPaused, speed, setSpeed, toast, act, quiet, notify, start, resume, align, home, absence, closeAbsence, badges };
 }

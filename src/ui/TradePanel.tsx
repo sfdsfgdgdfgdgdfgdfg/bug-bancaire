@@ -8,6 +8,7 @@ interface Props {
   disabled: boolean;
   /** Placement encore possible, quand il y a un plafond. */
   max?: number;
+  capNote?: (max: string) => string;
   onBuy: (euros: number) => void;
   onSell: (fraction: number) => void;
   sellNote?: (fraction: number) => string | null;
@@ -15,7 +16,7 @@ interface Props {
 
 const PARTS = [[0.25, '25 %'], [0.5, '50 %'], [1, 'Tout']] as const;
 
-export function TradePanel({ cash, value, cost, disabled, max = Infinity, onBuy, onSell, sellNote }: Props) {
+export function TradePanel({ cash, value, cost, disabled, max = Infinity, capNote, onBuy, onSell, sellNote }: Props) {
   const [text, setText] = useState('');
   const id = useId();
   const amount = Number(text.replace(',', '.'));
@@ -39,7 +40,7 @@ export function TradePanel({ cash, value, cost, disabled, max = Infinity, onBuy,
         <span><input id={id} inputMode="decimal" autoComplete="off" placeholder="0" value={text} onChange={(e) => setText(e.target.value.replace(/[^\d.,]/g, '').slice(0, 9))} />€</span>
         <button disabled={disabled || !valid}>Acheter</button>
       </form>
-      {max < cash && <p className="quiet">Plafond par crypto : encore {euros(max)}. Il monte avec tes revenus.</p>}
+      {max < cash && <p className="quiet">{capNote ? capNote(euros(max)) : `Plafond par crypto : encore ${euros(max)}. Il monte avec tes revenus.`}</p>}
       <p className="held">{owns ? <>Tu en as pour <b>{euros(value)}</b>, soit <b className={value >= cost ? 'up' : 'down'}>{signed(value - cost)}</b> depuis l’achat.</> : 'Tu n’en possèdes pas encore.'}</p>
     </div>
   );

@@ -37,7 +37,7 @@ export type Tab = (typeof LONG_TABS)[number][0] | (typeof SHORT_TABS)[number][0]
 export type Part = 'boutiques' | 'societes' | 'biens' | 'coffre';
 
 export function App() {
-  const { game, room, second, slots, paused, setPaused, speed, setSpeed, toast, act, quiet, notify, start, resume, home, absence, closeAbsence, badges } = useGame();
+  const { game, room, second, slots, paused, setPaused, speed, setSpeed, toast, act, quiet, notify, start, resume, align, home, absence, closeAbsence, badges } = useGame();
   const [tab, setTab] = useState<Tab>('marche');
   const [sheet, setSheet] = useState<'fil' | 'succes' | 'album' | 'boulots' | 'suspicion' | null>(null);
   const [part, setPart] = useState<Part>('boutiques');
@@ -60,8 +60,16 @@ export function App() {
   const [code] = useState(invited);
   const [choice, setChoice] = useState<{ mode: Mode | null } | null>(code ? { mode: null } : null);
   const long = !!game && rules(game).realTime;
-  const salon = useRoom(room, game, quiet, notify);
+  const salon = useRoom(room, game, quiet, notify, align);
   const endTuto = useCallback(() => { setTuto(false); setFocus(''); markTutorial(long); }, [long]);
+  const refresh = salon?.refresh;
+  const watching = tab === 'marche' || tab === 'coin';
+  useEffect(() => {
+    if (!refresh || !watching) return;
+    void refresh();
+    const id = setInterval(() => { if (!document.hidden) void refresh(); }, 7000);
+    return () => clearInterval(id);
+  }, [refresh, watching]);
   const closeMenu = useCallback(() => { setPaused(false); setLeaving(false); }, [setPaused]);
   useEffect(() => { document.querySelector('main')?.scrollTo({ top: 0 }); }, [tab, part, firm, placeId, mine]);
 
@@ -157,7 +165,7 @@ export function App() {
           {part === 'coffre' && <><Coffre game={game} act={act} frozen={blocked} /><Taxes game={game} act={act} frozen={blocked} /></>}
         </>)}
         {tab === 'marche' && long && <Switch label="Marché" value={market} set={setMarket} options={[['cryptos', 'Cryptos', 0], ['coin', 'Mon coin', 0]]} />}
-        {tab === 'marche' && !(long && market === 'coin') && <Market key={pick} game={game} act={act} frozen={blocked} start={pick} second={second} />}
+        {tab === 'marche' && !(long && market === 'coin') && <Market room={salon} key={pick} game={game} act={act} frozen={blocked} start={pick} second={second} />}
         {(tab === 'coin' || (tab === 'marche' && long && market === 'coin')) && <MyCoin game={game} act={act} frozen={blocked} quiet={quiet} />}
         {tab === 'empire' && <><Coffre game={game} act={act} frozen={blocked} /><Shops game={game} act={act} frozen={blocked} play={setSession} /></>}
         {tab === 'moi' && <>

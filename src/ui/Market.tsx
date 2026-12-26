@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { rules } from '../config/balance';
-import { cryptoRoom, HUMAN, cryptoSpec, poolPrice, quoteCoinSell, type Action, type GameState } from '../engine';
+import { cryptoRoom, friendRoom, HUMAN, cryptoSpec, poolPrice, quoteCoinSell, type Action, type GameState } from '../engine';
 import { PriceChart, Spark } from './Chart';
 import { percent, price } from './format';
 import { Orders } from './MyCoin';
+import type { RoomView } from './useRoom';
 import { TradePanel } from './TradePanel';
 
 const KIND = { stable: 'Stable', classique: 'Classique', volatile: 'Très volatile' } as const;
@@ -13,11 +14,14 @@ function recent(game: GameState, x: { history: number[]; long: number[] }, now?:
   return { change: h[h.length - 1] / h[0] - 1, curve: rules(game).realTime ? h : x.history.slice(-60) };
 }
 
-export function Market({ game, act, frozen, start, second }: { game: GameState; act: (a: Action) => boolean; frozen: boolean; start?: string; second?: number }) {
+export function Market({ game, act, frozen, start, second, room }: { room?: RoomView | null; game: GameState; act: (a: Action) => boolean; frozen: boolean; start?: string; second?: number }) {
   const me = game.players[HUMAN];
   const [selected, setSelected] = useState(start || 'quiche');
   const coins = game.coins.filter((c) => c.id !== HUMAN);
   const coin = coins.find((c) => `coin${c.id}` === selected);
+  const shared = room?.coins.find((c) => c.key === selected);
+  const [busy, setBusy] = useState(false);
+  const send = (job: Promise<void>) => { setBusy(true); void job.finally(() => setBusy(false)); };
   const crypto = game.cryptos.find((c) => c.id === selected) ?? game.cryptos[2];
   const item = coin
     ? { name: `${coin.emoji} ${coin.name}`, sub: `Coin de ${game.players[coin.id].name}. ${coin.slogan}`, price: poolPrice(coin), src: coin }
@@ -29,7 +33,18 @@ export function Market({ game, act, frozen, start, second }: { game: GameState; 
 
   return (
     <>
-      <section className="quote">
+      {shared && room && (
+        <section className="quote">
+          <div className="title">
+            <div><h2>{shared.emoji} {shared.name}</h2><p>Coin de {shared.owner}, ton ami. {shared.slogan}</p></div>
+            <div className="now"><strong>{price(poolPrice(shared))}</strong></div>
+          </div>
+          <p className="quiet">{shared.state === 'vide' ? `${shared.owner} a tout vendu, le public est parti.` : `Hype ${shared.hype} sur 100. Le prix bouge quand ${shared.owner} joue ou que quelqu’un achète.`}</p>
+          <TradePanel key={shared.key} cash={me.cash} value={me.shares[shared.key] ? quoteCoinSell(shared, me.shares[shared.key].qty) : 0} cost={me.shares[shared.key]?.cost ?? 0} disabled={frozen || busy} max={friendRoom(me, shared.key, shared)}
+            capNote={(max) => `Encore ${max} possibles dans ce coin.`} onBuy={(e) => send(room.buyCoin(shared, e))} onSell={(f) => send(room.sellCoin(shared, f))} />
+        </section>
+      )}
+      {!shared && <section className="quote">
         <div className="title">
           <div><h2>{item.name}</h2><p>{item.sub}</p></div>
           <div className="now"><strong>{price(item.price)}</strong><span className={delta >= 0 ? 'up' : 'down'}>{delta >= 0 ? '▲' : '▼'} {percent(delta)}</span></div>
@@ -39,7 +54,14 @@ export function Market({ game, act, frozen, start, second }: { game: GameState; 
           max={coin ? undefined : cryptoRoom(game, me, crypto.id)} onBuy={(e) => act(coin ? { type: 'buyCoin', coin: coin.id, euros: e } : { type: 'buyCrypto', crypto: crypto.id, euros: e })}
           onSell={(fraction) => act(coin ? { type: 'sellCoin', coin: coin.id, fraction } : { type: 'sellCrypto', crypto: crypto.id, fraction })} />
         {coin && <div className="others"><h3>Derniers ordres</h3><Orders key={coin.id} coin={coin} /></div>}
-      </section>
+      </section>}
+      {room && (
+        <section>
+          <h2>Coins de tes amis</h2>
+          {room.coins.length ? <ul className="list">{room.coins.map((c) => <Row key={c.key} on={c === shared} pick={() => choose(c.key)} badge={c.emoji} kind="meme" name={c.name} sub={me.shares[c.key] ? 'En portefeuille' : `Par ${c.owner}, hype ${c.hype}`} curve={c.history.length > 1 ? c.history : [c.history[0], c.history[0]]} change={c.history[c.history.length - 1] / c.history[0] - 1} price={poolPrice(c)} />)}</ul>
+            : <p className="quiet">Aucun ami n’a encore de coin. Le tien apparaît chez eux dès que tu le lances.</p>}
+        </section>
+      )}
 
       <section>
         <h2>Cryptos</h2>
@@ -47,7 +69,7 @@ export function Market({ game, act, frozen, start, second }: { game: GameState; 
         <ul className="list">
           {game.cryptos.map((c) => {
             const spec = cryptoSpec(game, c.id);
-            return <Row key={c.id} on={!coin && c.id === crypto.id} pick={() => choose(c.id)} badge={spec.symbol} kind={spec.kind} name={spec.name}
+            return <Row key={c.id} on={!coin && !shared && c.id === crypto.id} pick={() => choose(c.id)} badge={spec.symbol} kind={spec.kind} name={spec.name}
               sub={me.crypto[c.id] ? 'En portefeuille' : KIND[spec.kind]} {...recent(game, c, c.price)} price={c.price} />;
           })}
         </ul>

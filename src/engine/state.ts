@@ -3,7 +3,7 @@ import { BOT_CAST } from './content';
 import { between, createRng, intBetween, pick, rand } from './rng';
 import type { Bug, BugKind, GameState, Player, Strategy, Tone, TrapHint } from './types';
 
-export const STATE_VERSION = 12;
+export const STATE_VERSION = 13;
 export const HUMAN = 0;
 
 export interface GameOptions {
@@ -64,7 +64,7 @@ export function newGame({ seed, mode = 'rapide', playerName = 'Client n° 8', st
     : R.realTime ? (time.days - 1) * time.dayTicks + Math.round((time.dayEndHour / 24) * time.dayTicks) - startOfDay
       : time.days * time.dayTicks;
   const s: GameState = {
-    version: STATE_VERSION, mode, seed, startOfDay, startWeekday: R.realTime ? start.weekday : 0, total,
+    version: STATE_VERSION, mode, seed, marketShift: 0, startOfDay, startWeekday: R.realTime ? start.weekday : 0, total,
     rng: createRng(seed), t: 0, finished: false,
     cryptos: R.cryptos.map((c) => ({ id: c.id, price: c.price, trend: 0, regimeUntil: 0, slow: c.price, wave: 0, waveSpeed: 0, next: c.price, history: [c.price], long: R.history.long ? [c.price] : [] })),
     players: [], coins: [], bugs: [], feed: [], nextFeedId: 1,
@@ -86,7 +86,7 @@ export function newGame({ seed, mode = 'rapide', playerName = 'Client n° 8', st
       launchAt: rand(s.rng, 'bots') < B.launchChance ? intBetween(s.rng, 'bots', B.launchFrom, B.launchTo) : -1,
       bugSeen: 0, bugGo: false,
     } : null,
-    cash: R.start.cash, crypto: {}, tokens: {}, companies: [], estate: {}, taxed: 0, shops: {}, sites: [], works: [], boosts: [], vault: 0, autoDeposit: false,
+    cash: R.start.cash, crypto: {}, tokens: {}, companies: [], shares: {}, estate: {}, taxed: 0, shops: {}, sites: [], works: [], boosts: [], vault: 0, autoDeposit: false,
     suspicion: R.start.suspicion, reputation: R.start.reputation,
     frozenUntil: 0, shadyToday: false, lastRob: -1e6, best: null, worst: null,
     stats: {

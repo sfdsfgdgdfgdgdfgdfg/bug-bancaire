@@ -26,6 +26,8 @@ export { adReady, adsLeft } from './ads';
 export { fraudRisk, taxable, taxOn } from './tax';
 export { estateCount, estateIncome, nextProperty, propertyIncome, propertyUpgradeIncome, propertyUpgradePrice } from './estate';
 export { PROPERTIES, type PropertySpec } from './estateContent';
+export { applyTrade, friendQty, friendRoom, shareKey } from './friendCoins';
+export { joinClock, type Origin } from './together';
 export { nextGoal, PLACES, type Goal } from './intro';
 export { atSecond, secondsSeries } from './market';
 export { lawyerFee, lawyerWait } from './calm';

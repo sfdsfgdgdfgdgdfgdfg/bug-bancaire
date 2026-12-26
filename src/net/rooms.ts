@@ -3,11 +3,14 @@ import type { JobId } from '../engine';
 import { PROJECT, SERVER } from './config';
 
 /** Accès au serveur des salons, par l'API web de Firestore : quelques requêtes, aucune bibliothèque. */
-export interface Room { mode: Mode; seed: string; host: string; startedAt?: string }
+export interface Room { mode: Mode; seed: string; host: string; at: string; startedAt?: string }
 export interface Friend { id: string; name: string; score: number; worth: number; income: number; status: string; done: boolean; at: string }
 export interface Message { id: string; from: string; text: string; at: string }
 /** Défi : `a` est le score de celui qui défie, `b` celui de l'autre, -1 tant qu'il n'a pas joué. */
 export interface Challenge { id: string; from: string; to: string; job: JobId; bet: number; a: number; b: number; state: 'open' | 'done' | 'refused'; at: string }
+/** Coin d'un ami : réserve à l'heure `until`, dernier ordre d'ami déjà compté dedans. */
+export interface SharedCoin { id: string; name: string; emoji: string; slogan: string; euros: number; tokens: number; hype: number; born: number; state: 'ouvert' | 'vide' | 'ferme'; until: string; at: string }
+export interface Trade { id: string; from: string; to: string; born: number; euros: number; qty: number; at: string }
 export type Summary = Omit<Friend, 'id' | 'at'>;
 
 type Raw = { stringValue?: string; integerValue?: string; doubleValue?: number | string; booleanValue?: boolean; timestampValue?: string };
@@ -23,7 +26,9 @@ export const available = PROJECT !== '';
 
 const encode = (x: Data): Record<string, Raw> => Object.fromEntries(Object.entries(x).map(([k, v]) => [k,
   typeof v === 'string' ? { stringValue: v } : typeof v === 'boolean' ? { booleanValue: v } : Number.isInteger(v) && Math.abs(v) < 1e15 ? { integerValue: String(v) } : { doubleValue: v }]));
-const value = (r: Raw) => r.stringValue ?? r.timestampValue ?? r.booleanValue ?? Number(r.integerValue ?? r.doubleValue ?? 0);
+/** Heure du serveur à neuf décimales : deux heures se comparent alors comme du texte. */
+const stamp = (t: string) => { const [day, rest = ''] = t.replace('Z', '').split('.'); return `${day}.${rest.padEnd(9, '0')}Z`; };
+const value = (r: Raw) => r.stringValue ?? (r.timestampValue && stamp(r.timestampValue)) ?? r.booleanValue ?? Number(r.integerValue ?? r.doubleValue ?? 0);
 const decode = <T,>(doc: Doc) => ({ id: doc.name.split('/').pop(), ...Object.fromEntries(Object.entries(doc.fields ?? {}).map(([k, v]) => [k, value(v)])) }) as T;
 
 export class NetError extends Error { constructor(readonly status: number) { super(`Serveur : ${status}`); } }
@@ -73,4 +78,8 @@ export const sendChallenge = (code: string, x: { from: string; to: string; job: 
 export const answerChallenge = (code: string, id: string, b: number) => write(`rooms/${code}/duels/${id}`, { b, state: b < 0 ? 'refused' : 'done' }, { exists: true, mask: true });
 export const players = (code: string, since: string) => changes<Friend>(code, 'players', since);
 export const messages = (code: string, since: string) => changes<Message>(code, 'messages', since, 40);
+export const pushCoin = (code: string, id: string, x: Omit<SharedCoin, 'id' | 'at'>) => write(`rooms/${code}/coins/${id}`, { ...x });
+export const coins = (code: string, since: string) => changes<SharedCoin>(code, 'coins', since);
+export const sendTrade = (code: string, x: Omit<Trade, 'id' | 'at'>) => write(`rooms/${code}/trades/${newId()}`, { ...x }, { exists: false });
+export const trades = (code: string, since: string) => changes<Trade>(code, 'trades', since, 200);
 export const challenges = (code: string, since: string) => changes<Challenge>(code, 'duels', since);

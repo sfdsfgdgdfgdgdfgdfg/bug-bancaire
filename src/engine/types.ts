@@ -37,6 +37,8 @@ export interface Coin {
   euros: number;
   tokens: number;
   hype: number;
+  /** Heure serveur du dernier ordre d'ami passé dans la réserve. */
+  until: string;
   history: number[];
   long: number[];
   creatorSales: { t: number; qty: number }[];
@@ -127,6 +129,8 @@ export interface Player {
   crypto: Record<string, Position>;
   tokens: Record<number, Position>;
   companies: Company[];
+  /** Coins d'amis détenus, par créateur et lancement. `value` : valeur au dernier prix reçu. */
+  shares: Record<string, { name: string; qty: number; cost: number; value: number }>;
   /** Biens achetés, et leurs améliorations installées. */
   estate: Record<string, string[]>;
   /** Revenus déjà soumis à l'impôt. */
@@ -178,6 +182,8 @@ export interface GameState {
   /** Heure locale du départ, en battements depuis minuit, et jour de la semaine (0 = lundi). */
   startOfDay: number;
   startWeekday: number;
+  /** Écart avec l'horloge du salon, en battements : les cours se calculent sur cette horloge. Zéro quand on joue seul. */
+  marketShift: number;
   /** Dernier battement, ou null quand la partie n'a pas de fin. */
   total: number | null;
   seed: string;
@@ -250,6 +256,11 @@ export type Action =
   | { type: 'news' }
   | { type: 'tax'; fraud: boolean }
   | { type: 'ad'; place: AdPlace; company?: number; /** Gains de l'absence, pour ce bonus seulement. */ gained?: number }
+  /** Coins entre amis. `pool` : réserve vue au moment de l'ordre. */
+  | { type: 'buyShare'; key: string; name: string; euros: number; pool: { euros: number; tokens: number } }
+  | { type: 'sellShare'; key: string; fraction: number; pool: { euros: number; tokens: number } }
+  | { type: 'friendTrade'; who: string; born: number; at: string; euros: number; qty: number }
+  | { type: 'shareValues'; values: Record<string, number | null> }
   /** Résultat d'un défi entre amis. */
   | { type: 'friend'; euros: number; won: boolean | null; label: string }
   | { type: 'restock'; business?: BusinessId }

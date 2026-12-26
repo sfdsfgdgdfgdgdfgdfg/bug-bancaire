@@ -19,6 +19,19 @@ service cloud.firestore {
         allow create, update: if id.size() <= 24 && d().keys().hasOnly(['name', 'score', 'worth', 'income', 'status', 'done', 'at'])
           && text(d().name, 16) && number(d().score) && number(d().worth) && number(d().income) && d().status is string && d().status.size() <= 40 && d().done is bool && now();
       }
+      // Le coin d'un joueur : l'état de sa réserve, publié par sa partie.
+      match /coins/{id} {
+        allow read: if true;
+        allow create, update: if id.size() <= 24 && d().keys().hasOnly(['name', 'emoji', 'slogan', 'euros', 'tokens', 'hype', 'born', 'state', 'until', 'at'])
+          && text(d().name, 16) && text(d().emoji, 16) && d().slogan is string && d().slogan.size() <= 60 && number(d().euros) && d().euros > 0 && number(d().tokens) && d().tokens > 0
+          && number(d().hype) && number(d().born) && d().state in ['ouvert', 'vide', 'ferme'] && d().until is string && d().until.size() <= 40 && now();
+      }
+      // Ordre passé dans le coin d'un ami. On n'efface ni ne corrige un ordre.
+      match /trades/{id} {
+        allow read: if true;
+        allow create: if d().keys().hasOnly(['from', 'to', 'born', 'euros', 'qty', 'at']) && text(d().from, 24) && text(d().to, 24) && d().from != d().to
+          && number(d().born) && number(d().euros) && d().euros >= 0 && number(d().qty) && d().qty >= 0 && now();
+      }
       match /messages/{id} {
         allow read: if true;
         allow create: if d().keys().hasOnly(['from', 'text', 'at']) && text(d().from, 24) && text(d().text, 140) && now();

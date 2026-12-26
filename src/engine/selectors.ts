@@ -1,6 +1,7 @@
 import { rules } from '../config/balance';
-import { quoteBuy, quoteSell } from './amm';
+import { quoteBuy, quoteSell, type Pool } from './amm';
 import { companiesProfit } from './companies';
+import { sharesWorth } from './friendCoins';
 import { estateIncome, estateSpent } from './estate';
 import { shopFactor } from './manage';
 import { DAY_NAMES } from './content';
@@ -101,12 +102,12 @@ export function wouldDump(s: GameState, coin: Coin, fraction: number): boolean {
 }
 
 export const quoteCoinBuy = (coin: Coin, euros: number) => quoteBuy(coin, euros);
-export const quoteCoinSell = (coin: Coin, qty: number) => quoteSell(coin, qty);
+export const quoteCoinSell = (coin: Pool, qty: number) => quoteSell(coin, qty);
 
 /** Patrimoine : la fortune, plus la moitié du prix des business et de leurs améliorations. Sert de score sans date de fin. */
 export const worth = (s: GameState, p: Player) => fortune(s, p) + 0.5 * p.sites.reduce(
   (sum, x) => sum + businessSpec(s, x.id).price * (1 + (rules(s).upgrade.cost * x.level * (x.level + 1)) / 2), 0)
-  + p.companies.reduce((sum, c) => sum + 0.5 * c.invested, 0) + 0.5 * estateSpent(p) + (p.bot ? 0 : s.bank.spent);
+  + p.companies.reduce((sum, c) => sum + 0.5 * c.invested, 0) + 0.5 * estateSpent(p) + (p.bot ? 0 : s.bank.spent + sharesWorth(p));
 
 /** Ce qui peut encore être placé dans une crypto. Infini quand il n'y a pas de plafond. */
 export function cryptoRoom(s: GameState, p: Player, id: string): number {

@@ -8,7 +8,7 @@ export function record(s: GameState, curve: { history: number[]; long: number[] 
   const { recent, every, long } = rules(s).history;
   curve.history.push(price);
   if (curve.history.length > recent) curve.history.shift();
-  if (long && s.t % every === 0) {
+  if (long && (s.t + s.marketShift) % every === 0) {
     curve.long.push(price);
     if (curve.long.length > long) curve.long.shift();
   }
@@ -18,11 +18,12 @@ export function record(s: GameState, curve: { history: number[]; long: number[] 
 function slowStep(s: GameState, c: Crypto): number {
   const M = rules(s).market;
   const spec = cryptoSpec(s, c.id);
-  if (s.t >= c.regimeUntil) {
+  const now = s.t + s.marketShift;
+  if (now >= c.regimeUntil) {
     c.trend = between(s.rng, 'market', -1, 1) * spec.trend;
-    c.regimeUntil = s.t + Math.round(between(s.rng, 'market', M.regimeMin, M.regimeMax));
+    c.regimeUntil = now + Math.round(between(s.rng, 'market', M.regimeMin, M.regimeMax));
   }
-  const pull = spec.kind === 'stable' ? M.stablePull * Math.log((spec.price * Math.exp(spec.drift * s.t)) / c.slow) : 0;
+  const pull = spec.kind === 'stable' ? M.stablePull * Math.log((spec.price * Math.exp(spec.drift * now)) / c.slow) : 0;
   const flash = s.flash?.crypto === c.id ? s.flash.push : 0;
   const step = flash + spec.drift + c.trend + pull + spec.vol * gaussian(s.rng, 'market') - spec.vol ** 2 / 2;
   return Math.max(spec.price * M.floorRatio, c.slow * Math.exp(step));
@@ -49,7 +50,7 @@ export function market(s: GameState): void {
 function between10(s: GameState, id: string, t: number, second: number, from: number, to: number): number {
   const x = second / rules(s).tickSeconds;
   const size = (cryptoSpec(s, id).wave ?? 0) * rules(s).market.micro;
-  const noise = (hash(`${s.seed}/${id}/${t}/${second}`) / 4294967296 - 0.5) * 2;
+  const noise = (hash(`${s.seed}/${id}/${t + s.marketShift}/${second}`) / 4294967296 - 0.5) * 2;
   // L'agitation s'annule aux deux bouts : la courbe passe exactement par les prix du moteur.
   return from * Math.exp(Math.log(to / from) * x + size * noise * Math.sqrt(x * (1 - x)) * 2);
 }

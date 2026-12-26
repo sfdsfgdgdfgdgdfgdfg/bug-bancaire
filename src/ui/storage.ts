@@ -4,7 +4,7 @@ import { PLACES, SECTORS, STATE_VERSION, unitOf, type Company, type GameState } 
 /** Une partie enregistrée. `startedAt` fait le lien entre les battements et l'heure réelle. */
 export interface Save { game: GameState; startedAt: number; savedAt: number; /** Partie entre amis. */ room?: RoomLink }
 /** Place du joueur dans un salon : code, identifiant et pseudo. */
-export interface RoomLink { code: string; id: string; name: string }
+export interface RoomLink { code: string; id: string; name: string; /** Heure serveur de création du salon, une fois la partie calée dessus. */ at?: string }
 /** Emplacement de sauvegarde : un mode, seul ou entre amis. */
 export type SlotId = Mode | `${Mode}-amis`;
 export const slotOf = (mode: Mode, room?: RoomLink | null): SlotId => (room ? `${mode}-amis` : mode);
@@ -33,12 +33,21 @@ export const load = (slot: SlotId): Save | null => safe(() => {
   if (x?.game?.version === 9) upgradeTaxes(x.game);
   if (x?.game?.version === 10) { x.game.version = 11; x.game.ads = { seen: [], last: {} }; }
   if (x?.game?.version === 11) upgradeEstate(x.game);
+  if (x?.game?.version === 12) upgradeShares(x.game);
   return x && x.game?.version === STATE_VERSION && slotOf(x.game.mode, x.room) === slot ? x : null;
 }, null);
 
+/** Ajoute les coins entre amis. */
+function upgradeShares(g: GameState): void {
+  g.version = STATE_VERSION;
+  g.marketShift = 0;
+  for (const c of g.coins) c.until = '';
+  for (const p of g.players) p.shares = {};
+}
+
 /** L'immobilier repart à zéro : tout ce qui a été payé est rendu quand le joueur referme le message. Rien ne se ferme, pas de début guidé. */
 function upgradeEstate(g: GameState): void {
-  g.version = STATE_VERSION;
+  g.version = 12;
   g.intro = null;
   g.open = [...PLACES];
   g.news = [];

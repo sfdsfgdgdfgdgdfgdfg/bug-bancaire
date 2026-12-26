@@ -4,6 +4,7 @@ import { companyAction } from './companies';
 import { casinoAction } from './casino';
 import { coinAction, launchPrice, postTo, tire } from './coin';
 import { adAction } from './ads';
+import { friendCoinAction } from './friendCoins';
 import { propertyAction } from './estate';
 import { introAction, introDone, newsAction } from './intro';
 import { manageAction } from './manage';
@@ -162,7 +163,7 @@ export function performMut(s: GameState, playerId: number, action: Action): Outc
   const p = s.players[playerId];
   if (!p) return no('Joueur inconnu.');
   if (s.finished) return no('La semaine est terminée.');
-  if (action.type !== 'friend' && action.type !== 'news' && isFrozen(s, p)) return no('Ton compte est gelé.');
+  if (action.type !== 'friend' && action.type !== 'news' && action.type !== 'friendTrade' && action.type !== 'shareValues' && isFrozen(s, p)) return no('Ton compte est gelé.');
   const own = coinOf(s, p.id);
 
   switch (action.type) {
@@ -198,7 +199,7 @@ export function performMut(s: GameState, playerId: number, action: Action): Outc
       const coin: Coin = {
         id: p.id, name, emoji: action.emoji, slogan: action.slogan.trim().slice(0, 60), launchedAt: s.t,
         ...newPool(), hype: rules(s).coin.startHype, history: [], long: [], creatorSales: [], dumped: false,
-        audience: 0, fatigue: 0, crowd: { tokens: 0, euros: 0 }, orders: [], wish: 0, wishUntil: 0, lastTheme: -1, question: null, nextQuestionAt: s.t + 2, asked: [], lastLive: -1e6, burned: 0, lastPost: -1e6, lastPartner: -1e6, lastRumor: -1e6,
+        audience: 0, fatigue: 0, crowd: { tokens: 0, euros: 0 }, orders: [], wish: 0, wishUntil: 0, lastTheme: -1, question: null, nextQuestionAt: s.t + 2, asked: [], lastLive: -1e6, burned: 0, until: '', lastPost: -1e6, lastPartner: -1e6, lastRumor: -1e6,
       };
       coin.history.push(poolPrice(coin));
       if (rules(s).history.long) coin.long.push(poolPrice(coin));
@@ -360,6 +361,8 @@ export function performMut(s: GameState, playerId: number, action: Action): Outc
       return p.bot || !rules(s).life.on ? no('Pas dans cette partie.') : lawyerAction(s, p);
     case 'tax':
       return p.bot || !rules(s).tax.on ? no('Pas dans cette partie.') : taxAction(s, p, action);
+    case 'buyShare': case 'sellShare': case 'friendTrade': case 'shareValues':
+      return p.bot ? no('Réservé au joueur.') : friendCoinAction(s, p, action);
     case 'friend': {
       if (p.bot || !Number.isFinite(action.euros)) return no('Impossible.');
       p.cash = Math.max(0, p.cash + action.euros);
