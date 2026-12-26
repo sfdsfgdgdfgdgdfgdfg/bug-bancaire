@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { rules, type Mode } from '../config/balance';
 import { ACHIEVEMENTS, activeBug, clock, coinsValue, cryptoValue, dailyIncome, eventContent, HUMAN, isFrozen, type Place } from '../engine';
 import { Arcade, type Session } from './Arcade';
@@ -84,12 +84,21 @@ export function App() {
   // Fermé pendant le début, le jeu reprend à la même étape : pas de résumé d'absence à ce moment-là.
   const guided = !!game?.intro;
   useEffect(() => { if (guided && absence) closeAbsence(); }, [guided, absence, closeAbsence]);
+  // Un lien d'invitation déjà utilisé sur ce téléphone rouvre la partie, au lieu de redemander un pseudo.
+  const reopen = useRef(() => {});
+  reopen.current = () => {
+    if (!code) return;
+    window.history.replaceState(null, '', window.location.pathname);
+    const m = MODES.find((k) => slots[k].friends?.room.code === code);
+    if (m) back(m, true);
+  };
+  useEffect(() => reopen.current(), []);
   if (!game) return (
     <div className="app">
       {choice ? <Pick key={choice.mode ?? 'code'} mode={choice.mode} code={code} solo={!!choice.mode && !!slots[choice.mode].solo} friends={choice.mode ? slots[choice.mode].friends?.room ?? null : null}
         onSolo={() => (slots[choice.mode!].solo ? back(choice.mode!) : begin(choice.mode!))} onResume={() => back(choice.mode!, true)}
         onLaunch={(x) => begin(x.mode, x.seed, x.room)} onKnown={(c) => { const m = MODES.find((k) => slots[k].friends?.room.code === c); if (m) back(m, true); return !!m; }} onClose={() => setChoice(null)} />
-        : <Home slots={slots} badges={badges} onPlay={() => (slots.infini.solo ? back('infini') : begin('infini'))} onPick={(mode) => setChoice({ mode })} onJoin={() => setChoice({ mode: null })} onBadges={() => setSheet('succes')} />}
+        : <Home slots={slots} badges={badges} onPlay={() => (slots.infini.solo ? back('infini') : begin('infini'))} onFriends={(m) => back(m, true)} onPick={(mode) => setChoice({ mode })} onJoin={() => setChoice({ mode: null })} onBadges={() => setSheet('succes')} />}
       {badgeSheet}
     </div>
   );
@@ -182,7 +191,7 @@ export function App() {
           </>}
         </>}
         {salon && self && (tab === 'classement' || (tab === 'moi' && mine === 'amis')) && <FriendsTab game={game} room={salon} me={self} frozen={blocked} play={setSession} />}
-        {(tab === 'classement' || (tab === 'moi' && mine === 'classement')) && <Ranking game={game} act={act} frozen={blocked} heist={long ? (target) => setSession({ kind: 'heist', target }) : undefined} />}
+        {(tab === 'classement' || (tab === 'moi' && mine === 'classement')) && <Ranking friends={salon ? salon.friends.filter((x) => x.id !== salon.link.id) : undefined} game={game} act={act} frozen={blocked} heist={long ? (target) => setSession({ kind: 'heist', target }) : undefined} />}
       </main>}
 
       <div className="dock">

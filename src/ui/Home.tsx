@@ -10,6 +10,8 @@ const TEXT: Record<Mode, [string, string]> = {
   rapide: ['Rapide', 'La semaine en 10 minutes, sans mini-jeux'],
 };
 
+const MODE: Record<Mode, string> = { infini: 'Carrière', semaine: 'Semaine', rapide: 'Rapide' };
+
 function status(g: GameState): string {
   if (g.finished) return 'terminée';
   const c = clock(g, g.t);
@@ -17,12 +19,15 @@ function status(g: GameState): string {
   return g.total === null ? `jour ${c.day + 1}, ${g.bank.percent} % de la banque` : `jour ${c.day + 1} sur 7`;
 }
 
-interface Props { slots: Slots; badges: string[]; onPlay: () => void; onPick: (m: Mode) => void; onJoin: () => void; onBadges: () => void }
+interface Props { slots: Slots; badges: string[]; onPlay: () => void; onFriends: (m: Mode) => void; onPick: (m: Mode) => void; onJoin: () => void; onBadges: () => void }
 
 /** Un seul choix en arrivant : jouer. Le reste est rangé derrière « Autres modes ». */
-export function Home({ slots, badges, onPlay, onPick, onJoin, onBadges }: Props) {
+export function Home({ slots, badges, onPlay, onFriends, onPick, onJoin, onBadges }: Props) {
   const [more, setMore] = useState(false);
   const game = slots.infini.solo;
+  const together = (['infini', 'semaine', 'rapide'] as const).filter((m) => slots[m].friends);
+  const alone = <button className={`play ${!game && together.length ? 'second' : ''}`} onClick={onPlay}>{together.length > 0 ? 'Jouer seul' : 'Jouer'}{game && <small>{status(game)[0].toUpperCase() + status(game).slice(1)}</small>}</button>;
+  const friendly = together.map((m) => <button key={m} className={`play friends ${game ? 'second' : ''}`} onClick={() => onFriends(m)}>Jouer entre amis<small>{MODE[m]}, code {slots[m].friends!.room.code}</small></button>);
   if (more) return (
     <div className="pick">
       <button className="back" onClick={() => setMore(false)}>‹ Retour</button>
@@ -40,7 +45,8 @@ export function Home({ slots, badges, onPlay, onPick, onJoin, onBadges }: Props)
       <div className="notif"><Plum size={34} /><p><b>Banque Mirabelle</b>Virement reçu : +1000,00 €<br />Motif : « test ne pas valider »</p></div>
       <h1>Bug Empire</h1>
       <p className="pitch">La banque t’a versé 1000 € par erreur. Fais-en un empire, puis rachète la banque.</p>
-      <button className="play" onClick={onPlay}>Jouer{game && <small>{status(game)[0].toUpperCase() + status(game).slice(1)}</small>}</button>
+      {/* La partie déjà commencée passe en premier : on ne doit pas en ouvrir une autre par erreur. */}
+      {game || !together.length ? <>{alone}{friendly}</> : <>{friendly}{alone}</>}
       <button className="wide" onClick={() => setMore(true)}>Autres modes <b>Semaine, Rapide, amis</b></button>
       <button className="wide" onClick={onBadges}>Succès <b>{badges.length} sur {ACHIEVEMENTS.length}</b></button>
       <small>Argent fictif. Parties gardées sur cet appareil.</small>
