@@ -12,7 +12,7 @@ import { flashTick, lifeTick } from './life';
 import { market, record } from './market';
 import { missionsMidnight, missionsTick } from './missions';
 import { rand } from './rng';
-import { activeBug, businessSpec, dailyIncome, dayOf, liquid, vaultRoom } from './selectors';
+import { activeBug, businessSpec, shopIncome, dayOf, liquid, vaultRoom } from './selectors';
 import { cloneState, HUMAN, planBugs, pushFeed } from './state';
 import type { GameState } from './types';
 
@@ -86,7 +86,7 @@ function finish(s: GameState): void {
 }
 
 /** Version interne qui modifie `s` : utilisée par `tick`, `advance` et les simulations. */
-export function tickMut(s: GameState): void {
+export function tickMut(s: GameState, away = false): void {
   if (s.finished) return;
   const R = rules(s);
   s.t++;
@@ -94,14 +94,14 @@ export function tickMut(s: GameState): void {
   market(s);
 
   for (const p of s.players) {
-    if (p.companies.length) companiesTick(s, p);
+    const firms = p.companies.length ? companiesTick(s, p) : 0;
     if (R.manage.on && !p.bot) manageTick(s, p);
-    // Des sociétés en perte vident le compte, mais ne créent jamais de dette.
-    const income = Math.max(-p.cash, dailyIncome(s, p) / R.time.dayTicks);
+    // En absence, les bots tournent au ralenti : on retrouve la course à peu près où on l'a laissée.
+    const income = (shopIncome(s, p) * (away && p.bot ? R.bots.awayRate : 1)) / R.time.dayTicks;
     p.cash += income;
     p.stats.income += income;
-    if (p.autoDeposit && income > 0) {
-      const euros = Math.min(income, vaultRoom(s, p));
+    if (p.autoDeposit && income + firms > 0) {
+      const euros = Math.min(income + firms, vaultRoom(s, p));
       p.cash -= euros;
       p.vault += euros;
       p.stats.deposited += euros;
@@ -123,7 +123,7 @@ export function tickMut(s: GameState): void {
   const first = Math.floor(rand(s.rng, 'bots') * s.players.length);
   for (let i = 0; i < s.players.length; i++) {
     const p = s.players[(first + i) % s.players.length];
-    if (p.bot) botTurn(s, p);
+    if (p.bot) botTurn(s, p, away ? 1 / R.bots.awayRate : 1);
   }
 
   for (const c of s.coins) {
@@ -145,10 +145,12 @@ export function tickMut(s: GameState): void {
 /** Avance la partie d'un battement et renvoie un nouvel état. */
 export const tick = (state: GameState): GameState => advance(state, state.t + 1);
 
-/** Rattrape le temps écoulé d'un coup, par exemple après une absence. */
+/** Rattrape le temps écoulé d'un coup, par exemple après une absence. Passé un court délai, le joueur est considéré absent. */
 export function advance(state: GameState, until: number): GameState {
   if (state.finished || until <= state.t) return state;
   const next = cloneState(state);
-  while (next.t < until && !next.finished) tickMut(next);
+  const { awayRate, awayAfter } = rules(state).bots;
+  const gone = awayRate < 1 && until - state.t > awayAfter ? state.t + awayAfter : Infinity;
+  while (next.t < until && !next.finished) tickMut(next, next.t >= gone);
   return next;
 }

@@ -12,9 +12,9 @@ import type { BusinessId, GameState, Player } from './types';
 const roll = (s: GameState, p: number) => rand(s.rng, 'bots') < p;
 
 /** Un bot joue avec exactement les mêmes actions que le joueur. */
-export function botTurn(s: GameState, p: Player): void {
+export function botTurn(s: GameState, p: Player, slow = 1): void {
   const mind = p.bot!;
-  if (isFrozen(s, p) || (s.t + p.id * rules(s).bots.stagger) % rules(s).bots.every !== 0) return;
+  if (isFrozen(s, p) || (s.t + p.id * rules(s).bots.stagger) % Math.round(rules(s).bots.every * slow) !== 0) return;
   const { sideShare, every } = rules(s).bots;
   if (sideShare) p.cash += (paceOf(s, p) * sideShare * every) / rules(s).time.dayTicks;
   chase(s, p);

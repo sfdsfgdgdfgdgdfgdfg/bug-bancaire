@@ -7,7 +7,7 @@ import { HUMAN, pushFeed } from './state';
 import type { GameState, Outcome, Player } from './types';
 
 /** Fortune prise en compte pour les gains annexes, bornée par les revenus pour ne pas faire boule de neige sans fin. */
-export const paceOf = (s: GameState, p: Player) => Math.min(fortune(s, p), 1000 + 1.5 * dailyIncome(s, p));
+export const paceOf = (s: GameState, p: Player) => Math.min(fortune(s, p), 1000 + 1.5 * Math.max(0, dailyIncome(s, p)));
 
 /** Mise d'un événement ou d'une mission : elle suit la fortune du joueur, arrondie à 10 €. */
 export function stakeFor(s: GameState, p: Player): number {

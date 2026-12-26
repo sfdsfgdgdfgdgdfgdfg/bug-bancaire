@@ -1,25 +1,52 @@
-import { fullSets, HUMAN, ITEMS, jobTired, JOBS, levelInfo, PERKS, rulesOf, SETS, topTier, type Action, type GameState, type Outcome } from '../engine';
+import { rules } from '../config/balance';
+import { cryptoSpec, eventContent, firmTodo, fullSets, HUMAN, ITEMS, jobTired, JOBS, levelInfo, PERKS, rulesOf, SETS, topTier, type Action, type GameState, type Outcome } from '../engine';
 import { TIERS, type Session } from './Arcade';
+import { shopTasks } from './Empire';
 import { Face } from './Face';
 import { euros, percent, span } from './format';
+import { JobIcon } from './icons';
 import { bestScore } from './storage';
 import { Street } from './Street';
-import { JobIcon } from './icons';
+import { missionName, missionPrize } from './Todo';
 
-interface Props { game: GameState; act: (a: Action) => boolean; quiet: (a: Action) => Outcome | null; say: (t: string) => void; frozen: boolean; paused: boolean; play: (s: Session) => void; album: () => void; goMarket: (crypto: string) => void }
+/** Où mène une ligne de la liste « À faire ». */
+export interface Go { shop: (id: string) => void; firm: (id: number) => void; vault: () => void; market: (crypto: string) => void; event: (key: number | string) => void; jobs: () => void }
+interface Item { key: string; text: string; sub?: string; label: string; run: () => void; off?: boolean }
 
-export function Quarter({ game, act, quiet, say, frozen, paused, play, album, goMarket }: Props) {
+/** Tout ce qui attend une décision, du plus pressé au moins pressé. */
+export function todoList(game: GameState, act: (a: Action) => boolean, go: Go): Item[] {
   const me = game.players[HUMAN];
-  const R = rulesOf(game);
-  const { level, have, need } = levelInfo(game, me);
+  const R = rules(game);
+  const time = (t: number) => span(t * R.tickSeconds);
+  const items: Item[] = [];
+  const c = game.control;
+  if (c && me.sites.length && me.cash > 100 && c.nextAt - game.t < 360) items.push({ key: 'controle', text: `Contrôle dans ${time(c.nextAt - game.t)}`, sub: `${euros(me.cash)} hors du coffre`, label: 'Coffre', run: go.vault });
+  for (const e of game.events) items.push({ key: `e${e.key}`, text: eventContent(e.id)?.title ?? 'Événement', label: 'Décider', run: () => go.event(e.key) });
+  game.missions.forEach((m, i) => { if (m.done && !m.claimed) items.push({ key: `m${m.id}`, text: 'Mission réussie', sub: missionName(m), label: missionPrize(m), run: () => act({ type: 'claim', mission: i }) }); });
+  const tasks = shopTasks(game);
+  const name = (id: string) => R.businesses.find((b) => b.id === id)!.name;
+  for (const t of tasks) if (t.kind === 'panne') items.push({ key: `p${t.id}`, text: `${name(t.id)} en panne`, label: 'Réparer', run: () => go.shop(t.id) });
+  const low = tasks.filter((t) => t.kind === 'stock');
+  if (low.length) items.push({ key: 'stock', text: low.length > 1 ? `${low.length} stocks presque vides` : `Stock presque vide : ${name(low[0].id).toLowerCase()}`, label: 'Remplir', run: () => act({ type: 'restock' }) });
+  for (const f of me.companies) { const todo = firmTodo(game, f); if (todo) items.push({ key: `f${f.id}`, text: f.name, sub: todo, label: 'Voir', run: () => go.firm(f.id) }); }
+  const wrong = tasks.filter((t) => t.kind === 'prix');
+  if (wrong.length) items.push({ key: 'prix', text: wrong.length > 1 ? `${wrong.length} prix à revoir` : `Prix à revoir : ${name(wrong[0].id).toLowerCase()}`, label: 'Voir', run: () => go.shop(wrong[0].id) });
+  if (game.flash) items.push({ key: 'flash', text: `${cryptoSpec(game, game.flash.crypto).name} devrait ${game.flash.up ? 'grimper' : 'chuter'}`, sub: `Vrai deux fois sur trois, encore ${time(game.flash.until - game.t)}`, label: 'Voir', run: () => go.market(game.flash!.crypto) });
+  if (!me.sites.length && !me.works.length) items.push({ key: 'debut', text: 'Ouvre ta première boutique', sub: 'Elle rapporte chaque jour et te donne un coffre', label: 'Voir', run: () => go.shop('') });
+  return items;
+}
+
+interface Props { game: GameState; act: (a: Action) => boolean; quiet: (a: Action) => Outcome | null; say: (t: string) => void; frozen: boolean; paused: boolean; play: (s: Session) => void; go: Go; all: boolean; showAll: () => void }
+
+export function Quarter({ game, act, quiet, say, frozen, paused, play, go, all, showAll }: Props) {
+  const me = game.players[HUMAN];
+  const { level } = levelInfo(game, me);
   const duel = game.duel;
-  const flash = game.flash;
-  const name = flash && R.cryptos.find((c) => c.id === flash.crypto)!.name;
+  const items = todoList(game, act, go);
+  const shown = all ? items : items.slice(0, 4);
   return (
     <>
       <Street game={game} quiet={quiet} say={say} paused={paused || frozen} casino={() => play({ kind: 'casino' })} />
-      <div className="level"><b>Niveau {level}</b><div className="gauge"><i style={{ width: `${(have / need) * 100}%` }} /></div><span>{Math.floor(have)} sur {need}</span></div>
-
       {game.offer.length > 0 && (
         <section className="perks">
           <h2>Niveau {level}, choisis un atout</h2>
@@ -34,26 +61,50 @@ export function Quarter({ game, act, quiet, say, frozen, paused, play, album, go
         </section>
       )}
       <section>
-        <button className="casinolink" disabled={frozen} onClick={() => play({ kind: 'casino' })}><b>Casino</b><span>Machine à sous, roulette, blackjack</span></button>
-        <h2>Petits boulots</h2>
-        <ul className="jobs">
-          {JOBS.map((j) => {
-            const locked = level < j.level;
-            const top = topTier(me, j.id);
-            const best = [3, 2, 1, 0].find((t) => bestScore(j.id, t) > 0);
-            return <li key={j.id}><button disabled={frozen || locked} onClick={() => play({ kind: 'job', job: j.id })}><JobIcon id={j.id} /><span><b>{j.name}</b><small>{locked ? `Niveau ${j.level}` : best === undefined ? 'Jamais joué' : `${TIERS[best]} ${bestScore(j.id, best)}`}</small></span>{!locked && <em>{TIERS[top]}</em>}</button></li>;
-          })}
-        </ul>
-        <p className="quiet">{jobTired(game) ? 'Paie réduite jusqu’à minuit.' : `Encore ${R.life.fullJobs - game.today.jobs} boulots payés plein tarif aujourd’hui.`}</p>
+        <h2>À faire maintenant</h2>
+        {items.length ? <ul className="now-list">{shown.map((x) => <li key={x.key}><span><b>{x.text}</b>{x.sub && <small>{x.sub}</small>}</span><button disabled={frozen} onClick={x.run}>{x.label}</button></li>)}</ul>
+          : <p className="quiet">Tout est en ordre. C’est le moment de jouer un peu.</p>}
+        {items.length > shown.length && <button className="link" onClick={showAll}>Voir les {items.length - shown.length} autres</button>}
       </section>
-      {flash && <section><button className="flash" onClick={() => goMarket(flash.crypto)}><b>Flash info : {name} devrait {flash.up ? 'grimper' : 'chuter'}</b><small>{span((flash.until - game.t) * R.tickSeconds)} restantes. Vrai deux fois sur trois.</small></button></section>}
       <section>
-        <button className="albumlink" onClick={album}><b>Collection</b><span>{Object.keys(me.items).length} sur {ITEMS.length}{fullSets(me) > 0 && `, revenus ${percent(fullSets(me) * R.life.setBonus)}`}</span></button>
-        {Object.keys(me.perks).length > 0 && <p className="quiet">Atouts : {PERKS.filter((p) => me.perks[p.id]).map((p) => `${p.name}${me.perks[p.id] > 1 ? ` ×${me.perks[p.id]}` : ''}`).join(', ')}.</p>}
+        <h2>Jouer</h2>
+        <div className="duo"><button className="primary" disabled={frozen} onClick={go.jobs}>Petits boulots</button><button className="primary" disabled={frozen} onClick={() => play({ kind: 'casino' })}>Casino</button></div>
       </section>
     </>
   );
 }
+
+export function Jobs({ game, frozen, play }: { game: GameState; frozen: boolean; play: (s: Session) => void }) {
+  const me = game.players[HUMAN];
+  const { level } = levelInfo(game, me);
+  return (
+    <>
+      <p className="quiet">{jobTired(game) ? 'Paie réduite jusqu’à minuit.' : `Encore ${rulesOf(game).life.fullJobs - game.today.jobs} payés plein tarif aujourd’hui.`} Chaque réussite avance tes chantiers.</p>
+      <ul className="jobs">
+        {JOBS.map((j) => {
+          const locked = level < j.level;
+          const best = [3, 2, 1, 0].find((t) => bestScore(j.id, t) > 0);
+          return <li key={j.id}><button disabled={frozen || locked} onClick={() => play({ kind: 'job', job: j.id })}><JobIcon id={j.id} /><span><b>{j.name}</b><small>{locked ? `Niveau ${j.level}` : best === undefined ? 'Jamais joué' : `${TIERS[best]} ${bestScore(j.id, best)}`}</small></span>{!locked && <em>{TIERS[topTier(me, j.id)]}</em>}</button></li>;
+        })}
+      </ul>
+    </>
+  );
+}
+
+export function Level({ game }: { game: GameState }) {
+  const me = game.players[HUMAN];
+  const { level, have, need } = levelInfo(game, me);
+  const perks = PERKS.filter((p) => me.perks[p.id]);
+  return (
+    <section>
+      <h2>Niveau {level}</h2>
+      <div className="gauge"><i style={{ width: `${(have / need) * 100}%` }} /></div>
+      <p className="quiet">{Math.floor(have)} points sur {need}.{perks.length > 0 && ` Atouts : ${perks.map((p) => `${p.name}${me.perks[p.id] > 1 ? ` ×${me.perks[p.id]}` : ''}`).join(', ')}.`}</p>
+    </section>
+  );
+}
+
+export const collection = (game: GameState) => { const me = game.players[HUMAN]; return `${Object.keys(me.items).length} sur ${ITEMS.length}${fullSets(me) > 0 ? `, revenus ${percent(fullSets(me) * rulesOf(game).life.setBonus)}` : ''}`; };
 
 export function Album({ game }: { game: GameState }) {
   const me = game.players[HUMAN];

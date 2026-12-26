@@ -15,7 +15,7 @@ export function AbsenceSummary({ before, after }: Absence) {
   const nth = (n: number) => (n === 1 ? '1re' : `${n}e`);
   return (
     <>
-      <p className="big">{euros(now.stats.income - was.stats.income)}<small> gagnés par tes business en {span((after.t - before.t) * rules(after).tickSeconds)}</small></p>
+      <p className="big">{euros(now.stats.income - was.stats.income)}<small> gagnés par tes affaires en {span((after.t - before.t) * rules(after).tickSeconds)}</small></p>
       <ul className="recap">
         {done.map((w, i) => <li key={i}><b>{businessSpec(after, w.id).name}</b> {w.site === null ? 'a ouvert' : 'est amélioré'}</li>)}
         {waiting > 0 && <li><b>{waiting > 1 ? `${waiting} événements` : 'Un événement'}</b> {waiting > 1 ? 'attendent' : 'attend'} ta réponse</li>}

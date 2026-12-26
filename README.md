@@ -20,10 +20,10 @@ Une partie par mode peut être en cours. Les 55 succès sont gardés d'une parti
 - **6 petits boulots** jouables à l'infini : chasse aux bugs, coup de feu au kebab, faux billets, livraison, trading éclair, code du coffre. Ils paient, donnent de l'expérience et accélèrent les chantiers. Quatre difficultés, de Facile à Infernal : 70 sur 100 ouvre la suivante, et sous 40 on n'est pas payé.
 - **Casino** : machine à sous, roulette et blackjack, avec de l'argent fictif. Mise maximale : un dixième du solde. Retour moyen affiché en jeu : 93, 97 et 98 € environ pour 100 € joués.
 - **Coin** : un public achète et vend en continu selon la taille du public, la hype et la réputation, et l'écran dit pourquoi. On publie selon l'envie du moment, on répond aux questions, on passe en direct (20 secondes à taper l'écran, sans échec possible), on détruit des jetons, on paie des pubs. On peut supprimer son coin et en relancer un autre, plus cher et avec moins de public. Existe aussi en partie rapide. Les bots lancent aussi les leurs dès les premières minutes, s'en échangent les jetons et achètent le tien.
-- **Entreprises** : jusqu'à 12 sociétés dans 10 secteurs. La création se paie, de plus en plus cher. Il faut embaucher, tenir le moral, suivre la conjoncture du secteur, développer (60 niveaux) et, dès le niveau 10, entrer en bourse. Une société peut perdre de l'argent, jamais créer de dette.
+- **Sociétés** : jusqu'à 12, dans 10 secteurs qui se jouent chacun différemment (équipes à répartir, camions, immobilier, création de jeux, mode, lignes de transport, revente d'énergie, recherche, lancements, grille télé). Une société rapporte un peu seule et environ trois fois plus si on s'en occupe. Développement par niveaux, bourse dès le niveau 10.
 - **Gestion des boutiques** : stock à refaire, prix à adapter à une demande qui change toutes les 100 minutes, pannes à payer ou à réparer soi-même avec un mini-jeu.
-- **Gestion des sociétés** : stratégie (équilibre, volume, qualité, recherche), contrats à choisir et à tenir dans les délais, 10 crises à trancher. Un joueur automatique qui s'en occupe finit premier là où le même, sans rien gérer, finit 7e ou 8e. Rien ne s'accumule sans fin en absence : deux pannes et deux crises au plus.
-- **Racheter la banque** (Carrière) : 1 % toutes les 20 h réelles au plus, de 1 M€ à 31 Md€, avec toujours plus de sociétés exigées. Même sans aucun problème d'argent, il faut 83 vrais jours. Un joueur automatique bien réglé, qui passe 3 fois par jour, met 101 jours.
+- **Absence** (Carrière) : passé dix minutes, les bots tournent à mi-vitesse (`bots.awayRate`). En 8 h, le bot médian fait ×5 au lieu de ×18.
+- **Racheter la banque** (Carrière) : 1 % toutes les 20 h réelles au plus, de 1 M€ à 31 Md€, avec toujours plus de sociétés exigées. Même sans aucun problème d'argent, il faut 83 vrais jours. Un joueur automatique qui passe trois fois par jour en possède 70 % au bout de 80 jours (simulation arrêtée là).
 - **Niveaux** : chaque niveau donne un atout à choisir parmi trois (13 atouts en tout).
 - **Duels** : les bots te défient sur un boulot, avec une mise.
 - **Gros coup** : braquer un bot se joue en trois manches, et l'adresse compte.
@@ -64,8 +64,8 @@ npm run dev
 - `src/engine/eventsContent.ts` : les événements à choix, en données. En ajouter un se fait ici.
 - `src/engine/achievements.ts` et `missions.ts` : succès et missions.
 - `src/engine/life.ts`, `levels.ts`, `items.ts` : boulots, rue, duels, flash info, niveaux et collection.
-- `src/engine/companies.ts` : entreprises et rachat de la banque. `src/engine/coin.ts` et `coinTalk.ts` : salon du coin.
-- `src/engine/manage.ts` et `manageContent.ts` : stocks, prix, pannes, contrats et crises.
+- `src/engine/companies.ts` : création, développement, bourse et rachat de la banque. `src/engine/sectors.ts` : le métier de chaque secteur, affiché par `src/ui/FirmPanels.tsx`. `src/engine/coin.ts` et `coinTalk.ts` : salon du coin.
+- `src/engine/manage.ts` et `manageContent.ts` : stocks, prix et pannes des boutiques.
 - `src/engine/market.ts` : cours des cryptos. Entre deux battements de 10 s, `atSecond` calcule le prix à la seconde, toujours le même pour une même seed.
 - `src/engine/crowd.ts` : le public des coins. `src/engine/casino.ts` : tirages et règlements.
 - `src/ui/jeux` : les six mini-jeux, avec leurs réglages par difficulté en tête de fichier. Chacun reçoit `onEnd(score)`, de 0 à 100, et le moteur décide seul de la paie.

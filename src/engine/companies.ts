@@ -1,9 +1,10 @@
 import { rules, type SectorId } from '../config/balance';
 import { recordMove } from './actions';
 import { hash } from './rng';
+import { earn, SECTORS } from './sectors';
 import type { Action, Company, GameState, Outcome, Player } from './types';
 
-type CompanyAction = Extract<Action, { type: 'found' | 'hire' | 'fire' | 'bonus' | 'grow' | 'list' | 'sellCompany' | 'buyBank' }>;
+type CompanyAction = Extract<Action, { type: 'found' | 'firm' | 'grow' | 'list' | 'sellCompany' | 'buyBank' }>;
 const no = (message: string): Outcome => ({ ok: false, message });
 const yes = (message: string, tone: 'good' | 'info' | 'bad' = 'good'): Outcome => ({ ok: true, message, tone });
 const eur = (n: number) => `${Math.round(n).toLocaleString('fr-FR')} €`;
@@ -21,25 +22,17 @@ export function sectorTrend(s: GameState, id: SectorId, t = s.t): number {
 /** Frais de création : le prix du secteur, plus cher à chaque société déjà possédée. */
 export const foundPrice = (s: GameState, p: Player, id: SectorId) =>
   Math.round((sectorOf(s, id).price * rules(s).companies.priceGrowth ** p.companies.length) / 100) * 100;
-export const staffNeeded = (c: Company) => 2 + c.level;
-/** Chiffre d'affaires par jour à effectif complet, en conjoncture normale. */
+/** Chiffre d'affaires de référence par jour à ce niveau. */
 export const potential = (s: GameState, c: Company) => sectorOf(s, c.sector).revenue * rules(s).companies.revenueGrowth ** (c.level - 1);
-export const wages = (s: GameState, c: Company) => (potential(s, c) * rules(s).companies.wageShare * c.staff) / staffNeeded(c);
-export const sales = (s: GameState, c: Company) =>
-  potential(s, c) * Math.min(1, c.staff / staffNeeded(c)) * (0.5 + 0.6 * (c.morale / 100)) * sectorTrend(s, c.sector)
-  * rules(s).manage.strategies[c.strategy].sales * (c.crisis ? rules(s).manage.crisis : 1) * (c.contract ? rules(s).manage.contractSales : 1);
-/** Bénéfice par jour pour le joueur. Peut être négatif. */
-export function profit(s: GameState, c: Company): number {
-  const net = sales(s, c) - wages(s, c);
-  return c.listed && net > 0 ? net * (1 - rules(s).companies.listing.share) : net;
-}
+/** Bénéfice normal d'un battement : l'unité de compte des dix secteurs. */
+export const unitOf = (s: GameState, c: Company) => (potential(s, c) * rules(s).companies.margin * sectorTrend(s, c.sector)) / rules(s).time.dayTicks;
+/** Bénéfice par jour, au rythme de la dernière demi-heure. */
+export const profit = (s: GameState, c: Company) => c.rate * rules(s).time.dayTicks;
 export const companiesProfit = (s: GameState, p: Player) => (p.companies.length ? p.companies.reduce((n, c) => n + profit(s, c), 0) : 0);
-export const hirePrice = (s: GameState, c: Company) => Math.ceil((potential(s, c) * 0.25) / staffNeeded(c));
-export const bonusPrice = (s: GameState, c: Company) => Math.ceil(wages(s, c) * rules(s).companies.bonusDays);
 export const growPrice = (s: GameState, c: Company) =>
   Math.round((sectorOf(s, c.sector).price * 0.5 * rules(s).companies.costGrowth ** (c.level - 1)) / 10) * 10;
-export const growTicks = (s: GameState, c: Company) => Math.round(rules(s).companies.growTicks * c.level ** 1.4 * rules(s).manage.strategies[c.strategy].growth);
-export const listingPrice = (s: GameState, c: Company) => Math.round(potential(s, c) * (1 - rules(s).companies.wageShare) * rules(s).companies.listing.days);
+export const growTicks = (s: GameState, c: Company) => Math.round(rules(s).companies.growTicks * c.level ** 1.4);
+export const listingPrice = (s: GameState, c: Company) => Math.round(potential(s, c) * rules(s).companies.margin * rules(s).companies.listing.days);
 export const resale = (s: GameState, c: Company) => Math.round(c.invested * (c.listed ? 0.3 : rules(s).companies.resale));
 
 /** Prix du prochain pour cent de la banque, et moment où il pourra être acheté. */
@@ -68,10 +61,11 @@ export function companyAction(s: GameState, p: Player, a: CompanyAction): Outcom
     if (p.companies.length >= C.max) return no(`${C.max} sociétés au plus.`);
     const price = foundPrice(s, p, a.sector);
     if (!pay(price)) return no(`Il te faut ${eur(price)} sur le compte.`);
-    p.companies.push({ id: s.nextCompanyId++, sector: a.sector, name, foundedAt: s.t, level: 1, staff: 1, morale: 70, growth: null, listed: false, invested: price,
-      strategy: 'equilibre', strategyAt: -1e6, offers: [], offersAt: s.t, contract: null, last: null, crisis: null });
+    const c: Company = { id: s.nextCompanyId++, sector: a.sector, name, foundedAt: s.t, level: 1, growth: null, listed: false, invested: price, rate: 0, paid: 0, news: null, d: {} };
+    c.d = SECTORS[a.sector].init(s);
+    p.companies.push(c);
     p.stats.founded++;
-    return yes(`${name} est créée. Il lui faut ${staffNeeded(p.companies[p.companies.length - 1])} employés.`);
+    return yes(`${name} est créée.`);
   }
   if (a.type === 'buyBank') {
     if (!R.bank.on) return no('La banque n’est pas à vendre ici.');
@@ -89,26 +83,8 @@ export function companyAction(s: GameState, p: Player, a: CompanyAction): Outcom
   const c = p.companies.find((x) => x.id === a.company);
   if (!c) return no('Société introuvable.');
   switch (a.type) {
-    case 'hire': {
-      const n = Math.min(Math.floor(a.count), staffNeeded(c) - c.staff);
-      if (!(n > 0)) return no('L’équipe est au complet.');
-      const price = hirePrice(s, c) * n;
-      if (!pay(price)) return no(`Il te faut ${eur(price)} sur le compte.`);
-      c.staff += n;
-      return yes(`${n} embauche${n > 1 ? 's' : ''} chez ${c.name}.`);
-    }
-    case 'fire':
-      if (c.staff <= 1) return no('Il faut garder au moins une personne.');
-      c.staff--;
-      c.morale = Math.max(0, c.morale - 12);
-      return yes(`Un départ chez ${c.name}. Le moral baisse.`, 'info');
-    case 'bonus': {
-      const price = bonusPrice(s, c);
-      if (c.morale >= 95) return no('Le moral est déjà au plus haut.');
-      if (!pay(price)) return no(`Il te faut ${eur(price)} sur le compte.`);
-      c.morale = Math.min(100, c.morale + 30);
-      return yes(`Prime versée chez ${c.name}.`);
-    }
+    case 'firm':
+      return SECTORS[c.sector].act(s, p, c, a.act, a.a ?? 0, a.b ?? 0);
     case 'grow': {
       if (c.growth) return no('Déjà en développement.');
       if (c.level >= C.maxLevel) return no('Niveau maximum atteint.');
@@ -137,12 +113,18 @@ export function companyAction(s: GameState, p: Player, a: CompanyAction): Outcom
   }
 }
 
-/** Le moral s'use avec le temps, plus vite quand l'équipe est trop petite. Les développements se terminent même en absence. */
-export function companiesTick(s: GameState, p: Player): void {
-  const { moraleLoss } = rules(s).companies;
+/** Fait tourner chaque société, même en absence. Renvoie l'argent encaissé. */
+export function companiesTick(s: GameState, p: Player): number {
+  const before = p.cash;
   for (const c of p.companies) {
-    const short = c.staff < staffNeeded(c) ? 1.6 : 1;
-    c.morale = Math.max(10, c.morale - (moraleLoss * short * rules(s).manage.strategies[c.strategy].loss) / rules(s).time.dayTicks);
+    const sector = SECTORS[c.sector];
+    // Un fond commun tombe toujours, même sans s'en occuper.
+    earn(s, p, c, rules(s).companies.base + (sector.flow?.(s, c) ?? 0));
+    sector.tick?.(s, p, c);
+    // Les frais et gains décidés entre deux battements comptent dans celui-ci.
+    c.rate += (c.paid - c.rate) / 180;
+    c.paid = 0;
     if (c.growth && s.t >= c.growth.endsAt) { c.growth = null; c.level++; p.xp += 10; }
   }
+  return p.cash - before;
 }

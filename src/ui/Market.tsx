@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { rules } from '../config/balance';
 import { cryptoRoom, HUMAN, cryptoSpec, poolPrice, quoteCoinSell, type Action, type GameState } from '../engine';
 import { PriceChart, Spark } from './Chart';
-import { percent, price, span } from './format';
+import { percent, price } from './format';
 import { Orders } from './MyCoin';
 import { TradePanel } from './TradePanel';
 
@@ -29,7 +29,6 @@ export function Market({ game, act, frozen, start, second }: { game: GameState; 
 
   return (
     <>
-      {game.flash && <button className="flash slim" onClick={() => choose(game.flash!.crypto)}><b>Flash info : {cryptoSpec(game, game.flash.crypto).name} devrait {game.flash.up ? 'grimper' : 'chuter'}</b><small>{span((game.flash.until - game.t) * rules(game).tickSeconds)} restantes. Vrai deux fois sur trois.</small></button>}
       <section className="quote">
         <div className="title">
           <div><h2>{item.name}</h2><p>{item.sub}</p></div>

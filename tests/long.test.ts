@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { BALANCES, type Mode } from '../src/config/balance';
+import { BALANCES, type Mode, type SectorId } from '../src/config/balance';
 import {
-  ACHIEVEMENTS, atSecond, secondsSeries, CRISES, demandOf, growTicks, restockPrice, sales, shopFactor, bankPrice, foundPrice, profit, staffNeeded, levelOf, SETS, ranking, worth, activeBug, advance, applyAction, clock, countOf, dailyIncome, dayOf, eventContent, HUMAN, newGame, tick,
+  ACHIEVEMENTS, atSecond, secondsSeries, demandOf, restockPrice, shopFactor, bankPrice, foundPrice, profit, levelOf, SETS, ranking, worth, activeBug, advance, applyAction, clock, countOf, dailyIncome, dayOf, eventContent, HUMAN, newGame, tick,
   unlocked, vaultCapacity, vaultRoom, type Action, type GameState,
 } from '../src/engine';
+import { crowding, data, launchOdds, SECTORS, type Energie, type Immo, type Jeux, type Livraison, type Media, type Menage, type Pharma, type Spatial, type Transport, type Vetements } from '../src/engine';
 import { EVENTS } from '../src/engine/eventsContent';
 import { stakeFor } from '../src/engine/events';
 import { tickMut } from '../src/engine/tick';
@@ -475,42 +476,32 @@ describe('entreprises', () => {
     r.players[0].cash = 1e6;
     expect(applyAction(r, 0, { type: 'found', sector: 'menage', name: 'X' }).outcome.ok).toBe(false);
   });
-  it('équipe complète et moral haut rapportent, moral à zéro fait perdre de l’argent', () => {
-    let s = found(rich());
-    s = act(s, { type: 'hire', company: 1, count: 99 });
-    const c = me(s).companies[0];
-    expect(c.staff).toBe(staffNeeded(c));
-    const full = profit(s, c);
-    expect(full).toBeGreaterThan(0);
-    c.morale = 0;
-    expect(profit(s, c)).toBeLessThan(full * 0.5);
-    expect(applyAction(s, 0, { type: 'hire', company: 1, count: 1 }).outcome.ok).toBe(false);
-  });
-  it('le moral s’use, une prime le remonte, un développement finit pendant une absence', () => {
-    let s = act(found(rich()), { type: 'hire', company: 1, count: 99 });
-    s = act(s, { type: 'grow', company: 1 });
+  it('un développement finit pendant une absence, et la société rapporte sans surveillance', () => {
+    let s = act(found(rich()), { type: 'grow', company: 1 });
     s = advance(s, 2 * DAY);
     expect(me(s).companies[0].level).toBe(2);
-    expect(me(s).companies[0].morale).toBeLessThan(60);
-    const before = me(s).companies[0].morale;
-    expect(me(act(s, { type: 'bonus', company: 1 })).companies[0].morale).toBeCloseTo(before + 30);
-  });
-  it('des pertes vident le compte sans créer de dette', () => {
-    const s = act(found(rich(), 'jeux'), { type: 'hire', company: 1, count: 99 });
-    me(s).cash = 5;
-    me(s).companies[0].morale = 10;
-    for (let i = 0; i < DAY; i++) { me(s).companies[0].morale = 10; tickMut(s); expect(me(s).cash).toBeGreaterThanOrEqual(0); }
+    // Les contrôles de la banque ponctionnent le solde : on regarde ce qui a été gagné.
+    expect(me(s).stats.income).toBeGreaterThan(0);
+    expect(profit(s, me(s).companies[0])).toBeGreaterThan(0);
   });
   it('bourse à partir du niveau 10, une seule fois, contre une part des bénéfices', () => {
-    const s = act(found(rich()), { type: 'hire', company: 1, count: 99 });
+    const s = found(rich());
     expect(applyAction(s, 0, { type: 'list', company: 1 }).outcome.ok).toBe(false);
-    const c = me(s).companies[0];
-    c.level = 10; c.staff = 12; c.morale = 90;
-    const net = profit(s, c);
+    me(s).companies[0].level = 10;
     const r = act(s, { type: 'list', company: 1 });
     expect(me(r).cash).toBeGreaterThan(me(s).cash);
-    expect(profit(r, me(r).companies[0])).toBeCloseTo(net * 0.65);
+    const gain = (x: GameState) => me(tick(x)).cash - me(x).cash;
+    expect(gain(r)).toBeCloseTo(gain(s) * 0.65);
     expect(applyAction(r, 0, { type: 'list', company: 1 }).outcome.ok).toBe(false);
+  });
+  it('le dépôt automatique prend aussi l’argent des sociétés', () => {
+    const s = found(rich());
+    me(s).sites = [{ id: 'club', level: 0 }];
+    me(s).autoDeposit = true;
+    const cash = me(s).cash;
+    const r = tick(s);
+    expect(me(r).cash).toBeCloseTo(cash);
+    expect(me(r).vault).toBeGreaterThan(0);
   });
   it('revendre rend moins que ce qui a été investi', () => {
     const s = found(rich());
@@ -702,57 +693,133 @@ describe('gestion des boutiques', () => {
   });
 });
 
-describe('gestion des sociétés', () => {
-  const firm = () => {
-    let s = game('infini', 'gestionboite');
-    me(s).cash = 1e6;
-    s = act(s, { type: 'found', sector: 'livraison', name: 'Colis' });
-    return tick(act(s, { type: 'hire', company: 1, count: 9 }));
+describe('un métier par secteur', () => {
+  const firm = (sector: SectorId, level = 1) => {
+    let s = game('infini', `metier-${sector}`);
+    me(s).cash = 1e9;
+    s = act(s, { type: 'found', sector, name: 'Boite' });
+    me(s).companies[0].level = level;
+    return s;
   };
   const c = (s: GameState) => me(s).companies[0];
-  it('deux offres de contrat, une seule signée, payée si le travail est fini à temps', () => {
-    const s = firm();
-    expect(c(s).offers).toHaveLength(2);
-    let r = act(s, { type: 'signContract', company: 1, offer: c(s).offers[0].id });
-    expect(applyAction(r, 0, { type: 'signContract', company: 1, offer: c(r).offers[0].id }).outcome.ok).toBe(false);
-    r = act(r, { type: 'helpContract', company: 1, score: 100 });
-    expect(c(r).contract!.done).toBeGreaterThan(0.15);
-    c(r).contract!.done = 0.999;
-    expect(c(advance(r, r.t + 30)).last).toMatchObject({ won: true });
-    const late = structuredClone(r);
-    c(late).contract!.done = 0; c(late).contract!.until = late.t + 5;
-    const lost = advance(late, late.t + 6);
-    expect(c(lost).last).toMatchObject({ won: false });
-    expect(c(lost).last!.cash).toBeLessThan(0);
+  const d = <T,>(s: GameState) => data<T>(c(s));
+  const go = (s: GameState, what: string, a = 0, b = 0) => act(s, { type: 'firm', company: 1, act: what, a, b });
+  const fails = (s: GameState, what: string, a = 0, b = 0) => !applyAction(s, 0, { type: 'firm', company: 1, act: what, a, b }).outcome.ok;
+  const all = Object.keys(SECTORS) as SectorId[];
+
+  it('chaque secteur rapporte en absence, reste rejouable et refuse les ordres absurdes', () => {
+    for (const id of all) {
+      const s = firm(id, 8);
+      const r = advance(s, 2 * DAY);
+      expect(me(r).stats.income, id).toBeGreaterThan(me(s).stats.income);
+      expect(JSON.stringify(advance(s, 2 * DAY)), id).toBe(JSON.stringify(r));
+      for (const what of ['', 'nimporte', 'buy', 'price', 'fund', 'show', 'crew', 'check', 'launch', 'send']) for (const [a, b] of [[-1, -1], [99, 99], [1.5, 0.5]]) {
+        const x = applyAction(r, 0, { type: 'firm', company: 1, act: what, a, b });
+        expect(Number.isFinite(me(x.state).cash), `${id} ${what}`).toBe(true);
+      }
+    }
   });
-  it('les stratégies ont un prix, et on ne peut pas en changer sans arrêt', () => {
-    const s = firm();
-    c(s).crisis = null;
-    const volume = act(s, { type: 'strategy', company: 1, strategy: 'volume' });
-    expect(sales(volume, c(volume))).toBeCloseTo(sales(s, c(s)) * 1.2);
-    expect(applyAction(volume, 0, { type: 'strategy', company: 1, strategy: 'qualite' }).outcome.ok).toBe(false);
-    const research = act(s, { type: 'strategy', company: 1, strategy: 'recherche' });
-    expect(growTicks(research, c(research))).toBeLessThan(growTicks(s, c(s)));
+  it('nettoyage : des équipes bien placées rapportent plus', () => {
+    let s = firm('menage');
+    d<Menage>(s).clients.forEach((x) => { x.need = 1; x.crew = 0; });
+    const idle = advance(s, s.t + 30);
+    for (let i = 0; i < 4; i++) s = go(s, 'crew', i, 1);
+    expect(fails(s, 'crew', 0, 1)).toBe(true);
+    expect(me(advance(s, s.t + 30)).cash).toBeGreaterThan(me(idle).cash);
   });
-  it('chaque choix de chaque crise se résout, et la crise coûte tant qu’elle dure', () => {
-    for (const crisis of CRISES) crisis.choices.forEach((o, i) => {
-      expect(o.outcomes.reduce((n, e) => n + (e.p ?? 1), 0)).toBeCloseTo(1);
-      const s = firm();
-      c(s).crisis = null;
-      const calm = sales(s, c(s));
-      c(s).crisis = crisis.id;
-      expect(sales(s, c(s))).toBeLessThan(calm);
-      const r = act(s, { type: 'crisis', company: 1, choice: i });
-      expect(c(r).crisis).toBeNull();
-      expect(me(r).cash).toBeGreaterThanOrEqual(0);
-      expect(c(r).staff).toBeGreaterThanOrEqual(1);
+  it('livraison : le camion part, paie à l’arrivée et redevient libre', () => {
+    let s = go(go(firm('livraison'), 'send', 0), 'send', 0);
+    expect(fails(s, 'send', 0)).toBe(true);
+    s = advance(s, s.t + 120);
+    expect(d<Livraison>(s).trucks.every((x) => x.route < 0)).toBe(true);
+  });
+  it('immobilier : acheter, rénover, louer, libérer, vendre', () => {
+    let s = go(firm('immo'), 'buy', 0);
+    expect(d<Immo>(s).homes).toHaveLength(2);
+    s = advance(go(s, 'works', 1), s.t + 121);
+    expect(d<Immo>(s).homes[1].fresh).toBe(true);
+    s = go(s, 'rent', 1);
+    expect(fails(s, 'sell', 1)).toBe(true);
+    const r = go(go(s, 'rent', 1), 'sell', 1);
+    expect(me(r).cash).toBeGreaterThan(me(s).cash);
+    expect(d<Immo>(r).homes).toHaveLength(1);
+  });
+  it('immobilier : acheter et revendre aussitôt au prix fort ne rapporte rien', () => {
+    const s = firm('immo');
+    d<Immo>(s).offers[0].rate = 1;
+    const r = go(go(s, 'buy', 0), 'sell', 1);
+    expect(me(r).cash).toBeCloseTo(me(s).cash, 2);
+  });
+  it('jeux vidéo : trop tôt refusé, corriger les bugs améliore la note, les ventes suivent', () => {
+    let s = go(firm('jeux'), 'start', 1);
+    expect(fails(s, 'release')).toBe(true);
+    s = advance(s, s.t + 215);
+    d<Jeux>(s).game!.bugs = 8;
+    const dirty = go(s, 'release');
+    const clean = go(go(s, 'fix', 100), 'release');
+    expect(d<Jeux>(clean).shelf[0].score).toBeGreaterThan(d<Jeux>(dirty).shelf[0].score);
+    expect(d<Jeux>(advance(clean, clean.t + 60)).shelf[0].earned).toBeGreaterThan(0);
+  });
+  it('vêtements : une collection à la fois, mise en vente après la couture', () => {
+    let s = go(firm('mode'), 'launch', 0, 1);
+    expect(fails(s, 'launch', 1, 1)).toBe(true);
+    s = advance(s, s.t + 91);
+    expect(d<Vetements>(s).sales).toHaveLength(1);
+  });
+  it('transport : baisser le prix remplit, les lignes sont limitées par le niveau', () => {
+    const s = firm('transport');
+    expect(crowding(go(s, 'price', 0, -1), c(go(s, 'price', 0, -1)), 0)).toBeGreaterThan(crowding(s, c(s), 0));
+    expect(fails(s, 'open')).toBe(true);
+    expect(d<Transport>(go(firm('transport', 5), 'open')).lines).toHaveLength(3);
+  });
+  it('énergie : vendre vide les batteries, puis la recharge reprend seule', () => {
+    let s = firm('energie');
+    d<Energie>(s).charge = 60;
+    s = go(s, 'toggle');
+    expect(d<Energie>(advance(s, s.t + 6)).charge).toBeLessThan(60);
+    s = advance(s, s.t + 40);
+    expect(d<Energie>(s).selling).toBe(false);
+  });
+  it('médicaments : phase par phase, licence ou poursuite', () => {
+    let s = go(firm('pharma'), 'fund', 0, 0);
+    expect(fails(s, 'next', 0)).toBe(true);
+    d<Pharma>(s).labs[0] = { name: 'Test', risk: 0, phase: 1, until: 0 };
+    s = structuredClone(s);
+    const sold = go(s, 'license', 0);
+    expect(me(sold).cash).toBeGreaterThan(me(s).cash);
+    expect(d<Pharma>(sold).labs[0]).toBeNull();
+    expect(d<Pharma>(go(s, 'next', 0)).labs[0]!.until).toBeGreaterThan(s.t);
+  });
+  it('fusées : les vérifications augmentent les chances, puis il faut remonter une fusée', () => {
+    let s = firm('spatial');
+    const before = launchOdds(s, c(s));
+    const heavy = go(s, 'payload');
+    expect(launchOdds(heavy, c(heavy))).toBeLessThan(before);
+    d<Spatial>(s).checks = [0, 1, 2, 3];
+    expect(launchOdds(s, c(s))).toBeGreaterThan(before);
+    s = go(s, 'launch');
+    expect(fails(s, 'launch')).toBe(true);
+    expect(d<Spatial>(s).flights + d<Spatial>(s).lost).toBe(1);
+  });
+  it('télévision : changer de programme, mais pas sans arrêt', () => {
+    const s = advance(firm('media'), 30);
+    const r = go(s, 'show', 0, 1);
+    expect(d<Media>(r).grid[0].show).toBe(1);
+    expect(fails(r, 'show', 0, 2)).toBe(true);
+  });
+});
+
+describe('absence', () => {
+  it('en Carrière, les bots ralentissent quand le joueur est parti, pas quand il est là', () => {
+    const gains = [0, 1, 2, 3].map((n) => {
+      const s = advance(game('infini', `absence${n}`), 60);
+      const live = structuredClone(s);
+      while (live.t < 60 + 2 * DAY) tickMut(live);
+      const away = advance(s, 60 + 2 * DAY);
+      const total = (g: GameState) => g.players.filter((p) => p.bot).reduce((a, p) => a + worth(g, p), 0);
+      return total(away) / total(live);
     });
-  });
-  it('deux crises au plus en même temps, même après une longue absence', () => {
-    let s = game('infini', 'crises');
-    me(s).cash = 1e9;
-    for (let i = 0; i < 6; i++) s = act(s, { type: 'found', sector: 'menage', name: `S${i}` });
-    expect(me(advance(s, 6 * DAY)).companies.filter((x) => x.crisis).length).toBe(2);
+    expect(gains.reduce((a, b) => a + b, 0) / 4).toBeLessThan(0.7);
   });
 });
 

@@ -341,9 +341,9 @@ export function performMut(s: GameState, playerId: number, action: Action): Outc
       if (!rules(s).realTime) return no('Réservé aux parties en temps réel.');
       p.autoDeposit = action.on;
       return yes(action.on ? 'Tes revenus iront droit au coffre.' : 'Tes revenus restent sur ton compte.', 'info');
-    case 'found': case 'hire': case 'fire': case 'bonus': case 'grow': case 'list': case 'sellCompany': case 'buyBank':
+    case 'found': case 'firm': case 'grow': case 'list': case 'sellCompany': case 'buyBank':
       return p.bot ? no('Réservé au joueur.') : companyAction(s, p, action);
-    case 'restock': case 'setPrice': case 'repair': case 'strategy': case 'signContract': case 'helpContract': case 'crisis':
+    case 'restock': case 'setPrice': case 'repair':
       return p.bot ? no('Réservé au joueur.') : manageAction(s, p, action);
     case 'live': case 'answer': case 'burn': case 'closeCoin':
       return coinAction(s, p, action);

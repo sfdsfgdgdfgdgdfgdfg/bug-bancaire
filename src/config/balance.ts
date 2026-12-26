@@ -119,6 +119,8 @@ const RAPIDE = {
     investBase: 0.3, investTalent: 0.4,
     /** Les bots ont aussi leurs petites affaires, comme tes événements et missions : part de leur fortune par jour. */
     sideShare: 0,
+    /** Vitesse des bots pendant l'absence du joueur, après `awayAfter` battements. */
+    awayRate: 1, awayAfter: 60,
     /** Course serrée : part de l'écart avec le patrimoine du joueur que les bots en retard rattrapent par jour, et cible selon le talent. */
     chase: 0, chaseMin: 0.5, chaseMax: 1.25,
     /** Animation du marché des coins, par battement : chance d'un petit ordre, d'un post, d'un lancement tant qu'il y a moins de `coinsMin` coins de bots, et délai avant de supprimer un coin abandonné. */
@@ -153,11 +155,10 @@ const RAPIDE = {
     /** Flash info : une crypto bouge de `move`, dans le sens annoncé avec la probabilité `truth`. */
     flash: { min: 0, max: 0, lengthMin: 1, lengthMax: 1, moveMin: 0.015, moveMax: 0.04, truth: 0.68 },
   },
-  /** Entreprises (modes longs). Croissances par niveau, `wageShare` : salaires d'une équipe complète en part du chiffre d'affaires. */
+  /** Entreprises (modes longs). Croissances par niveau. Chaque secteur a son propre fonctionnement dans `src/engine/sectors.ts`. */
   companies: {
     on: false, max: 12, maxLevel: 60, priceGrowth: 1.4,
-    revenueGrowth: 1.15, costGrowth: 1.21, wageShare: 0.42, growTicks: 60,
-    moraleLoss: 9, bonusDays: 0.4, resale: 0.5,
+    revenueGrowth: 1.15, costGrowth: 1.21, /** Bénéfice normal, en part du chiffre d'affaires. */ margin: 0.5, /** Revenu garanti, en part du bénéfice normal. */ base: 0.2, growTicks: 60, resale: 0.5,
     listing: { level: 10, share: 0.35, days: 12 },
     sectors: <SectorSpec[]>[
       { id: 'menage', name: 'Nettoyage', price: 4000, revenue: 1700, swing: 0.15 },
@@ -178,15 +179,6 @@ const RAPIDE = {
     stocked: 1.12, empty: 0.8, stockHours: 9, stockCost: 0.05,
     priceMatch: 1.22, priceMiss: 0.72, demandTicks: 60,
     broken: 0.6, breakPerDay: 1.1, maxBroken: 2, repairCost: 0.06,
-    /** `growth` : durée des développements. `loss` : usure du moral. `contract` : prime sur les contrats tenus. */
-    strategies: {
-      equilibre: { sales: 1, loss: 1, growth: 1, contract: 1 },
-      volume: { sales: 1.2, loss: 2, growth: 1, contract: 1 },
-      qualite: { sales: 0.92, loss: 0.55, growth: 1, contract: 1.3 },
-      recherche: { sales: 0.8, loss: 1, growth: 0.6, contract: 1 },
-    },
-    strategyWait: 0, /** Travail d'un contrat, en jours d'équipe complète. */ contractMin: 0.08, contractMax: 0.35, contractSales: 0.75, penalty: 0.25, help: 0.12, offersMin: 1, offersMax: 1,
-    crisis: 0.75, crisisPerDay: 1.2, maxCrises: 2,
   },
   /** Rachat de la banque, but final du mode infini : un pour cent à la fois, de plus en plus cher. */
   bank: { on: false, price: 20000, growth: 1.105, cooldown: 0 },
@@ -258,7 +250,7 @@ const SEMAINE: Balance = {
   companies: { ...RAPIDE.companies, on: true, growTicks: 10 * MIN },
   // Les vagues rapides se rejouent à l'infini : un plafond évite qu'elles remplacent tout le reste.
   cryptoCap: { base: 1500, days: 0.3 },
-  manage: { ...RAPIDE.manage, on: true, demandTicks: 100 * MIN, strategyWait: 30 * MIN, offersMin: 45 * MIN, offersMax: 2 * H },
+  manage: { ...RAPIDE.manage, on: true, demandTicks: 100 * MIN },
   life: {
     ...RAPIDE.life, on: true,
     duel: { ...RAPIDE.life.duel, min: 12 * MIN, max: 35 * MIN },
@@ -275,8 +267,8 @@ const INFINI: Balance = {
   cryptoCap: { base: 2500, days: 0.3 },
   control: { ...RAPIDE.control, days: 24, goalPower: 3 },
   suspicion: { ...SEMAINE.suspicion, cleanDay: -2, freezeTicks: H },
-  companies: { ...SEMAINE.companies, moraleLoss: 2, maxLevel: 100 },
-  manage: { ...SEMAINE.manage, stockHours: 72, breakPerDay: 0.12, crisisPerDay: 0.12, contractMin: 0.6, contractMax: 3 },
+  companies: { ...SEMAINE.companies, maxLevel: 100 },
+  manage: { ...SEMAINE.manage, stockHours: 72, breakPerDay: 0.12 },
   events: { ...SEMAINE.events, stakeShare: 0.05 },
   life: { ...SEMAINE.life, wageShare: 0.03 },
   cryptos: SEMAINE.cryptos.map((c) => ({ ...c, trend: c.trend * 0.6 })),
@@ -284,7 +276,7 @@ const INFINI: Balance = {
   rob: { ...SEMAINE.rob, lootMax: 200_000, lootRatio: 0.25, fineRatio: 0.02 },
   reputation: { ...SEMAINE.reputation, incomeBonus: 0.06, cleanDay: 2 },
   bots: {
-    ...SEMAINE.bots, every: 5 * MIN, stagger: 4, chase: 0.004, sideShare: 0.001, investBase: 0.08, investTalent: 0.12,
+    ...SEMAINE.bots, every: 5 * MIN, stagger: 4, chase: 0.004, sideShare: 0.001, awayRate: 0.5, investBase: 0.08, investTalent: 0.12,
     coinAppetite: 0.02, coinBored: 0.006, coinWhim: 0.0004, bugNotice: { legale: 0, filou: 1, mixte: 0.05 }, robChance: { ...SEMAINE.bots.robChance, filou: 0.002, mixte: 0.0006 },
   },
   bugs: { ...SEMAINE.bugs, perDayMin: 0, perDayMax: 1, durationMin: 8 * MIN, durationMax: 15 * MIN, firstAt: 20 * MIN, doubleMaxBonus: 5000, swapMaxGain: 5000 },

@@ -1,5 +1,5 @@
 import { BALANCES, type Mode } from '../config/balance';
-import { STATE_VERSION, type GameState } from '../engine';
+import { SECTORS, STATE_VERSION, unitOf, type Company, type GameState } from '../engine';
 
 /** Une partie enregistrée. `startedAt` fait le lien entre les battements et l'heure réelle. */
 export interface Save { game: GameState; startedAt: number; savedAt: number }
@@ -24,12 +24,26 @@ export const load = (mode: Mode): Save | null => safe(() => {
   if (x?.game?.version === 5) upgradeManage(x.game);
   if (x?.game?.version === 6) upgradeWaves(x.game);
   if (x?.game?.version === 7) upgradeClock(x.game);
+  if (x?.game?.version === 8) upgradeSectors(x.game);
   return x && x.game?.version === STATE_VERSION && x.game.mode === mode ? x : null;
 }, null);
 
+/** Chaque secteur a son propre fonctionnement. Les sociétés gardent nom, niveau, bourse et valeur ; un contrat entamé est payé au prorata. */
+function upgradeSectors(g: GameState): void {
+  g.version = STATE_VERSION;
+  for (const p of g.players) p.companies = p.companies.map((old) => {
+    const { contract } = old as unknown as { contract?: { pay: number; done: number } | null };
+    if (contract) p.cash += contract.pay * Math.min(1, Math.max(0, contract.done));
+    const { id, sector, name, foundedAt, level, growth, listed, invested } = old;
+    const c: Company = { id, sector, name, foundedAt, level, growth, listed, invested, rate: 0, paid: 0, news: null, d: SECTORS[sector].init(g) };
+    c.rate = unitOf(g, c) * 0.6;
+    return c;
+  });
+}
+
 /** En Carrière, un jour dure désormais une heure. On garde le numéro du jour et l'heure affichée, tout le reste continue. */
 function upgradeClock(g: GameState): void {
-  g.version = STATE_VERSION;
+  g.version = 8;
   if (g.mode !== 'infini') return;
   const before = 8640;
   const now = BALANCES.infini.time.dayTicks;

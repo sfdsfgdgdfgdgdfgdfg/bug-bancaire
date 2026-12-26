@@ -1,15 +1,11 @@
 import { rules } from '../config/balance';
-import { addSuspicion, changeReputation, recordMove } from './actions';
-import { potential, staffNeeded } from './companies';
-import { CLIENTS, CRISES } from './manageContent';
-import { between, hash, pick, rand } from './rng';
+import { hash, pick, rand } from './rng';
 import { businessSpec, levelFactor } from './selectors';
-import type { Action, BusinessId, Company, GameState, Offer, Outcome, Player, ShopState } from './types';
+import type { Action, BusinessId, GameState, Outcome, Player, ShopState } from './types';
 
-type ManageAction = Extract<Action, { type: 'restock' | 'setPrice' | 'repair' | 'strategy' | 'signContract' | 'helpContract' | 'crisis' }>;
+type ManageAction = Extract<Action, { type: 'restock' | 'setPrice' | 'repair' }>;
 const no = (message: string): Outcome => ({ ok: false, message });
 const eur = (n: number) => `${Math.round(n).toLocaleString('fr-FR')} €`;
-const clamp = (n: number) => Math.min(100, Math.max(0, n));
 
 const FRESH: ShopState = { stock: 100, price: 1, broken: false };
 export const shopOf = (p: Player, id: BusinessId): ShopState => p.shops[id] ?? FRESH;
@@ -41,24 +37,6 @@ export const shopBase = (s: GameState, p: Player, id: BusinessId) =>
 export const restockPrice = (s: GameState, p: Player, id: BusinessId) =>
   Math.ceil((shopBase(s, p, id) * rules(s).manage.stockCost * (100 - shopOf(p, id).stock)) / 100);
 export const repairPrice = (s: GameState, p: Player, id: BusinessId) => Math.ceil(shopBase(s, p, id) * rules(s).manage.repairCost);
-
-/** Vitesse de travail d'une équipe sur un contrat, 1 pour une équipe complète et motivée. */
-export const workSpeed = (s: GameState, c: Company) =>
-  Math.min(1, c.staff / staffNeeded(c)) * (0.45 + 0.6 * (c.morale / 100)) * (c.strategy === 'volume' ? rules(s).manage.strategies.volume.sales : 1);
-/** Avancement prévu à l'échéance si rien ne change : au-dessus de 1, le contrat sera tenu. */
-export function contractOutlook(s: GameState, c: Company): number {
-  const k = c.contract;
-  return k ? k.done + ((k.until - s.t) * workSpeed(s, c)) / k.work : 0;
-}
-
-function offer(s: GameState, c: Company): Offer {
-  const day = rules(s).time.dayTicks;
-  const work = between(s.rng, 'actions', rules(s).manage.contractMin, rules(s).manage.contractMax) * day;
-  // Marge entre le travail à fournir et le délai : les contrats serrés paient beaucoup mieux.
-  const slack = between(s.rng, 'actions', 1.02, 1.7);
-  const pay = potential(s, c) * (work / day) * (2.9 - slack) * between(s.rng, 'actions', 0.9, 1.15);
-  return { id: Math.floor(rand(s.rng, 'actions') * 1e9), client: pick(s.rng, 'actions', CLIENTS), work: Math.round(work), time: Math.round(work * slack), pay: Math.round(pay / 10) * 10 };
-}
 
 export function manageAction(s: GameState, p: Player, a: ManageAction): Outcome {
   const M = rules(s).manage;
@@ -92,57 +70,9 @@ export function manageAction(s: GameState, p: Player, a: ManageAction): Outcome 
       return { ok: true, tone: 'good', message: 'Réparé, tout repart.' };
     }
   }
-  const c = p.companies.find((x) => x.id === a.company);
-  if (!c) return no('Société introuvable.');
-  switch (a.type) {
-    case 'strategy':
-      if (!(a.strategy in M.strategies)) return no('Stratégie inconnue.');
-      if (s.t < c.strategyAt + M.strategyWait) return no('L’équipe s’adapte encore au dernier changement.');
-      c.strategy = a.strategy;
-      c.strategyAt = s.t;
-      return { ok: true, tone: 'info', message: `${c.name} change de stratégie.` };
-    case 'signContract': {
-      const o = c.offers.find((x) => x.id === a.offer);
-      if (!o) return no('Cette offre a expiré.');
-      if (c.contract) return no('Un contrat est déjà en cours.');
-      c.contract = { client: o.client, work: o.work, pay: o.pay, done: 0, startsAt: s.t, until: s.t + o.time };
-      c.offers = c.offers.filter((x) => x !== o);
-      return { ok: true, tone: 'good', message: `Contrat signé avec ${o.client[0].toLowerCase()}${o.client.slice(1)}.` };
-    }
-    case 'helpContract': {
-      if (!c.contract) return no('Aucun contrat en cours.');
-      const score = Number.isFinite(a.score) ? clamp(a.score) : 0;
-      if (score < rules(s).life.passMark) return { ok: true, tone: 'bad', message: 'Tu as plus gêné qu’aidé.' };
-      const add = M.help * (score / 60);
-      c.contract.done += add;
-      p.xp += 12;
-      return { ok: true, tone: 'good', message: `Contrat avancé de ${Math.round(add * 100)} %.` };
-    }
-    case 'crisis': {
-      const crisis = CRISES.find((x) => x.id === c.crisis);
-      const option = crisis?.choices[a.choice];
-      if (!crisis || !option) return no('Le problème est déjà réglé.');
-      const day = potential(s, c);
-      const sure = option.outcomes.length === 1 ? Math.max(0, -(option.outcomes[0].cash ?? 0)) * day : 0;
-      if (sure > p.cash + 1e-6) return no(`Il te faut ${eur(sure)} sur le compte.`);
-      let r = rand(s.rng, 'actions');
-      const e = option.outcomes.find((o) => (r -= o.p ?? 1) < 0) ?? option.outcomes[option.outcomes.length - 1];
-      const cash = Math.max(-p.cash, (e.cash ?? 0) * day);
-      p.cash += cash;
-      if (cash) recordMove(s, p, `${c.name} : ${crisis.title.toLowerCase()}`, cash);
-      c.morale = clamp(c.morale + (e.morale ?? 0));
-      c.staff = Math.max(1, Math.min(staffNeeded(c), c.staff + (e.staff ?? 0)));
-      if (e.reputation) changeReputation(p, e.reputation);
-      c.crisis = null;
-      p.xp += 12;
-      p.stats.managed = (p.stats.managed ?? 0) + 1;
-      if (e.suspicion) addSuspicion(s, p, e.suspicion);
-      return { ok: true, tone: cash < 0 || (e.morale ?? 0) < 0 ? 'info' : 'good', gain: cash || undefined, message: `${e.text}${cash ? ` ${cash > 0 ? '+' : '−'}${eur(Math.abs(cash))}.` : ''}` };
-    }
-  }
 }
 
-/** Stocks, pannes, offres, contrats et crises. Tout avance en absence, sans jamais s'accumuler au-delà de limites fixes. */
+/** Stocks et pannes. Tout avance en absence, avec deux pannes au plus. */
 export function manageTick(s: GameState, p: Player): void {
   const M = rules(s).manage;
   const day = rules(s).time.dayTicks;
@@ -156,30 +86,5 @@ export function manageTick(s: GameState, p: Player): void {
   if (owned.size && broken < M.maxBroken && rand(s.rng, 'actions') < (owned.size * M.breakPerDay) / day) {
     const sound = [...owned].filter((id) => !shopOf(p, id).broken);
     if (sound.length) own(p, pick(s.rng, 'actions', sound)).broken = true;
-  }
-  if (!p.companies.length) return;
-  let crises = p.companies.filter((c) => c.crisis).length;
-  for (const c of p.companies) {
-    if (c.contract) {
-      const k = c.contract;
-      k.done += workSpeed(s, c) / k.work;
-      if (k.done >= 1 || s.t >= k.until) {
-        const won = k.done >= 1;
-        const cash = won ? k.pay * (c.strategy === 'qualite' ? M.strategies.qualite.contract : 1) : -Math.min(p.cash, k.pay * M.penalty);
-        p.cash += cash;
-        recordMove(s, p, `${c.name} : contrat ${won ? 'tenu' : 'manqué'}`, cash);
-        c.last = { client: k.client, won, cash };
-        c.contract = null;
-        if (won) { p.stats.contracts = (p.stats.contracts ?? 0) + 1; p.xp += 20; c.morale = clamp(c.morale + 6); } else { c.morale = clamp(c.morale - 10); changeReputation(p, -2); }
-      }
-    }
-    if (s.t >= c.offersAt) {
-      c.offers = [offer(s, c), offer(s, c)];
-      c.offersAt = s.t + Math.round(between(s.rng, 'actions', M.offersMin, M.offersMax));
-    }
-    if (!c.crisis && crises < M.maxCrises && rand(s.rng, 'actions') < M.crisisPerDay / day) {
-      c.crisis = pick(s.rng, 'actions', CRISES).id;
-      crises++;
-    }
   }
 }

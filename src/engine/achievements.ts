@@ -65,8 +65,8 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: 'banque-10', name: 'Actionnaire', text: 'Posséder 10 % de la banque.', test: (s) => s.bank.percent >= 10 },
   { id: 'banque-50', name: 'Majorité', text: 'Posséder 50 % de la banque.', test: (s) => s.bank.percent >= 50 },
   { id: 'banque-100', name: 'Propriétaire de la banque', text: 'Racheter toute la banque.', test: (s) => s.bank.percent >= 100 },
-  { id: 'gerant', name: 'Bon gérant', text: 'Régler 30 stocks, pannes ou crises dans une partie.', test: (_, p) => (p.stats.managed ?? 0) >= 30 },
-  { id: 'contrats', name: 'Parole tenue', text: 'Tenir 10 contrats dans une partie.', test: (_, p) => (p.stats.contracts ?? 0) >= 10 },
+  { id: 'gerant', name: 'Bon gérant', text: 'Régler 30 stocks ou pannes dans une partie.', test: (_, p) => (p.stats.managed ?? 0) >= 30 },
+  { id: 'contrats', name: 'Sens des affaires', text: 'Réussir 10 opérations dans tes sociétés.', test: (_, p) => (p.stats.contracts ?? 0) >= 10 },
 ];
 
 export const unlocked = (s: GameState): string[] => ACHIEVEMENTS.filter((a) => a.test(s, s.players[HUMAN])).map((a) => a.id);

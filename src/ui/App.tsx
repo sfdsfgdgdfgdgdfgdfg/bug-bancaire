@@ -1,35 +1,42 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { rules, type Mode } from '../config/balance';
-import { activeBug, clock, coinsValue, cryptoValue, HUMAN, isFrozen } from '../engine';
+import { ACHIEVEMENTS, activeBug, clock, coinsValue, cryptoValue, dailyIncome, eventContent, HUMAN, isFrozen } from '../engine';
 import { Arcade, type Session } from './Arcade';
 import { AbsenceSummary } from './Absence';
 import { Badges } from './Badges';
 import { BugAlert, bugText } from './BugAlert';
 import { Casino } from './Casino';
-import { Companies, firmTasks } from './Companies';
-import { Empire, shopTasks } from './Empire';
+import { Companies, FirmPage, firmTasks } from './Companies';
+import { Coffre, Shops, shopTasks } from './Empire';
 import { End } from './End';
-import { Face } from './Face';
 import { FeedList } from './Feed';
-import { euros, span, timer } from './format';
+import { euros, signed, span, timer } from './format';
 import { Home } from './Home';
-import { Plum, TabIcon } from './icons';
+import { TabIcon } from './icons';
 import { Market } from './Market';
 import { MyCoin } from './MyCoin';
-import { Album, Quarter } from './Quarter';
+import { Album, collection, Jobs, Level, Quarter, type Go } from './Quarter';
 import { Ranking } from './Ranking';
 import { markTutorial, tutorialSeen } from './storage';
-import { Todo } from './Todo';
+import { EventCard, Missions } from './Todo';
 import { Tutorial } from './Tutorial';
 import { useGame } from './useGame';
 
-const TABS = [['rue', 'Ma rue'], ['afaire', 'À faire'], ['marche', 'Marché'], ['coin', 'Mon coin'], ['empire', 'Boutiques'], ['societes', 'Entreprise'], ['classement', 'Rangs']] as const;
-export type Tab = (typeof TABS)[number][0];
+const LONG_TABS = [['rue', 'Rue'], ['affaires', 'Affaires'], ['marche', 'Marché'], ['moi', 'Moi']] as const;
+const SHORT_TABS = [['marche', 'Marché'], ['coin', 'Mon coin'], ['empire', 'Boutiques'], ['classement', 'Rangs']] as const;
+export type Tab = (typeof LONG_TABS)[number][0] | (typeof SHORT_TABS)[number][0];
+export type Part = 'boutiques' | 'societes' | 'coffre';
 
 export function App() {
   const { game, second, slots, paused, setPaused, speed, setSpeed, toast, act, quiet, notify, start, resume, home, absence, closeAbsence, badges } = useGame();
   const [tab, setTab] = useState<Tab>('marche');
-  const [sheet, setSheet] = useState<'fil' | 'succes' | 'album' | null>(null);
+  const [sheet, setSheet] = useState<'fil' | 'succes' | 'album' | 'boulots' | null>(null);
+  const [part, setPart] = useState<Part>('boutiques');
+  const [mine, setMine] = useState<'missions' | 'classement'>('missions');
+  const [firm, setFirm] = useState<number | null>(null);
+  const [shop, setShop] = useState('');
+  const [event, setEvent] = useState<number | string | null>(null);
+  const [all, setAll] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const [tuto, setTuto] = useState(false);
   const [focus, setFocus] = useState('');
@@ -41,18 +48,18 @@ export function App() {
   const long = !!game && rules(game).realTime;
   const endTuto = useCallback(() => { setTuto(false); setFocus(''); markTutorial(long); }, [long]);
   const closeMenu = useCallback(() => { setPaused(false); setLeaving(false); }, [setPaused]);
-  useEffect(() => { document.querySelector('main')?.scrollTo({ top: 0 }); }, [tab]);
+  useEffect(() => { document.querySelector('main')?.scrollTo({ top: 0 }); }, [tab, part, firm, mine]);
 
   const begin = (mode: Mode, seed?: string) => {
     const real = rules({ mode }).realTime;
-    setTab(real ? 'rue' : 'marche'); setSheet(null); setSession(null); setMarket('cryptos'); setPick(''); setTuto(!tutorialSeen(real)); setFocus(''); setIgnored('');
+    setTab(real ? 'rue' : 'marche'); setPart('boutiques'); setFirm(null); setShop(''); setEvent(null); setAll(false); setMine('missions'); setSheet(null); setSession(null); setMarket('cryptos'); setPick(''); setTuto(!tutorialSeen(real)); setFocus(''); setIgnored('');
     start(mode, seed);
   };
   const badgeSheet = sheet === 'succes' && <Sheet title="Succès" onClose={() => setSheet(null)}><Badges got={badges} /></Sheet>;
   if (!game) return (
     <div className="app">
       <Home slots={slots} badges={badges} onStart={begin} onBadges={() => setSheet('succes')}
-        onResume={(m) => { setTuto(false); setTab(rules({ mode: m }).realTime ? 'rue' : 'marche'); setSession(null); resume(m); }} />
+        onResume={(m) => { setTuto(false); setTab(rules({ mode: m }).realTime ? 'rue' : 'marche'); setSession(null); setFirm(null); setShop(''); setEvent(null); setPart('boutiques'); resume(m); }} />
       {badgeSheet}
     </div>
   );
@@ -72,57 +79,70 @@ export function App() {
   const left = game.total === null ? game.control!.nextAt - game.t : game.total - game.t;
   const late = left <= R.time.dayTicks;
   const invested = cryptoValue(game, me) + coinsValue(game, me);
-  const last = game.feed[game.feed.length - 1];
   const level = me.suspicion >= 65 ? 'high' : me.suspicion >= 35 ? 'mid' : 'low';
   const blocked = frozen || (paused && !long);
-  const count = game.events.length + game.missions.filter((m) => m.done && !m.claimed).length;
-  const alerts = Number(game.offer.length > 0) + Number(!!game.duel);
+  const alerts = game.events.length + Number(game.offer.length > 0) + Number(!!game.duel);
   const shopAlerts = long ? shopTasks(game).length : 0;
   const firmAlerts = long ? firmTasks(game) : 0;
-  const badge: Partial<Record<Tab, number>> = { afaire: count, rue: alerts, empire: shopAlerts, societes: firmAlerts };
+  const claims = game.missions.filter((m) => m.done && !m.claimed).length;
+  const badge: Partial<Record<Tab, number>> = { rue: alerts, affaires: shopAlerts + firmAlerts, moi: claims };
+  const company = me.companies.find((c) => c.id === firm);
+  const decision = game.events.find((e) => e.key === event);
+  const go: Go = {
+    shop: (id) => { setShop(id); setPart('boutiques'); setTab('affaires'); },
+    firm: (id) => { setFirm(id); setPart('societes'); setTab('affaires'); },
+    vault: () => { setPart('coffre'); setTab('affaires'); },
+    market: (id) => { setPick(id); setMarket('cryptos'); setTab('marche'); },
+    event: setEvent,
+    jobs: () => setSheet('boulots'),
+  };
   const outside = me.cash + invested;
 
   return (
     <div className={`app play ${glitch ? 'glitch' : ''} ${frozen ? 'frozen' : ''}`}>
       <header className="top">
-        <div className="bar">
-          <span className="brand"><Plum />Mirabelle</span>
-          <span className="when"><b>{game.total === null ? `Jour ${now.day + 1},` : now.dayName}</b> {now.label}</span>
-          {!long && <button onClick={() => setSpeed(speed === 1 ? 2 : 1)} aria-label={`Vitesse ${speed}, changer`}>×{speed}</button>}
-          <button onClick={() => setPaused(true)} aria-label={long ? 'Menu' : 'Pause'}><svg width="16" height="14" viewBox="0 0 16 14" aria-hidden="true"><path d={long ? 'M1 2h14M1 7h14M1 12h14' : 'M4 1v12M12 1v12'} stroke="currentColor" strokeWidth={long ? 2.4 : 3.6} /></svg></button>
+        <div className={`cash ${focus === 'solde' ? 'focus' : ''}`}>
+          <strong>{euros(me.cash)}</strong>
+          <p>{signed(dailyIncome(game, me))} par jour</p>
         </div>
-        <div className={`money ${focus === 'solde' ? 'focus' : ''}`}>
-          <p><span>Solde</span><strong>{euros(me.cash)}</strong></p>
-          <dl>
-            <div><dt>Investi</dt><dd>{euros(invested)}</dd></div>
-            <div><dt>À l’abri</dt><dd>{euros(me.vault)}</dd></div>
-            <div className={late ? 'late' : ''}><dt>{!long ? 'Temps restant' : game.total === null ? 'Contrôle' : 'Fin dans'}</dt><dd>{long ? span(left * R.tickSeconds) : timer(left)}</dd></div>
-          </dl>
+        <div className="state">
+          <p><b>{game.total === null ? `Jour ${now.day + 1},` : now.dayName}</b> {now.label}</p>
+          <p className={`suspicion ${level} ${focus === 'suspicion' ? 'focus' : ''}`} role="meter" aria-label="Suspicion" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(me.suspicion)}>Suspicion {Math.round(me.suspicion)}<i><i style={{ width: `${me.suspicion}%` }} /></i></p>
+          {game.total !== null && <p className={late ? 'down' : ''}>Fin dans {long ? span(left * R.tickSeconds) : timer(left)}</p>}
         </div>
-        <div className={`suspicion ${level} ${focus === 'suspicion' ? 'focus' : ''}`}>
-          <span>Suspicion</span>
-          <div role="meter" aria-label="Suspicion" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(me.suspicion)}><i style={{ width: `${me.suspicion}%` }} /></div>
-          <b>{Math.round(me.suspicion)}</b>
-        </div>
+        {!long && <div className="controls"><button onClick={() => setPaused(true)} aria-label="Pause"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 1v12M11 1v12" stroke="currentColor" strokeWidth="3.6" /></svg></button><button onClick={() => setSpeed(speed === 1 ? 2 : 1)} aria-label={`Vitesse ${speed}, changer`}>×{speed}</button></div>}
       </header>
-      <button className="ticker" onClick={() => setSheet('fil')} aria-label="Ouvrir le fil d’actualité">
-        {last?.who != null && <Face id={last.who} />}<span>{last?.who != null && <b>{game.players[last.who].name} </b>}{last?.text}</span>
-      </button>
 
-      {frozen && <p className="ice" role="status">Compte gelé, encore {span((me.frozenUntil - game.t) * R.tickSeconds)}. Tes business continuent de tourner.</p>}
-      {!frozen && late && outside > 1 && <p className="hurry">{game.total === null ? `Contrôle bientôt. ${euros(outside)} ne sont pas à l’abri.` : `Dernier jour. ${euros(outside)} sont encore hors du coffre.`}</p>}
+      {frozen && <p className="ice" role="status">Compte gelé, encore {span((me.frozenUntil - game.t) * R.tickSeconds)}. Tes affaires continuent de tourner.</p>}
+      {!frozen && late && game.total !== null && outside > 1 && <p className="hurry">Dernier jour. {euros(outside)} sont encore hors du coffre.</p>}
       {long && bug && bugLeft && !bugOpen && <button className="reopen" onClick={() => setOpened(bugKey)}><b>Bug en cours : {bugText(game, bug).title}</b><span>Voir</span></button>}
 
       <main>
-        {tab === 'rue' && long && <Quarter game={game} act={act} quiet={quiet} say={notify} frozen={blocked} paused={paused || !!session || !!sheet || !!absence} play={setSession}
-          album={() => setSheet('album')} goMarket={(id) => { setPick(id); setMarket('cryptos'); setTab('marche'); }} />}
-        {tab === 'afaire' && long && <Todo game={game} act={act} frozen={blocked} />}
-        {tab === 'marche' && long && <div className="switch" role="group" aria-label="Rubrique du marché"><button aria-pressed={market === 'cryptos'} onClick={() => setMarket('cryptos')}>Cryptos</button><button aria-pressed={market === 'coin'} onClick={() => setMarket('coin')}>Mon coin</button></div>}
-        {(tab === 'marche' || (tab === 'afaire' && !long)) && !(long && market === 'coin') && <Market key={pick} game={game} act={act} frozen={blocked} start={pick} second={second} />}
+        {tab === 'rue' && long && <Quarter game={game} act={act} quiet={quiet} say={notify} frozen={blocked} paused={paused || !!session || !!sheet || !!absence || !!decision} play={setSession} go={go} all={all} showAll={() => setAll(true)} />}
+        {tab === 'affaires' && (company && part === 'societes' ? <FirmPage key={company.id} game={game} act={act} frozen={blocked} play={setSession} c={company} back={() => setFirm(null)} /> : <>
+          <Switch label="Affaires" value={part} set={(x) => { setPart(x); setFirm(null); }} options={[['boutiques', 'Boutiques', shopAlerts], ['societes', 'Sociétés', firmAlerts], ['coffre', 'Coffre', 0]]} />
+          {part === 'boutiques' && <Shops key={shop} game={game} act={act} frozen={blocked} play={setSession} start={shop} />}
+          {part === 'societes' && <Companies game={game} act={act} frozen={blocked} open={setFirm} />}
+          {part === 'coffre' && <Coffre game={game} act={act} frozen={blocked} />}
+        </>)}
+        {tab === 'marche' && long && <Switch label="Marché" value={market} set={setMarket} options={[['cryptos', 'Cryptos', 0], ['coin', 'Mon coin', 0]]} />}
+        {tab === 'marche' && !(long && market === 'coin') && <Market key={pick} game={game} act={act} frozen={blocked} start={pick} second={second} />}
         {(tab === 'coin' || (tab === 'marche' && long && market === 'coin')) && <MyCoin game={game} act={act} frozen={blocked} quiet={quiet} />}
-        {tab === 'empire' && <Empire game={game} act={act} frozen={blocked} play={setSession} />}
-        {tab === 'societes' && long && <Companies game={game} act={act} frozen={blocked} play={setSession} />}
-        {tab === 'classement' && <Ranking game={game} act={act} frozen={blocked} heist={long ? (target) => setSession({ kind: 'heist', target }) : undefined} />}
+        {tab === 'empire' && <><Coffre game={game} act={act} frozen={blocked} /><Shops game={game} act={act} frozen={blocked} play={setSession} /></>}
+        {tab === 'moi' && <>
+          <Switch label="Moi" value={mine} set={setMine} options={[['missions', 'Missions', claims], ['classement', 'Classement', 0]]} />
+          {mine === 'missions' && <>
+            <section><h2>Missions du jour</h2><Missions game={game} act={act} frozen={blocked} /></section>
+            <Level game={game} />
+            <section className="links">
+              <button onClick={() => setSheet('album')}><b>Collection</b><span>{collection(game)}</span></button>
+              <button onClick={() => setSheet('succes')}><b>Succès</b><span>{badges.length} sur {ACHIEVEMENTS.length}</span></button>
+              <button onClick={() => setSheet('fil')}><b>Fil d’actualité</b><span>Voir</span></button>
+              <button onClick={() => setPaused(true)}><b>Menu</b><span>Quitter, code de partie</span></button>
+            </section>
+          </>}
+        </>}
+        {(tab === 'classement' || (tab === 'moi' && mine === 'classement')) && <Ranking game={game} act={act} frozen={blocked} heist={long ? (target) => setSession({ kind: 'heist', target }) : undefined} />}
       </main>
 
       <div className="dock">
@@ -130,9 +150,9 @@ export function App() {
         {bug && bugOpen && !frozen && !paused && !absence && !tuto ? <BugAlert key={bugKey} game={game} bug={bug} act={act} onIgnore={() => { setIgnored(bugKey); setOpened(''); }} />
           : tuto && <Tutorial long={long} paused={paused} setTab={setTab} onFocus={setFocus} onDone={endTuto} />}
       </div>
-      <nav aria-label="Rubriques" className={long ? 'six' : ''}>
-        {TABS.filter(([id]) => (long ? id !== 'coin' : !['afaire', 'rue', 'societes'].includes(id))).map(([id, label]) => (
-          <button key={id} aria-current={tab === id ? 'page' : undefined} className={focus === id ? 'focus' : ''} onClick={() => setTab(id)}>
+      <nav aria-label="Rubriques">
+        {(long ? LONG_TABS : SHORT_TABS).map(([id, label]) => (
+          <button key={id} aria-current={tab === id ? 'page' : undefined} className={focus === id ? 'focus' : ''} onClick={() => { setTab(id); setFirm(null); }}>
             <TabIcon name={id} />{(badge[id] ?? 0) > 0 && <mark>{badge[id]}<span className="sr"> en attente</span></mark>}{label}
           </button>
         ))}
@@ -156,6 +176,8 @@ export function App() {
           </>}
         </Sheet>
       )}
+      {decision && !paused && <Sheet title={eventContent(decision.id)?.title ?? 'Événement'} onClose={() => setEvent(null)}><EventCard game={game} act={act} frozen={blocked} id={decision.key} done={() => setEvent(null)} /></Sheet>}
+      {sheet === 'boulots' && <Sheet title="Petits boulots" onClose={() => setSheet(null)}><Jobs game={game} frozen={blocked} play={(x) => { setSheet(null); setSession(x); }} /></Sheet>}
       {sheet === 'album' && <Sheet title="Collection" onClose={() => setSheet(null)}><Album game={game} /></Sheet>}
       {session?.kind === 'casino' && !paused && <Casino game={game} quiet={quiet} frozen={blocked} onClose={() => setSession(null)} />}
       {session && session.kind !== 'casino' && !paused && (
@@ -165,6 +187,11 @@ export function App() {
       {badgeSheet}
     </div>
   );
+}
+
+/** Deux ou trois rubriques dans un même onglet. */
+function Switch<T extends string>({ label, value, set, options }: { label: string; value: T; set: (x: T) => void; options: [T, string, number][] }) {
+  return <div className="switch" role="group" aria-label={label}>{options.map(([id, name, n]) => <button key={id} aria-pressed={value === id} onClick={() => set(id)}>{name}{n > 0 && <mark>{n}</mark>}</button>)}</div>;
 }
 
 function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {

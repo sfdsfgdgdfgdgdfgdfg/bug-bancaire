@@ -4,15 +4,15 @@ import type { Tab } from './App';
 type Step = { text: string; tab?: Tab; focus: string };
 const LONG: Step[] = [
   { focus: 'rue', tab: 'rue', text: 'Ta rue. Tape les passants pour leurs pourboires, sauf ceux en costume gris.' },
-  { focus: 'empire', tab: 'empire', text: 'Construis un distributeur. Il rapporte de l’argent et te donne un coffre.' },
-  { focus: 'rue', tab: 'rue', text: 'Les petits boulots paient et avancent tes chantiers. Sous 40 sur 100, rien.' },
-  { focus: 'societes', tab: 'societes', text: 'Plus tard, tu pourras créer des sociétés. Tricher fait monter la suspicion : à 100, ton compte gèle.' },
+  { focus: 'affaires', tab: 'affaires', text: 'Dans Affaires, construis un distributeur. Il rapporte de l’argent et te donne un coffre.' },
+  { focus: 'rue', tab: 'rue', text: '« À faire maintenant » te dit toujours quoi faire. Les petits boulots paient et avancent tes chantiers.' },
+  { focus: 'suspicion', tab: 'rue', text: 'Tricher fait monter la suspicion : à 100, ton compte gèle.' },
   { focus: 'bug', tab: 'rue', text: 'Quand l’appli bugue, tu peux en profiter. S’il te vouvoie, c’est un piège.' },
 ];
 const SHORT: Step[] = [
   { focus: 'solde', text: 'La banque t’a versé 1000 € par erreur. Dimanche à 20 h, tout ce qui n’est pas au coffre disparaît.' },
   { focus: 'marche', tab: 'marche', text: 'Achète une crypto quand sa courbe monte. Revends avant qu’elle retombe.' },
-  { focus: 'empire', tab: 'empire', text: 'Un business rapporte chaque jour et ouvre un coffre. L’argent au coffre est sauvé, mais bloqué.' },
+  { focus: 'empire', tab: 'empire', text: 'Une boutique rapporte chaque jour et ouvre un coffre. L’argent au coffre est sauvé, mais bloqué.' },
   { focus: 'suspicion', text: 'Tricher fait monter la suspicion. À 100, ton compte gèle et tu perds 40 % du reste.' },
   { focus: 'bug', tab: 'marche', text: 'Quand l’appli bugue, tu peux en profiter. S’il te vouvoie, c’est un piège.' },
 ];
