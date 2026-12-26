@@ -10,7 +10,11 @@ export const summary = (g: GameState, name: string): Summary => {
   const c = clock(g, g.t);
   return { name, score: Math.round(g.total === null ? worth(g, me) : me.vault), worth: Math.round(worth(g, me)), income: Math.round(dailyIncome(g, me)), done: g.finished, status: g.finished ? 'Partie finie' : g.total === null ? `Jour ${c.day + 1}, ${g.bank.percent} % de la banque` : `${c.dayName} ${c.label}` };
 };
-const merge = <T extends { id: string }>(old: T[], fresh: T[]) => (fresh.length ? [...old.filter((x) => !fresh.some((y) => y.id === x.id)), ...fresh] : old);
+/** Ajoute ou remplace, sans jamais revenir à une version plus ancienne, et garde l'ordre du serveur. */
+const merge = <T extends { id: string; at: string }>(old: T[], fresh: T[]) => {
+  const next = fresh.filter((y) => !old.some((x) => x.id === y.id && x.at >= y.at));
+  return next.length ? [...old.filter((x) => !next.some((y) => y.id === x.id)), ...next].sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0)) : old;
+};
 
 /** Coin d'ami tel qu'on peut le négocier maintenant : dernier état publié, plus les ordres passés depuis. */
 export interface FriendCoin extends SharedCoin { key: string; owner: string; history: number[] }
@@ -79,7 +83,8 @@ export function useRoom(link: RoomLink | null, game: GameState | null, quiet: (a
   }, [code, id]);
 
   /** Reçoit les coins et les ordres des amis. À part du reste : si le serveur ne les accepte pas encore, le salon marche quand même. */
-  const pullMarket = useCallback(async () => {
+  const reading = useRef<Promise<void> | null>(null);
+  const readMarket = useCallback(async () => {
     if (!code || !id) return;
     const g = latest.current;
     if (!g) return;
@@ -93,8 +98,8 @@ export function useRoom(link: RoomLink | null, game: GameState | null, quiet: (a
         if (published.current === null && fresh.some((x) => x.id === id && x.state !== 'ferme')) published.current = fresh.find((x) => x.id === id)!.born;
       }
       const orders = await trades(code, marketSince.current.trades);
-      if (fresh.length) marketSince.current.coins = fresh[fresh.length - 1].at;
-      if (orders.length) marketSince.current.trades = orders[orders.length - 1].at;
+      if (fresh.length && fresh[fresh.length - 1].at > marketSince.current.coins) marketSince.current.coins = fresh[fresh.length - 1].at;
+      if (orders.length && orders[orders.length - 1].at > marketSince.current.trades) marketSince.current.trades = orders[orders.length - 1].at;
       if (fresh.length || orders.length) setMarket((m) => ({ coins: merge(m.coins, fresh), trades: merge(m.trades, orders).slice(-300) }));
       let received = false;
       // Un ordre peut arriver avant la liste des joueurs : on la demande pour afficher le bon pseudo.
@@ -107,10 +112,15 @@ export function useRoom(link: RoomLink | null, game: GameState | null, quiet: (a
       if (received) { await new Promise((ok) => setTimeout(ok, 60)); await publish(); }
     } catch { /* nouvel essai au tour suivant */ }
   }, [code, id, quiet, notify, publish]);
+  // Une seule lecture à la fois : deux lectures croisées pourraient se marcher dessus sur un réseau lent.
+  const pullMarket = useCallback(() => {
+    reading.current ??= readMarket().finally(() => { reading.current = null; });
+    return reading.current;
+  }, [readMarket]);
 
   const pull = useCallback(async () => {
     if (!code) return;
-    const last = (list: { at: string }[], old: string) => (list.length ? list[list.length - 1].at : old);
+    const last = (list: { at: string }[], old: string) => (list.length && list[list.length - 1].at > old ? list[list.length - 1].at : old);
     try {
       const [p, m, d] = await Promise.all([players(code, since.current.players), messages(code, since.current.messages), challenges(code, since.current.duels)]);
       since.current = { players: last(p, since.current.players), messages: last(m, since.current.messages), duels: last(d, since.current.duels) };
@@ -194,11 +204,12 @@ export function useRoom(link: RoomLink | null, game: GameState | null, quiet: (a
   const order = async (c: FriendCoin, body: { euros: number; qty: number }, local: Action) => {
     const g = latest.current;
     if (!g || isFrozen(g, g.players[HUMAN])) return;
+    let sent: Trade;
     try {
-      await sendTrade(code, { from: id, to: c.id, born: c.born, ...body });
+      sent = await sendTrade(code, { from: id, to: c.id, born: c.born, ...body });
     } catch { notify('L’ordre n’est pas parti. Rien n’est débité.'); return; }
-    // Le nouveau prix d'abord : sinon l'achat s'affiche un instant comme une perte.
-    await pullMarket();
+    // L'ordre compte tout de suite dans le prix affiché, et l'argent bouge en même temps.
+    setMarket((m) => ({ ...m, trades: merge(m.trades, [sent]) }));
     const o = quiet(local);
     if (o) notify(o.message);
   };
@@ -231,7 +242,7 @@ export function useRoom(link: RoomLink | null, game: GameState | null, quiet: (a
       setDuels((all) => all.map((y) => (y.id === x.id ? { ...y, b: score, state: score < 0 ? 'refused' : 'done' } : y)));
       answerChallenge(code, x.id, score).then(() => {
         if (score >= 0) quiet({ type: 'friend', euros: won ? x.bet : won === null ? 0 : -x.bet, won, label: '' });
-      }).catch(() => { since.current.duels = START; notify('Pas de connexion, ta réponse n’est pas partie.'); void pull(); });
+      }).catch(() => { setDuels((all) => all.map((y) => (y.id === x.id ? x : y))); notify('Pas de connexion, ta réponse n’est pas partie.'); void pull(); });
       return score < 0 ? 'Défi refusé.' : won === null ? `Égalité, ${score} partout.` : won ? `Gagné ${score} à ${x.a} : +${euros(x.bet)}.` : `Perdu ${score} à ${x.a} : −${euros(x.bet)}.`;
     },
   };

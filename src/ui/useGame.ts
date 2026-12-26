@@ -85,13 +85,22 @@ export function useGame() {
   const running = !!game && !game.finished && (!paused || !!room);
   useEffect(() => {
     if (!running) return;
+    if (realTime) {
+      // Au début de chaque seconde de la partie : deux téléphones d'un même salon affichent le même cours au même moment.
+      let id = 0;
+      const beat = () => {
+        if (ref.current) { sync(); setSecond(secondNow()); }
+        id = window.setTimeout(beat, 1010 - ((((Date.now() - startedAt.current) % 1000) + 1000) % 1000));
+      };
+      beat();
+      return () => clearTimeout(id);
+    }
     const id = setInterval(() => {
       if (!ref.current) return;
-      if (realTime) { sync(); setSecond(secondNow()); return; }
       const next = tick(ref.current);
       commit(next);
       if (next.t % 3 === 0 || next.finished) store();
-    }, 1000 / (realTime ? 1 : speed));
+    }, 1000 / speed);
     return () => clearInterval(id);
   }, [running, realTime, speed, commit, store, sync, secondNow]);
 

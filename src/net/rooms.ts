@@ -48,11 +48,14 @@ const write = (path: string, data: Data, { exists, stamp = 'at', mask = false }:
     updateTransforms: [{ fieldPath: stamp, setToServerValue: 'REQUEST_TIME' }], ...(exists === undefined ? {} : { currentDocument: { exists } }),
   }],
 });
+/** Un document écrit au même moment par un autre téléphone peut apparaître un peu après les autres : on relit toujours les dernières secondes. */
+const OVERLAP = 12_000;
+const earlier = (t: string) => { const ms = Date.parse(t); return ms > OVERLAP ? new Date(ms - OVERLAP).toISOString() : t; };
 async function changes<T>(code: string, what: string, since: string, limit = 60): Promise<T[]> {
   const rows = await call(`/rooms/${code}:runQuery`, {
     structuredQuery: {
       from: [{ collectionId: what }], limit,
-      where: { fieldFilter: { field: { fieldPath: 'at' }, op: 'GREATER_THAN', value: { timestampValue: since } } },
+      where: { fieldFilter: { field: { fieldPath: 'at' }, op: 'GREATER_THAN', value: { timestampValue: earlier(since) } } },
       // Du plus récent au plus ancien : si la limite coupe, ce sont les vieux qui manquent.
       orderBy: [{ field: { fieldPath: 'at' }, direction: 'DESCENDING' }],
     },
@@ -80,6 +83,11 @@ export const players = (code: string, since: string) => changes<Friend>(code, 'p
 export const messages = (code: string, since: string) => changes<Message>(code, 'messages', since, 40);
 export const pushCoin = (code: string, id: string, x: Omit<SharedCoin, 'id' | 'at'>) => write(`rooms/${code}/coins/${id}`, { ...x });
 export const coins = (code: string, since: string) => changes<SharedCoin>(code, 'coins', since);
-export const sendTrade = (code: string, x: Omit<Trade, 'id' | 'at'>) => write(`rooms/${code}/trades/${newId()}`, { ...x }, { exists: false });
+/** Envoie un ordre et le renvoie daté par le serveur, pour l'afficher sans attendre la prochaine lecture. */
+export async function sendTrade(code: string, x: Omit<Trade, 'id' | 'at'>): Promise<Trade> {
+  const id = newId();
+  const r = await write(`rooms/${code}/trades/${id}`, { ...x }, { exists: false }) as { writeResults?: { transformResults?: Raw[] }[]; commitTime?: string };
+  return { ...x, id, at: stamp(r.writeResults?.[0]?.transformResults?.[0]?.timestampValue ?? r.commitTime ?? new Date().toISOString()) };
+}
 export const trades = (code: string, since: string) => changes<Trade>(code, 'trades', since, 200);
 export const challenges = (code: string, since: string) => changes<Challenge>(code, 'duels', since);
