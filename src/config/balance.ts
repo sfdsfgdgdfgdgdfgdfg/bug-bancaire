@@ -83,6 +83,8 @@ const RAPIDE = {
   suspicion: {
     bug: 10, trap: 25, rumor: 15, dump: 35, rob: 35, cleanDay: -5,
     freezeTicks: 30, seizure: 0.4, afterFreeze: 40,
+    /** Pour la faire baisser soi-même (modes longs) : boulot réussi, ou avocat payé en part des revenus d'un jour, libre toutes les `wait` durées. */
+    job: 2, lawyer: { drop: 20, share: 0.5, min: 200, wait: 720 },
   },
 
   reputation: {

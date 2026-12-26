@@ -7,6 +7,7 @@ import { AdContext, AdOffer, AdPlayer, type AdRequest } from './Ads';
 import { Badges } from './Badges';
 import { BugAlert, bugText } from './BugAlert';
 import { Casino } from './Casino';
+import { Calm } from './Calm';
 import { Companies, FirmPage, firmTasks } from './Companies';
 import { Coffre, Shops, shopTasks } from './Empire';
 import { End } from './End';
@@ -36,7 +37,7 @@ export type Part = 'boutiques' | 'societes' | 'biens' | 'coffre';
 export function App() {
   const { game, room, second, slots, paused, setPaused, speed, setSpeed, toast, act, quiet, notify, start, resume, home, absence, closeAbsence, badges } = useGame();
   const [tab, setTab] = useState<Tab>('marche');
-  const [sheet, setSheet] = useState<'fil' | 'succes' | 'album' | 'boulots' | null>(null);
+  const [sheet, setSheet] = useState<'fil' | 'succes' | 'album' | 'boulots' | 'suspicion' | null>(null);
   const [part, setPart] = useState<Part>('boutiques');
   const [mine, setMine] = useState<'missions' | 'amis' | 'classement'>('missions');
   const [firm, setFirm] = useState<number | null>(null);
@@ -117,6 +118,7 @@ export function App() {
     event: setEvent,
     friends: () => { setMine('amis'); setTab('moi'); },
     jobs: () => setSheet('boulots'),
+    calm: () => setSheet('suspicion'),
   };
   const outside = me.cash + invested;
 
@@ -130,7 +132,7 @@ export function App() {
         </div>
         <div className="state">
           <p><b>{game.total === null ? `Jour ${now.day + 1},` : now.dayName}</b> {now.label}</p>
-          <p className={`suspicion ${level} ${focus === 'suspicion' ? 'focus' : ''}`} role="meter" aria-label="Suspicion" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(me.suspicion)}>Suspicion {Math.round(me.suspicion)}<i><i style={{ width: `${me.suspicion}%` }} /></i></p>
+          <p className={`suspicion ${level} ${focus === 'suspicion' ? 'focus' : ''} ${long ? 'tap' : ''}`} onClick={long ? go.calm : undefined} onKeyDown={long ? (e) => { if (e.key === 'Enter') go.calm(); } : undefined} tabIndex={long ? 0 : undefined} role="meter" aria-label="Suspicion" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(me.suspicion)}>Suspicion {Math.round(me.suspicion)}{long && ' ›'}<i><i style={{ width: `${me.suspicion}%` }} /></i></p>
           {game.total !== null && <p className={late ? 'down' : ''}>Fin dans {long ? span(left * R.tickSeconds) : timer(left)}</p>}
         </div>
         {!long && <div className="controls"><button onClick={() => setPaused(true)} aria-label={room ? 'Menu' : 'Pause'}><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 1v12M11 1v12" stroke="currentColor" strokeWidth="3.6" /></svg></button>{!room && <button onClick={() => setSpeed(speed === 1 ? 2 : 1)} aria-label={`Vitesse ${speed}, changer`}>×{speed}</button>}</div>}
@@ -203,6 +205,7 @@ export function App() {
       )}
       {decision && !paused && <Sheet title={eventContent(decision.id)?.title ?? 'Événement'} onClose={() => setEvent(null)}><EventCard game={game} act={act} frozen={blocked} id={decision.key} done={() => setEvent(null)} /></Sheet>}
       {sheet === 'boulots' && <Sheet title="Petits boulots" onClose={() => setSheet(null)}><Jobs game={game} frozen={blocked} play={(x) => { setSheet(null); setSession(x); }} /></Sheet>}
+      {sheet === 'suspicion' && <Sheet title="Suspicion" onClose={() => setSheet(null)}><Calm game={game} act={act} frozen={blocked} jobs={go.jobs} missions={() => { setSheet(null); setMine('missions'); setTab('moi'); }} /></Sheet>}
       {sheet === 'album' && <Sheet title="Collection" onClose={() => setSheet(null)}><Album game={game} /></Sheet>}
       {session?.kind === 'casino' && !paused && <Casino game={game} quiet={quiet} frozen={blocked} onClose={() => setSession(null)} />}
       {session && session.kind !== 'casino' && !paused && (

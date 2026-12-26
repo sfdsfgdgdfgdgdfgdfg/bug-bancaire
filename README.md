@@ -26,6 +26,7 @@ Une partie par mode peut être en cours. Les 55 succès sont gardés d'une parti
 - **Impôts** : un avis par vrai jour (`tax` dans `balance.ts`), sur les revenus, avec un barème par tranches. On paie, on oublie (majoration) ou on fraude (risque lié à la suspicion).
 - **Bonus contre une pub** : sept endroits (`src/engine/ads.ts`), dix par jour réel, jamais imposés. Les pubs sont fictives : `AdPlayer` dans `src/ui/Ads.tsx` est le seul composant à remplacer pour brancher une régie. On récompense une pub regardée, jamais un clic, ce que les régies interdisent.
 - **Entre amis** : chaque mode se joue seul ou avec un code de salon. Classement en direct, messages et défis avec mise. Chacun garde sa propre ville et ses bots ; le salon ne transporte que les scores.
+- **Suspicion** : on touche la jauge pour la faire baisser. Avocat (−20, toutes les 2 h réelles, une demi-journée de revenus), boulot réussi (−2), missions, journée sans tricher. Réglages dans `suspicion` de `balance.ts`.
 - **Absence** (Carrière) : passé dix minutes, les bots tournent à mi-vitesse (`bots.awayRate`). En 8 h, le bot médian fait ×5 au lieu de ×18.
 - **Racheter la banque** (Carrière) : 1 % toutes les 20 h réelles au plus, de 1 M€ à 31 Md€, avec toujours plus de sociétés exigées. Même sans aucun problème d'argent, il faut 83 vrais jours. Un joueur automatique qui passe trois fois par jour en possède 70 % au bout de 80 jours (simulation arrêtée là).
 - **Niveaux** : chaque niveau donne un atout à choisir parmi trois (13 atouts en tout).

@@ -259,7 +259,7 @@ nav [aria-current] svg { background: none; box-shadow: 0 -3px 0 var(--plum); bor
 .cash strong { display: block; font-size: 34px; line-height: 1.05; font-weight: 750; letter-spacing: -.025em; white-space: nowrap; font-variant-numeric: tabular-nums; } .cash p { color: var(--soft); font-size: 15px; }
 .state { margin-left: auto; text-align: right; font-size: 15px; white-space: nowrap; font-variant-numeric: tabular-nums; } .state p { line-height: 1.4; }
 .suspicion { color: var(--soft); } .suspicion > i { display: block; height: 4px; margin-top: 3px; background: var(--line); } .suspicion > i > i { display: block; height: 100%; background: var(--soft); transition: width .4s; }
-.suspicion.mid { color: #8a5300; } .suspicion.mid > i > i { background: #d98500; } .suspicion.high { color: var(--down); font-weight: 700; } .suspicion.high > i > i { background: var(--down); }
+.suspicion.tap { cursor: pointer; padding: 6px 0; margin: -6px 0; } .suspicion.mid { color: #8a5300; } .suspicion.mid > i > i { background: #d98500; } .suspicion.high { color: var(--down); font-weight: 700; } .suspicion.high > i > i { background: var(--down); }
 .controls { display: grid; gap: 4px; } .controls button { min-width: 44px; min-height: 36px; padding: 0; display: grid; place-items: center; }
 .glitch .top { color: #fff; } .glitch .top p, .glitch .controls button { color: #d6c8e2; } .glitch .controls button { background: #37214a; }
 .gauge { height: 10px; background: var(--line); } .vault .big { font-size: 34px; font-weight: 750; letter-spacing: -.02em; line-height: 1.15; } .vault .big small { font-size: 16px; font-weight: 450; letter-spacing: 0; color: var(--soft); }

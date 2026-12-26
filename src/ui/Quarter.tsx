@@ -12,7 +12,7 @@ import { Street } from './Street';
 import { missionName, missionPrize } from './Todo';
 
 /** Où mène une ligne de la liste « À faire ». */
-export interface Go { shop: (id: string) => void; firm: (id: number) => void; friends: () => void; home: (id: number) => void; vault: () => void; market: (crypto: string) => void; event: (key: number | string) => void; jobs: () => void }
+export interface Go { shop: (id: string) => void; firm: (id: number) => void; friends: () => void; home: (id: number) => void; vault: () => void; market: (crypto: string) => void; event: (key: number | string) => void; jobs: () => void; calm: () => void }
 interface Item { key: string; text: string; sub?: string; label: string; run: () => void; off?: boolean }
 
 /** Tout ce qui attend une décision, du plus pressé au moins pressé. */
@@ -24,6 +24,7 @@ export function todoList(game: GameState, act: (a: Action) => boolean, go: Go, i
   if (incoming) items.push({ key: 'amis', text: incoming > 1 ? `${incoming} amis te défient` : 'Un ami te défie', label: 'Voir', run: go.friends });
   const c = game.control;
   if (c && me.sites.length && me.cash > 100 && c.nextAt - game.t < 360) items.push({ key: 'controle', text: `Contrôle dans ${time(c.nextAt - game.t)}`, sub: `${euros(me.cash)} hors du coffre`, label: 'Coffre', run: go.vault });
+  if (me.suspicion >= 65) items.push({ key: 'suspicion', text: `Suspicion à ${Math.round(me.suspicion)}`, sub: 'À 100, ton compte gèle', label: 'La baisser', run: go.calm });
   const { bill } = game.tax;
   if (bill) items.push({ key: 'impots', text: `Impôts : ${euros(bill.amount)}`, sub: `À payer dans ${time(bill.due - game.t)}`, label: 'Voir', run: go.vault });
   for (const e of game.events) items.push({ key: `e${e.key}`, text: eventContent(e.id)?.title ?? 'Événement', label: 'Décider', run: () => go.event(e.key) });

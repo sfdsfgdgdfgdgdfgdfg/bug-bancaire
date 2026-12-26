@@ -77,8 +77,10 @@ export function lifeAction(s: GameState, p: Player, a: LifeAction): Outcome {
       p.xp += passed ? Math.round((L.xp.job + score / 5) * [0.5, 1, 1.5, 2][tier]) : 3;
       const opened = score >= L.unlock && tier === topTier(p, job.id) && tier < 3;
       if (opened) p.tiers[job.id] = tier + 1;
+      const calmed = passed ? Math.min(p.suspicion, rules(s).suspicion.job) : 0;
+      p.suspicion -= calmed;
       const helped = lendHand(s, p, score);
-      return { ok: true, tone: passed ? 'good' : 'bad', gain: pay, message: !passed ? `Raté, pas de paie. Il fallait ${L.passMark}.` : `Payé ${eur(pay)}.${opened ? ' Difficulté suivante ouverte.' : ''}${helped ? ' Tes chantiers avancent.' : ''}${find(s, p, passed ? L.itemJob * [0.5, 1, 1.5, 2][tier] : 0)}` };
+      return { ok: true, tone: passed ? 'good' : 'bad', gain: pay, message: !passed ? `Raté, pas de paie. Il fallait ${L.passMark}.` : `Payé ${eur(pay)}.${opened ? ' Difficulté suivante ouverte.' : ''}${helped ? ' Tes chantiers avancent.' : ''}${calmed >= 1 ? ` Suspicion −${Math.round(calmed)}.` : ''}${find(s, p, passed ? L.itemJob * [0.5, 1, 1.5, 2][tier] : 0)}` };
     }
     case 'street': {
       // Au plus ce qu'un pouce humain peut attraper en quelques secondes.

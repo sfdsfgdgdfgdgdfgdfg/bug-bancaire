@@ -45,6 +45,9 @@ export const activeBug = (s: GameState): Bug | null => s.bugs.find((b) => s.t >=
 
 export const vaultCapacity = (s: GameState, p: Player) =>
   (1 + 0.1 * perk(p, 'coffre')) * p.sites.reduce((sum, x) => sum + businessSpec(s, x.id).capacity * levelFactor(s, x.level), 0);
+/** Place que les chantiers en cours ajouteront au coffre. */
+export const vaultComing = (s: GameState, p: Player) =>
+  (1 + 0.1 * perk(p, 'coffre')) * p.works.reduce((sum, w) => sum + businessSpec(s, w.id).capacity * (w.site === null ? 1 : rules(s).upgrade.gain), 0);
 export const vaultRoom = (s: GameState, p: Player) => Math.max(0, vaultCapacity(s, p) - p.vault);
 
 /** La ferme suit la moyenne des cryptos classiques par rapport au départ. */

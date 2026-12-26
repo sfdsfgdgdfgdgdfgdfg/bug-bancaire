@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { rules } from '../config/balance';
 import {
   buildTicks, BREAKDOWNS, businessIncome, businessPrice, businessSpec, countOf, customerFactor, HUMAN, levelFactor, nextUpgrade, shopIncome, upgradePrice, upgradeTicks, demandOf, priceFactor, repairPrice, restockPrice, shopFactor, shopOf,
-  vaultCapacity, vaultRoom, workSlots, type Action, type BusinessId, type GameState,
+  vaultCapacity, vaultComing, vaultRoom, workSlots, type Action, type BusinessId, type GameState,
 } from '../engine';
 import { AdOffer } from './Ads';
 import { randomJob, type Session } from './Arcade';
@@ -34,6 +34,8 @@ export function Coffre({ game, act, frozen }: Props) {
   const room = vaultRoom(game, me);
   const max = Math.min(room, me.cash);
   const c = game.control;
+  const coming = vaultComing(game, me);
+  const sites = me.works.length;
   return (
     <>
       <section className="vault">
@@ -41,7 +43,7 @@ export function Coffre({ game, act, frozen }: Props) {
         <p className="big">{euros(me.vault)}<small> sur {euros(cap)}</small></p>
         <div className="gauge"><i style={{ width: `${cap ? (me.vault / cap) * 100 : 0}%` }} /></div>
         {cap > 0 && <div className="row">{[0.25, 0.5, 1].map((f) => <button key={f} className={f === 1 ? 'primary' : ''} disabled={frozen || max < 1} onClick={() => act({ type: 'deposit', euros: Math.min(room, me.cash * f) })}>{f === 1 ? 'Tout déposer' : `${f * 100} %`}</button>)}</div>}
-        <p className="quiet">{!cap ? 'Ouvre une boutique pour avoir un coffre.' : room < 1 ? 'Plein. Une boutique de plus l’agrandit.' : c ? 'À l’abri des contrôles et des gels.' : 'L’argent déposé reste bloqué jusqu’à la fin.'}</p>
+        <p className="quiet">{coming > 0 && (!cap || room < 1) ? `${cap ? 'Plein. ' : ''}+${euros(coming)} de place quand ${sites > 1 ? `tes ${sites} chantiers seront finis` : 'ton chantier sera fini'}.` : !cap ? 'Ouvre une boutique pour avoir un coffre.' : room < 1 ? 'Plein. Construis ou améliore une boutique pour l’agrandir.' : c ? 'À l’abri des contrôles et des gels.' : 'L’argent déposé reste bloqué jusqu’à la fin.'}</p>
         {R.realTime && cap > 0 && <label className="auto"><input type="checkbox" id="auto" checked={me.autoDeposit} disabled={frozen} onChange={(e) => act({ type: 'autoDeposit', on: e.target.checked })} /><span><b>Dépôt automatique</b><small>Tes revenus vont directement au coffre</small></span></label>}
         {c && me.vault >= 1 && <button className="out" disabled={frozen} onClick={() => act({ type: 'withdraw', euros: me.vault * 0.25 })}>Retirer {euros(me.vault * 0.25)}, moins {R.control.withdrawFee * 100} % de frais</button>}
       </section>

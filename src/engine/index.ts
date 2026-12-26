@@ -26,3 +26,4 @@ export { adReady, adsLeft } from './ads';
 export { fraudRisk, taxable, taxOn } from './tax';
 export { HOME_KINDS, HOME_UPGRADES, homeIncome, homeKind, homeMarket, homeRent, homeRepairPrice, homeSale, homesIncome, homeUpgradePrice, homeUpgrades, homeWorkTicks, homeWorth, offerPrice } from './estate';
 export { atSecond, secondsSeries } from './market';
+export { lawyerFee, lawyerWait } from './calm';

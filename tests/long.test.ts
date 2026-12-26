@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { BALANCES, type Mode, type SectorId } from '../src/config/balance';
 import {
   ACHIEVEMENTS, atSecond, secondsSeries, demandOf, restockPrice, shopFactor, bankPrice, foundPrice, profit, levelOf, SETS, ranking, worth, activeBug, advance, applyAction, clock, countOf, dailyIncome, dayOf, eventContent, HUMAN, newGame, tick,
-  unlocked, vaultCapacity, vaultRoom, type Action, type GameState,
+  unlocked, vaultCapacity, vaultComing, vaultRoom, type Action, type GameState,
 } from '../src/engine';
 import { HINTS } from '../src/engine/coinTalk';
 import { aimScore, isOver, newAim, ROUNDS, stepAim, tapAim, type Aim } from '../src/ui/jeux/viseur';
@@ -918,5 +918,37 @@ describe('un jour du jeu dure une heure en Carrière', () => {
     for (let i = 0; i < 24 * HOUR; i++) { tickMut(s); for (const b of s.bugs) seen.set(b.id, b.endsAt - b.startsAt); }
     expect(seen.size).toBeGreaterThan(5);
     for (const d of seen.values()) expect(d).toBeLessThanOrEqual(90);
+  });
+});
+
+describe('faire baisser la suspicion', () => {
+  const hot = () => { const s = tick(game('infini')); me(s).suspicion = 85; me(s).cash = 10_000; return s; };
+  it('l’avocat retire 20, se paie, et n’est pas libre tout de suite', () => {
+    const s = hot();
+    const r = act(s, { type: 'lawyer' });
+    expect(me(r).suspicion).toBe(65);
+    expect(me(r).cash).toBe(me(s).cash - 200);
+    expect(applyAction(r, 0, { type: 'lawyer' }).outcome.ok).toBe(false);
+    r.t += 720;
+    expect(applyAction(r, 0, { type: 'lawyer' }).outcome.ok).toBe(true);
+  });
+  it('refusé sans argent, sans suspicion et en partie rapide', () => {
+    const s = hot();
+    me(s).cash = 100;
+    expect(applyAction(s, 0, { type: 'lawyer' }).outcome.ok).toBe(false);
+    const clean = hot(); me(clean).suspicion = 0;
+    expect(applyAction(clean, 0, { type: 'lawyer' }).outcome.ok).toBe(false);
+    const quick = newGame({ seed: 'r' }); quick.players[0].suspicion = 50;
+    expect(applyAction(quick, 0, { type: 'lawyer' }).outcome.ok).toBe(false);
+  });
+  it('un boulot réussi retire 2, un raté rien', () => {
+    const s = hot();
+    expect(me(act(s, { type: 'job', job: 'chasse', score: 60 })).suspicion).toBe(83);
+    expect(me(act(s, { type: 'job', job: 'chasse', score: 20 })).suspicion).toBe(85);
+  });
+  it('les chantiers annoncent leur place au coffre', () => {
+    const s = act(hot(), { type: 'buyBusiness', business: 'gym' });
+    expect(vaultCapacity(s, me(s))).toBe(0);
+    expect(vaultComing(s, me(s))).toBe(8000);
   });
 });

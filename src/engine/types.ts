@@ -208,6 +208,8 @@ export interface GameState {
   agency: { offers: HomeOffer[]; until: number };
   /** Compteurs remis à zéro à minuit. */
   today: { jobs: number; tips: number; missions: number };
+  /** Dernier passage de l'avocat. Absent tant qu'on ne l'a pas appelé. */
+  lawyerAt?: number;
   /** Atouts proposés au passage de niveau. */
   offer: string[];
   lastJobAt: number;
@@ -253,6 +255,7 @@ export type Action =
   | { type: 'setPrice'; business: BusinessId; price: 0 | 1 | 2 }
   | { type: 'repair'; business: BusinessId; /** Note du mini-jeu, quand le joueur répare lui-même. */ score?: number }
   | { type: 'claim'; mission: number }
+  | { type: 'lawyer' }
   | { type: 'autoDeposit'; on: boolean }
   | { type: 'retire' }
   | { type: 'rob'; target: number; /** Adresse montrée pendant le gros coup, de 0 à 100. */ skill?: number }

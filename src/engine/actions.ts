@@ -12,6 +12,7 @@ import { resolveEvent } from './events';
 import { claimMission } from './missions';
 import { lifeAction, robOdds } from './life';
 import { rand } from './rng';
+import { lawyerAction } from './calm';
 import { taxAction } from './tax';
 import { activeBug, buildTicks, businessPrice, businessSpec, coinOf, cryptoOf, cryptoRoom, cryptoSpec, isFrozen, isUpgrading, levelFactor, perk, upgradePrice, upgradeTicks, vaultCapacity, vaultRoom, workSlots, wouldDump } from './selectors';
 import { cloneState, pushFeed } from './state';
@@ -349,6 +350,8 @@ export function performMut(s: GameState, playerId: number, action: Action): Outc
       return p.bot ? no('Réservé au joueur.') : homeAction(s, p, action);
     case 'ad':
       return p.bot ? no('Réservé au joueur.') : adAction(s, p, action);
+    case 'lawyer':
+      return p.bot || !rules(s).life.on ? no('Pas dans cette partie.') : lawyerAction(s, p);
     case 'tax':
       return p.bot || !rules(s).tax.on ? no('Pas dans cette partie.') : taxAction(s, p, action);
     case 'friend': {
