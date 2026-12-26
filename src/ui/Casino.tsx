@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { HUMAN, handValue, maxBet, RED, REELS, roulettePays, slotPays, TWO_CHERRIES, type Action, type GameState, type Outcome, type RouletteBet } from '../engine';
 import { euros, signed } from './format';
 import { calm } from './jeux/outils';
@@ -23,8 +23,26 @@ function Symbol({ id }: { id: number }) {
   );
 }
 
-function Bet({ bet, max, set }: { bet: number; max: number; set: (n: number) => void }) {
-  return <div className="bet" role="group" aria-label="Mise">{stepsFor(max).map((x) => <button key={x} aria-pressed={x === bet} onClick={() => set(x)}>{euros(x)}</button>)}</div>;
+/** La mise : on tape la somme voulue, ou on choisit un montant tout prêt. Toujours entre 1 € et la mise maximale. */
+function Bet({ bet, max, set, disabled }: { bet: number; max: number; set: (n: number) => void; disabled?: boolean }) {
+  const id = useId();
+  // Texte en cours de frappe : la case peut être vide un instant sans changer la mise.
+  const [text, setText] = useState<string | null>(null);
+  const type = (raw: string) => {
+    const digits = raw.replace(/\D/g, '').replace(/^0+/, '').slice(0, 15);
+    const n = Math.min(max, Number(digits));
+    setText(digits && String(n));
+    if (n >= 1) set(n);
+  };
+  return (
+    <div className="stake">
+      <div className="stake-row">
+        <label htmlFor={id}>Ta mise<small>Maximum {euros(max)}{max > 20 && ', un dixième de ton solde'}</small></label>
+        <span><input id={id} inputMode="numeric" autoComplete="off" disabled={disabled} value={text ?? String(bet)} onFocus={(e) => e.target.select()} onChange={(e) => type(e.target.value)} onBlur={() => setText(null)} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} />€</span>
+      </div>
+      <div className="bet" role="group" aria-label="Mises rapides">{stepsFor(max).map((x) => <button key={x} aria-pressed={x === bet} disabled={disabled} onClick={() => { setText(null); set(x); }}>{x === max ? 'Max' : euros(x)}</button>)}</div>
+    </div>
+  );
 }
 
 function Slots({ game, quiet, frozen, hold }: TableProps) {
@@ -55,7 +73,7 @@ function Slots({ game, quiet, frozen, hold }: TableProps) {
     <>
       <div className="reels">{[0, 1, 2].map((i) => <span key={i}><Symbol id={i < stopped || !spin ? reels[i] : spin[i]} /></span>)}</div>
       <p className="result" aria-live="polite">{!done || won === null ? '\u00a0' : won > 0 ? <b className="up">{signed(won)}</b> : <b className="down">{signed(won)}</b>}</p>
-      <Bet bet={amount} max={max} set={setBet} />
+      <Bet bet={amount} max={max} set={setBet} disabled={!done} />
       <button className="primary" disabled={frozen || !done || me.cash < amount} onClick={play}>Lancer pour {euros(amount)}</button>
       <table><caption>Gains pour 1 € misé</caption><tbody>
         {REELS.map((r, i) => ({ r, i })).reverse().map(({ r, i }) => <tr key={r.id}><td>3 × {r.name}</td><td>{slotPays([i, i, i])} €</td></tr>)}
@@ -100,7 +118,7 @@ function Roulette({ game, quiet, frozen, hold }: TableProps) {
       <p className="result" aria-live="polite">{rolling || !ball ? '\u00a0' : <b className={ball.gain > 0 ? 'up' : 'down'}>{signed(ball.gain)}</b>}</p>
       <div className="spots">{SPOTS.map(([id, name]) => <button key={name} aria-pressed={on === id} className={id === 'rouge' ? 'red' : id === 'noir' ? 'black' : ''} disabled={rolling} onClick={() => setOn(id)}>{name}</button>)}</div>
       <div className="numbers" role="group" aria-label="Miser sur un numéro">{Array.from({ length: 37 }, (_, n) => <button key={n} aria-pressed={on === n} className={color(n)} disabled={rolling} onClick={() => setOn(n)}>{n}</button>)}</div>
-      <Bet bet={amount} max={max} set={setBet} />
+      <Bet bet={amount} max={max} set={setBet} disabled={rolling} />
       <button className="primary" disabled={frozen || rolling || me.cash < amount} onClick={play}>{euros(amount)} sur {typeof on === 'number' ? `le ${on}` : SPOTS.find(([id]) => id === on)![1].toLowerCase()}, rend {euros(amount * (typeof on === 'number' ? 36 : roulettePays(on, { rouge: 1, noir: 2, pair: 2, impair: 1, d1: 1, d2: 13, d3: 25 }[on])))}</button>
       {past.length > 0 && <p className="past">Derniers : {[...past].reverse().map((n, i) => <span key={i} className={color(n)}>{n}</span>)}</p>}
       <p className="quiet">Un seul zéro, qui fait perdre tous les autres paris. Sur 100 € joués, la table en rend 97 en moyenne.</p>
