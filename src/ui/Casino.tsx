@@ -8,7 +8,9 @@ interface Props { game: GameState; quiet: (a: Action) => Outcome | null; onClose
 /** `hold` fige le solde affiché pendant un tirage, pour ne pas dévoiler le résultat. */
 type TableProps = Props & { hold: (on: boolean) => void };
 
-const stepsFor = (max: number) => [...new Set([1, 5, 10, 25, 50, 100, 250, 500, 1000, 5000, 20000, 100000].filter((x) => x < max).slice(-3).concat(max))];
+/** Mises toutes prêtes, en part du solde. */
+const QUICK: [number, string][] = [[0.1, '10 %'], [0.25, '25 %'], [0.5, '50 %'], [1, 'Tout']];
+const part = (max: number, share: number) => Math.max(1, Math.floor(max * share));
 
 function Symbol({ id }: { id: number }) {
   return (
@@ -37,10 +39,10 @@ function Bet({ bet, max, set, disabled }: { bet: number; max: number; set: (n: n
   return (
     <div className="stake">
       <div className="stake-row">
-        <label htmlFor={id}>Ta mise<small>Maximum {euros(max)}{max > 20 && ', un dixième de ton solde'}</small></label>
+        <label htmlFor={id}>Ta mise<small>Jusqu’à {euros(max)}, tout ton solde</small></label>
         <span><input id={id} inputMode="numeric" autoComplete="off" disabled={disabled} value={text ?? String(bet)} onFocus={(e) => e.target.select()} onChange={(e) => type(e.target.value)} onBlur={() => setText(null)} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} />€</span>
       </div>
-      <div className="bet" role="group" aria-label="Mises rapides">{stepsFor(max).map((x) => <button key={x} aria-pressed={x === bet} disabled={disabled} onClick={() => { setText(null); set(x); }}>{x === max ? 'Max' : euros(x)}</button>)}</div>
+      <div className="bet" role="group" aria-label="Mises rapides">{QUICK.map(([share, name]) => <button key={name} aria-pressed={bet === part(max, share)} disabled={disabled || max < 1} onClick={() => { setText(null); set(part(max, share)); }}>{name}</button>)}</div>
     </div>
   );
 }
@@ -48,7 +50,7 @@ function Bet({ bet, max, set, disabled }: { bet: number; max: number; set: (n: n
 function Slots({ game, quiet, frozen, hold }: TableProps) {
   const me = game.players[HUMAN];
   const max = maxBet(me);
-  const [bet, setBet] = useState(() => stepsFor(max)[0]);
+  const [bet, setBet] = useState(() => part(max, 0.02));
   const [spin, setSpin] = useState<number[] | null>(null);
   const [stopped, setStopped] = useState(3);
   const [won, setWon] = useState<number | null>(null);
@@ -74,7 +76,7 @@ function Slots({ game, quiet, frozen, hold }: TableProps) {
       <div className="reels">{[0, 1, 2].map((i) => <span key={i}><Symbol id={i < stopped || !spin ? reels[i] : spin[i]} /></span>)}</div>
       <p className="result" aria-live="polite">{!done || won === null ? '\u00a0' : won > 0 ? <b className="up">{signed(won)}</b> : <b className="down">{signed(won)}</b>}</p>
       <Bet bet={amount} max={max} set={setBet} disabled={!done} />
-      <button className="primary" disabled={frozen || !done || me.cash < amount} onClick={play}>Lancer pour {euros(amount)}</button>
+      <button className="primary" disabled={frozen || !done || amount < 1 || me.cash < amount} onClick={play}>Lancer pour {euros(amount)}</button>
       <table><caption>Gains pour 1 € misé</caption><tbody>
         {REELS.map((r, i) => ({ r, i })).reverse().map(({ r, i }) => <tr key={r.id}><td>3 × {r.name}</td><td>{slotPays([i, i, i])} €</td></tr>)}
         <tr><td>2 × Cerise</td><td>{String(TWO_CHERRIES).replace('.', ',')} €</td></tr></tbody></table>
@@ -89,7 +91,7 @@ const color = (n: number) => (n === 0 ? 'zero' : RED.includes(n) ? 'red' : 'blac
 function Roulette({ game, quiet, frozen, hold }: TableProps) {
   const me = game.players[HUMAN];
   const max = maxBet(me);
-  const [bet, setBet] = useState(() => stepsFor(max)[0]);
+  const [bet, setBet] = useState(() => part(max, 0.02));
   const [on, setOn] = useState<RouletteBet>('rouge');
   const [ball, setBall] = useState<{ n: number; left: number; gain: number } | null>(null);
   const [show, setShow] = useState(0);
@@ -119,7 +121,7 @@ function Roulette({ game, quiet, frozen, hold }: TableProps) {
       <div className="spots">{SPOTS.map(([id, name]) => <button key={name} aria-pressed={on === id} className={id === 'rouge' ? 'red' : id === 'noir' ? 'black' : ''} disabled={rolling} onClick={() => setOn(id)}>{name}</button>)}</div>
       <div className="numbers" role="group" aria-label="Miser sur un numéro">{Array.from({ length: 37 }, (_, n) => <button key={n} aria-pressed={on === n} className={color(n)} disabled={rolling} onClick={() => setOn(n)}>{n}</button>)}</div>
       <Bet bet={amount} max={max} set={setBet} disabled={rolling} />
-      <button className="primary" disabled={frozen || rolling || me.cash < amount} onClick={play}>{euros(amount)} sur {typeof on === 'number' ? `le ${on}` : SPOTS.find(([id]) => id === on)![1].toLowerCase()}, rend {euros(amount * (typeof on === 'number' ? 36 : roulettePays(on, { rouge: 1, noir: 2, pair: 2, impair: 1, d1: 1, d2: 13, d3: 25 }[on])))}</button>
+      <button className="primary" disabled={frozen || rolling || amount < 1 || me.cash < amount} onClick={play}>{euros(amount)} sur {typeof on === 'number' ? `le ${on}` : SPOTS.find(([id]) => id === on)![1].toLowerCase()}, rend {euros(amount * (typeof on === 'number' ? 36 : roulettePays(on, { rouge: 1, noir: 2, pair: 2, impair: 1, d1: 1, d2: 13, d3: 25 }[on])))}</button>
       {past.length > 0 && <p className="past">Derniers : {[...past].reverse().map((n, i) => <span key={i} className={color(n)}>{n}</span>)}</p>}
       <p className="quiet">Un seul zéro, qui fait perdre tous les autres paris. Sur 100 € joués, la table en rend 97 en moyenne.</p>
     </>
@@ -137,7 +139,7 @@ function Blackjack({ game, quiet, frozen }: Props) {
   const me = game.players[HUMAN];
   const h = game.casino.hand;
   const max = maxBet(me);
-  const [bet, setBet] = useState(() => stepsFor(max)[0]);
+  const [bet, setBet] = useState(() => part(max, 0.02));
   const amount = Math.min(bet, max);
   const live = !!h && !h.result;
   const act = (g: 'hit' | 'stand' | 'double') => quiet({ type: 'casino', play: { game: g } });
@@ -151,7 +153,7 @@ function Blackjack({ game, quiet, frozen }: Props) {
       </div>
       <p className="result" aria-live="polite">{h?.result ? <b className={['gagne', 'blackjack'].includes(h.result) ? 'up' : h.result === 'egalite' ? '' : 'down'}>{RESULT[h.result]}{h.result === 'egalite' ? '' : `, ${signed(h.result === 'gagne' ? h.bet : h.result === 'blackjack' ? h.bet * 1.5 : -h.bet)}`}</b> : live ? `Mise ${euros(h.bet)}` : '\u00a0'}</p>
       {live ? <div className="moves"><button className="primary" disabled={frozen} onClick={() => act('hit')}>Carte</button><button className="primary" disabled={frozen} onClick={() => act('stand')}>Rester</button><button disabled={frozen || h.player.length !== 2 || me.cash < h.bet} onClick={() => act('double')}>Doubler</button></div>
-        : <><Bet bet={amount} max={max} set={setBet} /><button className="primary" disabled={frozen || me.cash < amount} onClick={() => quiet({ type: 'casino', play: { game: 'deal', bet: amount } })}>Distribuer pour {euros(amount)}</button></>}
+        : <><Bet bet={amount} max={max} set={setBet} /><button className="primary" disabled={frozen || amount < 1 || me.cash < amount} onClick={() => quiet({ type: 'casino', play: { game: 'deal', bet: amount } })}>Distribuer pour {euros(amount)}</button></>}
       <p className="quiet">La banque tire jusqu’à 17. Un blackjack rend 2,5 fois la mise. Bien joué, la table rend environ 98 € sur 100.</p>
     </>
   );

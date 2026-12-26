@@ -408,9 +408,12 @@ describe('coin : le public', () => {
 
 describe('casino', () => {
   const play = (s: GameState, p: CasinoPlay) => performMut(s, HUMAN, { type: 'casino', play: p });
-  it('mises bornées à un dixième du solde', () => {
-    const s = game();
-    for (const bet of [0, -5, NaN, 101, 1e9]) expect(play(s, { game: 'slots', bet }).ok, String(bet)).toBe(false);
+  it('on peut miser tout son solde, mais pas plus, ni moins d’un euro', () => {
+    const s = game(); me(s).cash = 1000.4;
+    for (const bet of [0, -5, 0.5, NaN, 1001, 1e12]) expect(play(s, { game: 'slots', bet }).ok, String(bet)).toBe(false);
+    const all = structuredClone(s);
+    expect(play(all, { game: 'slots', bet: 1000 }).ok).toBe(true);
+    expect(me(all).cash).toBeGreaterThanOrEqual(0);
     expect(play(s, { game: 'slots', bet: 100 }).ok).toBe(true);
     expect(play(s, { game: 'roulette', bet: 5, on: 37 }).ok).toBe(false);
     expect(play(s, { game: 'hit' }).ok).toBe(false);

@@ -42,8 +42,8 @@ export function handValue(cards: number[]): number {
   return sum;
 }
 
-/** Mise maximale : un dixième du solde, pour qu'une soirée au casino ne décide pas de la partie. */
-export const maxBet = (p: Player) => Math.max(5, Math.floor(Math.min(p.cash, Math.max(20, p.cash * 0.1))));
+/** Mise maximale : tout le solde, en euros ronds. L'argent au coffre reste à l'abri. */
+export const maxBet = (p: Player) => Math.max(0, Math.floor(p.cash));
 
 function settle(s: GameState, p: Player, bet: number, back: number, label: string): void {
   p.cash += back;
