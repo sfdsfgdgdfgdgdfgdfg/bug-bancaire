@@ -12,6 +12,7 @@ import { End } from './End';
 import { Estate, HomePage, homeTodo } from './Estate';
 import { Taxes } from './Taxes';
 import { FeedList } from './Feed';
+import { FriendsTab, invited, Invite, Pick, Podium } from './Friends';
 import { euros, signed, span, timer } from './format';
 import { Home } from './Home';
 import { TabIcon } from './icons';
@@ -19,10 +20,12 @@ import { Market } from './Market';
 import { MyCoin } from './MyCoin';
 import { Album, collection, Jobs, Level, Quarter, type Go } from './Quarter';
 import { Ranking } from './Ranking';
-import { markTutorial, tutorialSeen } from './storage';
+import { markTutorial, MODES, tutorialSeen, type RoomLink } from './storage';
 import { EventCard, Missions } from './Todo';
 import { Tutorial } from './Tutorial';
 import { useGame } from './useGame';
+import { summary, useRoom } from './useRoom';
+import type { Friend } from '../net/rooms';
 
 const LONG_TABS = [['rue', 'Rue'], ['affaires', 'Affaires'], ['marche', 'Marché'], ['moi', 'Moi']] as const;
 const SHORT_TABS = [['marche', 'Marché'], ['coin', 'Mon coin'], ['empire', 'Boutiques'], ['classement', 'Rangs']] as const;
@@ -30,11 +33,11 @@ export type Tab = (typeof LONG_TABS)[number][0] | (typeof SHORT_TABS)[number][0]
 export type Part = 'boutiques' | 'societes' | 'biens' | 'coffre';
 
 export function App() {
-  const { game, second, slots, paused, setPaused, speed, setSpeed, toast, act, quiet, notify, start, resume, home, absence, closeAbsence, badges } = useGame();
+  const { game, room, second, slots, paused, setPaused, speed, setSpeed, toast, act, quiet, notify, start, resume, home, absence, closeAbsence, badges } = useGame();
   const [tab, setTab] = useState<Tab>('marche');
   const [sheet, setSheet] = useState<'fil' | 'succes' | 'album' | 'boulots' | null>(null);
   const [part, setPart] = useState<Part>('boutiques');
-  const [mine, setMine] = useState<'missions' | 'classement'>('missions');
+  const [mine, setMine] = useState<'missions' | 'amis' | 'classement'>('missions');
   const [firm, setFirm] = useState<number | null>(null);
   const [placeId, setPlaceId] = useState<number | null>(null);
   const [shop, setShop] = useState('');
@@ -48,25 +51,34 @@ export function App() {
   const [session, setSession] = useState<Session | null>(null);
   const [market, setMarket] = useState<'cryptos' | 'coin'>('cryptos');
   const [pick, setPick] = useState('');
+  // Un lien d'invitation ouvre directement l'écran pour rejoindre.
+  const [code] = useState(invited);
+  const [choice, setChoice] = useState<{ mode: Mode | null } | null>(code ? { mode: null } : null);
   const long = !!game && rules(game).realTime;
+  const salon = useRoom(room, game, quiet, notify);
   const endTuto = useCallback(() => { setTuto(false); setFocus(''); markTutorial(long); }, [long]);
   const closeMenu = useCallback(() => { setPaused(false); setLeaving(false); }, [setPaused]);
   useEffect(() => { document.querySelector('main')?.scrollTo({ top: 0 }); }, [tab, part, firm, placeId, mine]);
 
-  const begin = (mode: Mode, seed?: string) => {
+  const begin = (mode: Mode, seed?: string, joined?: RoomLink) => {
     const real = rules({ mode }).realTime;
     setTab(real ? 'rue' : 'marche'); setPart('boutiques'); setFirm(null); setPlaceId(null); setShop(''); setEvent(null); setAll(false); setMine('missions'); setSheet(null); setSession(null); setMarket('cryptos'); setPick(''); setTuto(!tutorialSeen(real)); setFocus(''); setIgnored('');
-    start(mode, seed);
+    setChoice(null);
+    start(mode, seed, joined);
   };
   const badgeSheet = sheet === 'succes' && <Sheet title="Succès" onClose={() => setSheet(null)}><Badges got={badges} /></Sheet>;
+  const back = (m: Mode, friends = false) => { setTuto(false); setTab(rules({ mode: m }).realTime ? 'rue' : 'marche'); setSession(null); setFirm(null); setPlaceId(null); setShop(''); setEvent(null); setPart('boutiques'); setChoice(null); resume(m, friends); };
   if (!game) return (
     <div className="app">
-      <Home slots={slots} badges={badges} onStart={begin} onBadges={() => setSheet('succes')}
-        onResume={(m) => { setTuto(false); setTab(rules({ mode: m }).realTime ? 'rue' : 'marche'); setSession(null); setFirm(null); setPlaceId(null); setShop(''); setEvent(null); setPart('boutiques'); resume(m); }} />
+      {choice ? <Pick key={choice.mode ?? 'code'} mode={choice.mode} code={code} solo={!!choice.mode && !!slots[choice.mode].solo} friends={choice.mode ? slots[choice.mode].friends?.room ?? null : null}
+        onSolo={() => (slots[choice.mode!].solo ? back(choice.mode!) : begin(choice.mode!))} onResume={() => back(choice.mode!, true)}
+        onLaunch={(x) => begin(x.mode, x.seed, x.room)} onKnown={(c) => { const m = MODES.find((k) => slots[k].friends?.room.code === c); if (m) back(m, true); return !!m; }} onClose={() => setChoice(null)} />
+        : <Home slots={slots} badges={badges} onPick={(mode) => setChoice({ mode })} onJoin={() => setChoice({ mode: null })} onBadges={() => setSheet('succes')} />}
       {badgeSheet}
     </div>
   );
-  if (game.finished) return <div className="app"><End game={game} onReplay={(seed) => begin(game.mode, seed)} onHome={() => home()} />{toast && <div className="dock"><p className={`toast ${toast.tone}`}>{toast.text}</p></div>}</div>;
+  const self: Friend | null = salon && { ...summary(game, salon.link.name), id: salon.link.id, at: '' };
+  if (game.finished) return <div className="app"><End game={game} friends={salon && self && <Podium room={salon} me={self} />} onReplay={(seed) => begin(game.mode, seed)} onHome={() => home()} />{toast && <div className="dock"><p className={`toast ${toast.tone}`}>{toast.text}</p></div>}</div>;
 
   const R = rules(game);
   const me = game.players[HUMAN];
@@ -83,14 +95,15 @@ export function App() {
   const late = left <= R.time.dayTicks;
   const invested = cryptoValue(game, me) + coinsValue(game, me);
   const level = me.suspicion >= 65 ? 'high' : me.suspicion >= 35 ? 'mid' : 'low';
-  const blocked = frozen || (paused && !long);
+  const blocked = frozen || (paused && !long && !room);
   const alerts = game.events.length + Number(game.offer.length > 0) + Number(!!game.duel);
   const shopAlerts = long ? shopTasks(game).length : 0;
   const firmAlerts = long ? firmTasks(game) : 0;
   const claims = game.missions.filter((m) => m.done && !m.claimed).length;
   const homeAlerts = long ? me.homes.filter(homeTodo).length : 0;
   const place = me.homes.find((h) => h.id === placeId);
-  const badge: Partial<Record<Tab, number>> = { rue: alerts, affaires: shopAlerts + firmAlerts + homeAlerts + Number(!!game.tax.bill), moi: claims };
+  const friendAlerts = salon ? salon.incoming.length + salon.unread : 0;
+  const badge: Partial<Record<Tab, number>> = { rue: alerts, affaires: shopAlerts + firmAlerts + homeAlerts + Number(!!game.tax.bill), moi: claims + friendAlerts, classement: friendAlerts };
   const company = me.companies.find((c) => c.id === firm);
   const decision = game.events.find((e) => e.key === event);
   const go: Go = {
@@ -100,6 +113,7 @@ export function App() {
     vault: () => { setPart('coffre'); setTab('affaires'); },
     market: (id) => { setPick(id); setMarket('cryptos'); setTab('marche'); },
     event: setEvent,
+    friends: () => { setMine('amis'); setTab('moi'); },
     jobs: () => setSheet('boulots'),
   };
   const outside = me.cash + invested;
@@ -116,7 +130,7 @@ export function App() {
           <p className={`suspicion ${level} ${focus === 'suspicion' ? 'focus' : ''}`} role="meter" aria-label="Suspicion" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(me.suspicion)}>Suspicion {Math.round(me.suspicion)}<i><i style={{ width: `${me.suspicion}%` }} /></i></p>
           {game.total !== null && <p className={late ? 'down' : ''}>Fin dans {long ? span(left * R.tickSeconds) : timer(left)}</p>}
         </div>
-        {!long && <div className="controls"><button onClick={() => setPaused(true)} aria-label="Pause"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 1v12M11 1v12" stroke="currentColor" strokeWidth="3.6" /></svg></button><button onClick={() => setSpeed(speed === 1 ? 2 : 1)} aria-label={`Vitesse ${speed}, changer`}>×{speed}</button></div>}
+        {!long && <div className="controls"><button onClick={() => setPaused(true)} aria-label={room ? 'Menu' : 'Pause'}><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 1v12M11 1v12" stroke="currentColor" strokeWidth="3.6" /></svg></button>{!room && <button onClick={() => setSpeed(speed === 1 ? 2 : 1)} aria-label={`Vitesse ${speed}, changer`}>×{speed}</button>}</div>}
       </header>
 
       {frozen && <p className="ice" role="status">Compte gelé, encore {span((me.frozenUntil - game.t) * R.tickSeconds)}. Tes affaires continuent de tourner.</p>}
@@ -124,7 +138,7 @@ export function App() {
       {long && bug && bugLeft && !bugOpen && <button className="reopen" onClick={() => setOpened(bugKey)}><b>Bug en cours : {bugText(game, bug).title}</b><span>Voir</span></button>}
 
       <main>
-        {tab === 'rue' && long && <Quarter game={game} act={act} quiet={quiet} say={notify} frozen={blocked} paused={paused || !!session || !!sheet || !!absence || !!decision} play={setSession} go={go} all={all} showAll={() => setAll(true)} />}
+        {tab === 'rue' && long && <Quarter game={game} act={act} quiet={quiet} say={notify} frozen={blocked} paused={paused || !!session || !!sheet || !!absence || !!decision} play={setSession} go={go} incoming={salon?.incoming.length ?? 0} all={all} showAll={() => setAll(true)} />}
         {tab === 'affaires' && (company && part === 'societes' ? <FirmPage key={company.id} game={game} act={act} frozen={blocked} play={setSession} c={company} back={() => setFirm(null)} /> : place && part === 'biens' ? <HomePage key={place.id} game={game} act={act} frozen={blocked} play={setSession} h={place} back={() => setPlaceId(null)} /> : <>
           <Switch label="Affaires" value={part} set={(x) => { setPart(x); setFirm(null); setPlaceId(null); }} options={[['boutiques', 'Boutiques', shopAlerts], ['societes', 'Sociétés', firmAlerts], ['biens', 'Immobilier', homeAlerts], ['coffre', 'Argent', Number(!!game.tax.bill)]]} />
           {part === 'boutiques' && <Shops key={shop} game={game} act={act} frozen={blocked} play={setSession} start={shop} />}
@@ -137,7 +151,7 @@ export function App() {
         {(tab === 'coin' || (tab === 'marche' && long && market === 'coin')) && <MyCoin game={game} act={act} frozen={blocked} quiet={quiet} />}
         {tab === 'empire' && <><Coffre game={game} act={act} frozen={blocked} /><Shops game={game} act={act} frozen={blocked} play={setSession} /></>}
         {tab === 'moi' && <>
-          <Switch label="Moi" value={mine} set={setMine} options={[['missions', 'Missions', claims], ['classement', 'Classement', 0]]} />
+          <Switch label="Moi" value={mine} set={setMine} options={[['missions', 'Missions', claims], ...(salon ? [['amis', 'Amis', friendAlerts] as ['amis', string, number]] : []), ['classement', 'Classement', 0]]} />
           {mine === 'missions' && <>
             <section><h2>Missions du jour</h2><Missions game={game} act={act} frozen={blocked} /></section>
             <Level game={game} />
@@ -145,10 +159,11 @@ export function App() {
               <button onClick={() => setSheet('album')}><b>Collection</b><span>{collection(game)}</span></button>
               <button onClick={() => setSheet('succes')}><b>Succès</b><span>{badges.length} sur {ACHIEVEMENTS.length}</span></button>
               <button onClick={() => setSheet('fil')}><b>Fil d’actualité</b><span>Voir</span></button>
-              <button onClick={() => setPaused(true)}><b>Menu</b><span>Quitter, code de partie</span></button>
+              <button onClick={() => setPaused(true)}><b>Menu</b><span>{room ? 'Code du salon, quitter' : 'Quitter'}</span></button>
             </section>
           </>}
         </>}
+        {salon && self && (tab === 'classement' || (tab === 'moi' && mine === 'amis')) && <FriendsTab game={game} room={salon} me={self} frozen={blocked} play={setSession} />}
         {(tab === 'classement' || (tab === 'moi' && mine === 'classement')) && <Ranking game={game} act={act} frozen={blocked} heist={long ? (target) => setSession({ kind: 'heist', target }) : undefined} />}
       </main>
 
@@ -168,14 +183,14 @@ export function App() {
       {sheet === 'fil' && <Sheet title="Fil d’actualité" onClose={() => setSheet(null)}><FeedList game={game} limit={80} /></Sheet>}
       {absence && !paused && <Sheet title="Pendant ton absence" onClose={closeAbsence}><AbsenceSummary {...absence} /><button className="primary" onClick={closeAbsence}>Continuer</button></Sheet>}
       {paused && (
-        <Sheet title={long ? 'Menu' : 'Pause'} onClose={closeMenu}>
+        <Sheet title={long || room ? 'Menu' : 'Pause'} onClose={closeMenu}>
           {leaving ? <>
-            <p>{game.total === null ? 'La partie s’arrête ici et ton patrimoine devient ton score.' : 'La partie sera effacée, sans score.'}</p>
+            <p>{game.total === null ? 'La partie s’arrête ici et ton patrimoine devient ton score.' : room ? 'Tu quittes la partie entre amis, elle sera effacée de ce téléphone.' : 'La partie sera effacée, sans score.'}</p>
             <button className="danger" onClick={() => { closeMenu(); if (game.total === null) act({ type: 'retire' }); else home(true); }}>{game.total === null ? 'Arrêter et voir le score' : 'Effacer la partie'}</button>
             <button onClick={() => setLeaving(false)}>Garder la partie</button>
           </> : <>
-            <p>{long ? 'Tu peux fermer l’appli, la partie continue.' : 'La partie est sauvegardée.'}</p>
-            <p className="quiet">Code de cette partie : <b>{game.seed}</b></p>
+            <p>{long ? 'Tu peux fermer l’appli, la partie continue.' : room ? 'La partie continue pour tout le monde.' : 'La partie est sauvegardée.'}</p>
+            {room && <Invite code={room.code} />}
             <button className="primary" onClick={closeMenu}>Reprendre</button>
             <button onClick={() => { closeMenu(); setSheet('succes'); }}>Succès, {badges.length} débloqués</button>
             <button onClick={() => home()}>Retour à l’accueil</button>
@@ -189,7 +204,7 @@ export function App() {
       {session?.kind === 'casino' && !paused && <Casino game={game} quiet={quiet} frozen={blocked} onClose={() => setSession(null)} />}
       {session && session.kind !== 'casino' && !paused && (
         <Arcade key={JSON.stringify(session)} game={game} session={session} onClose={() => setSession(null)}
-          onResult={(score, tier) => quiet(session.kind === 'job' ? { type: 'job', job: session.job, score, tier } : session.kind === 'task' ? session.send(score) : session.kind === 'duel' ? { type: 'duel', score } : { type: 'rob', target: session.target, skill: score })?.message ?? ''} />
+          onResult={(score, tier) => session.kind === 'friend' ? session.finish(score) : quiet(session.kind === 'job' ? { type: 'job', job: session.job, score, tier } : session.kind === 'task' ? session.send(score) : session.kind === 'duel' ? { type: 'duel', score } : { type: 'rob', target: session.target, skill: score })?.message ?? ''} />
       )}
       {badgeSheet}
     </div>

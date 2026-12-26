@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { rules, type Mode } from '../config/balance';
 import { ACHIEVEMENTS, advance, applyAction, atSecond, HUMAN, newGame, tick, unlocked, type Action, type GameState, type Outcome, type Tone } from '../engine';
-import { clear, load, loadAchievements, migrate, MODES, save, saveAchievements } from './storage';
+import { clear, load, loadAchievements, migrate, MODES, save, saveAchievements, slotOf, type RoomLink } from './storage';
 
 export interface Toast { id: number; text: string; tone: Tone }
 export interface Absence { before: GameState; after: GameState }
-export type Slots = Record<Mode, GameState | null>;
+export type Slots = Record<Mode, { solo: GameState | null; friends: { game: GameState; room: RoomLink } | null }>;
 
 const randomSeed = () => Math.random().toString(36).slice(2, 8).toUpperCase();
 /** Au-delà de dix minutes, le retour affiche un résumé. */
@@ -13,7 +13,7 @@ const ABSENCE_SECONDS = 600;
 
 function readSlots(): Slots {
   migrate();
-  return Object.fromEntries(MODES.map((m) => [m, load(m)?.game ?? null])) as Slots;
+  return Object.fromEntries(MODES.map((m) => { const x = load(`${m}-amis`); return [m, { solo: load(m)?.game ?? null, friends: x?.room ? { game: x.game, room: x.room } : null }]; })) as Slots;
 }
 
 export function useGame() {
@@ -29,6 +29,10 @@ export function useGame() {
   const startedAt = useRef(0);
   const savedAt = useRef(0);
   const known = useRef(badges);
+  const link = useRef<RoomLink | null>(null);
+  const [room, setRoom] = useState<RoomLink | null>(null);
+  /** L'horloge réelle mène la partie : modes longs, et toute partie entre amis, qui ne se met pas en pause. */
+  const live = useCallback((g: GameState) => rules(g).realTime || !!link.current, []);
   // Seconde en cours dans le battement : le marché bouge entre deux pas du moteur.
   const [second, setSecond] = useState(0);
 
@@ -36,7 +40,7 @@ export function useGame() {
   const store = useCallback(() => {
     if (!ref.current) return;
     savedAt.current = Date.now();
-    save({ game: ref.current, startedAt: startedAt.current, savedAt: savedAt.current });
+    save({ game: ref.current, startedAt: startedAt.current, savedAt: savedAt.current, ...(link.current ? { room: link.current } : {}) });
   }, []);
   const commit = useCallback((g: GameState | null) => {
     ref.current = g;
@@ -53,17 +57,17 @@ export function useGame() {
 
   const secondNow = useCallback(() => {
     const g = ref.current;
-    if (!g || !rules(g).realTime) return 0;
+    if (!g || !live(g)) return 0;
     const { tickSeconds } = rules(g);
     return Math.max(0, Math.min(tickSeconds - 1, Math.floor((Date.now() - startedAt.current) / 1000) - g.t * tickSeconds));
-  }, []);
+  }, [live]);
 
   /** Temps réel : amène la partie à l'heure qu'il est. Une horloge reculée ne fait rien revenir en arrière. */
   const sync = useCallback(() => {
     let g = ref.current;
-    if (!g || g.finished || !rules(g).realTime) return;
+    if (!g || g.finished || !live(g)) return;
     // Une autre fenêtre a pu continuer la même partie.
-    const other = load(g.mode);
+    const other = load(slotOf(g.mode, link.current));
     if (other && other.startedAt === startedAt.current && other.savedAt > savedAt.current && other.game.t >= g.t) {
       g = other.game;
       savedAt.current = other.savedAt;
@@ -75,10 +79,10 @@ export function useGame() {
     if ((next.t - g.t) * tickSeconds >= ABSENCE_SECONDS && !next.finished) setAbsence((a) => ({ before: a?.before ?? g, after: next }));
     commit(next);
     store();
-  }, [commit, store]);
+  }, [commit, store, live]);
 
-  const realTime = !!game && rules(game).realTime;
-  const running = !!game && !game.finished && !paused;
+  const realTime = !!game && live(game);
+  const running = !!game && !game.finished && (!paused || !!room);
   useEffect(() => {
     if (!running) return;
     const id = setInterval(() => {
@@ -95,14 +99,14 @@ export function useGame() {
     const change = () => {
       if (!ref.current) return;
       if (!document.hidden) { sync(); return; }
-      if (rules(ref.current).realTime) return;
+      if (live(ref.current)) return;
       store();
       if (!ref.current.finished) setPaused(true);
     };
     document.addEventListener('visibilitychange', change);
     window.addEventListener('pagehide', change);
     return () => { document.removeEventListener('visibilitychange', change); window.removeEventListener('pagehide', change); };
-  }, [store, sync]);
+  }, [store, sync, live]);
 
   useEffect(() => {
     if (!toast) return;
@@ -128,11 +132,13 @@ export function useGame() {
   }, [commit, store, secondNow]);
   const notify = useCallback((text: string) => say(text, 'info'), [say]);
 
-  const start = useCallback((mode: Mode, seed?: string) => {
+  const start = useCallback((mode: Mode, seed?: string, joined: RoomLink | null = null) => {
     const now = new Date();
-    startedAt.current = Math.floor(now.getTime() / 60_000) * 60_000;
+    startedAt.current = rules({ mode }).realTime ? Math.floor(now.getTime() / 60_000) * 60_000 : now.getTime();
+    link.current = joined;
+    setRoom(joined);
     const g = newGame({
-      seed: seed?.trim().toUpperCase() || randomSeed(), mode,
+      seed: seed?.trim().toUpperCase() || randomSeed(), mode, ...(joined ? { playerName: joined.name } : {}),
       start: { weekday: (now.getDay() + 6) % 7, hour: now.getHours(), minute: now.getMinutes() },
     });
     setToast(null);
@@ -141,9 +147,11 @@ export function useGame() {
     commit(g);
     store();
   }, [commit, store]);
-  const resume = useCallback((mode: Mode) => {
-    const x = load(mode);
+  const resume = useCallback((mode: Mode, friends = false) => {
+    const x = load(friends ? `${mode}-amis` : mode);
     if (!x) return;
+    link.current = x.room ?? null;
+    setRoom(link.current);
     startedAt.current = x.startedAt;
     savedAt.current = x.savedAt;
     setAbsence(null);
@@ -154,7 +162,9 @@ export function useGame() {
   /** Retour à l'accueil. La partie en cours reste enregistrée, une partie finie ou abandonnée est effacée. */
   const home = useCallback((drop = false) => {
     const g = ref.current;
-    if (g && (g.finished || drop)) clear(g.mode); else store();
+    if (g && (g.finished || drop)) clear(slotOf(g.mode, link.current)); else store();
+    link.current = null;
+    setRoom(null);
     setSlots(readSlots());
     setPaused(false);
     setAbsence(null);
@@ -162,5 +172,5 @@ export function useGame() {
   }, [commit, store]);
 
   const view = useMemo(() => (game ? atSecond(game, second) : null), [game, second]);
-  return { game: view, second, slots, paused, setPaused, speed, setSpeed, toast, act, quiet, notify, start, resume, home, absence, closeAbsence: () => setAbsence(null), badges };
+  return { game: view, room, second, slots, paused, setPaused, speed, setSpeed, toast, act, quiet, notify, start, resume, home, absence, closeAbsence: () => setAbsence(null), badges };
 }

@@ -49,6 +49,8 @@ export interface Coin {
   crowd: { tokens: number; euros: number };
   orders: { id: number; t: number; who: string; euros: number }[];
   /** Salon : thème demandé (0 mème, 1 annonce, 2 coulisses), dernier thème publié, question en attente. */
+  /** Lassitude du public, de 0 à 100 : plus elle est haute, moins chaque action rapporte. */
+  fatigue: number;
   wish: number; wishUntil: number; lastTheme: number; question: string | null; nextQuestionAt: number; asked: string[];
   lastLive: number; burned: number;
 }

@@ -2,11 +2,16 @@ import { BALANCES, type Mode } from '../config/balance';
 import { SECTORS, STATE_VERSION, unitOf, type Company, type GameState } from '../engine';
 
 /** Une partie enregistrée. `startedAt` fait le lien entre les battements et l'heure réelle. */
-export interface Save { game: GameState; startedAt: number; savedAt: number }
+export interface Save { game: GameState; startedAt: number; savedAt: number; /** Partie entre amis. */ room?: RoomLink }
+/** Place du joueur dans un salon : code, identifiant et pseudo. */
+export interface RoomLink { code: string; id: string; name: string }
+/** Emplacement de sauvegarde : un mode, seul ou entre amis. */
+export type SlotId = Mode | `${Mode}-amis`;
+export const slotOf = (mode: Mode, room?: RoomLink | null): SlotId => (room ? `${mode}-amis` : mode);
 export const MODES: Mode[] = ['infini', 'semaine', 'rapide'];
 
 // Les clés gardent l'ancien nom du jeu : les changer effacerait les parties en cours.
-const key = (mode: Mode) => `bug-bancaire/partie/${mode}`;
+const key = (slot: SlotId) => `bug-bancaire/partie/${slot}`;
 const OLD = 'bug-bancaire/partie';
 const TUTORIAL = 'bug-bancaire/tutoriel-vu';
 const ACHIEVEMENTS = 'bug-bancaire/succes';
@@ -14,10 +19,10 @@ const ACHIEVEMENTS = 'bug-bancaire/succes';
 /** Le stockage peut être bloqué ou plein (navigation privée) : le jeu continue alors sans sauvegarde. */
 const safe = <T,>(f: () => T, fallback: T): T => { try { return f(); } catch { return fallback; } };
 
-export const save = (x: Save) => safe(() => { localStorage.setItem(key(x.game.mode), JSON.stringify(x)); return true; }, false);
-export const clear = (mode: Mode) => safe(() => localStorage.removeItem(key(mode)), undefined);
-export const load = (mode: Mode): Save | null => safe(() => {
-  const x = JSON.parse(localStorage.getItem(key(mode)) ?? 'null') as Save | null;
+export const save = (x: Save) => safe(() => { localStorage.setItem(key(slotOf(x.game.mode, x.room)), JSON.stringify(x)); return true; }, false);
+export const clear = (slot: SlotId) => safe(() => localStorage.removeItem(key(slot)), undefined);
+export const load = (slot: SlotId): Save | null => safe(() => {
+  const x = JSON.parse(localStorage.getItem(key(slot)) ?? 'null') as Save | null;
   if (x?.game?.version === 2) upgrade(x.game);
   if (x?.game?.version === 3) upgradeCrowd(x.game);
   if (x?.game?.version === 4) upgradeCompanies(x.game);
@@ -26,12 +31,13 @@ export const load = (mode: Mode): Save | null => safe(() => {
   if (x?.game?.version === 7) upgradeClock(x.game);
   if (x?.game?.version === 8) upgradeSectors(x.game);
   if (x?.game?.version === 9) upgradeHomes(x.game);
-  return x && x.game?.version === STATE_VERSION && x.game.mode === mode ? x : null;
+  return x && x.game?.version === STATE_VERSION && slotOf(x.game.mode, x.room) === slot ? x : null;
 }, null);
 
 /** Ajoute l'immobilier et les impôts : aucun bien, l'agence ouvre au battement suivant. */
 function upgradeHomes(g: GameState): void {
   g.version = STATE_VERSION;
+  for (const c of g.coins) c.fatigue = 0;
   g.nextHomeId = 1;
   g.agency = { offers: [], until: 0 };
   for (const p of g.players) { p.homes = []; p.agent = false; p.taxed = p.stats.income; }
@@ -145,3 +151,11 @@ export const loadAchievements = (): string[] => safe(() => {
   return Array.isArray(x) ? x : [];
 }, []);
 export const saveAchievements = (ids: string[]) => safe(() => localStorage.setItem(ACHIEVEMENTS, JSON.stringify(ids)), undefined);
+
+/** Pseudo et mémoire des salons : défis déjà réglés, dernier message lu. */
+export const loadName = (): string => safe(() => localStorage.getItem('bug-bancaire/pseudo') ?? '', '');
+export const saveName = (name: string) => safe(() => localStorage.setItem('bug-bancaire/pseudo', name), undefined);
+export interface RoomMemory { settled: string[]; seen: string }
+const roomKey = (code: string) => `bug-bancaire/salon/${code}`;
+export const readRoomMemory = (code: string): RoomMemory => ({ settled: [], seen: '', ...safe(() => JSON.parse(localStorage.getItem(roomKey(code)) ?? '{}'), {}) });
+export const saveRoomMemory = (code: string, x: RoomMemory) => safe(() => localStorage.setItem(roomKey(code), JSON.stringify(x)), undefined);

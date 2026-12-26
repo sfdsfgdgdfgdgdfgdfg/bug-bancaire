@@ -11,15 +11,16 @@ import { Street } from './Street';
 import { missionName, missionPrize } from './Todo';
 
 /** Où mène une ligne de la liste « À faire ». */
-export interface Go { shop: (id: string) => void; firm: (id: number) => void; home: (id: number) => void; vault: () => void; market: (crypto: string) => void; event: (key: number | string) => void; jobs: () => void }
+export interface Go { shop: (id: string) => void; firm: (id: number) => void; friends: () => void; home: (id: number) => void; vault: () => void; market: (crypto: string) => void; event: (key: number | string) => void; jobs: () => void }
 interface Item { key: string; text: string; sub?: string; label: string; run: () => void; off?: boolean }
 
 /** Tout ce qui attend une décision, du plus pressé au moins pressé. */
-export function todoList(game: GameState, act: (a: Action) => boolean, go: Go): Item[] {
+export function todoList(game: GameState, act: (a: Action) => boolean, go: Go, incoming = 0): Item[] {
   const me = game.players[HUMAN];
   const R = rules(game);
   const time = (t: number) => span(t * R.tickSeconds);
   const items: Item[] = [];
+  if (incoming) items.push({ key: 'amis', text: incoming > 1 ? `${incoming} amis te défient` : 'Un ami te défie', label: 'Voir', run: go.friends });
   const c = game.control;
   if (c && me.sites.length && me.cash > 100 && c.nextAt - game.t < 360) items.push({ key: 'controle', text: `Contrôle dans ${time(c.nextAt - game.t)}`, sub: `${euros(me.cash)} hors du coffre`, label: 'Coffre', run: go.vault });
   const { bill } = game.tax;
@@ -40,13 +41,13 @@ export function todoList(game: GameState, act: (a: Action) => boolean, go: Go): 
   return items;
 }
 
-interface Props { game: GameState; act: (a: Action) => boolean; quiet: (a: Action) => Outcome | null; say: (t: string) => void; frozen: boolean; paused: boolean; play: (s: Session) => void; go: Go; all: boolean; showAll: () => void }
+interface Props { game: GameState; act: (a: Action) => boolean; quiet: (a: Action) => Outcome | null; say: (t: string) => void; frozen: boolean; paused: boolean; play: (s: Session) => void; go: Go; incoming: number; all: boolean; showAll: () => void }
 
-export function Quarter({ game, act, quiet, say, frozen, paused, play, go, all, showAll }: Props) {
+export function Quarter({ game, act, quiet, say, frozen, paused, play, go, incoming, all, showAll }: Props) {
   const me = game.players[HUMAN];
   const { level } = levelInfo(game, me);
   const duel = game.duel;
-  const items = todoList(game, act, go);
+  const items = todoList(game, act, go, incoming);
   const shown = all ? items : items.slice(0, 4);
   return (
     <>

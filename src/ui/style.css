@@ -231,7 +231,7 @@ nav [aria-current] svg { background: none; box-shadow: 0 -3px 0 var(--plum); bor
 /* Entreprise */
 .wide { width: 100%; min-height: 52px; margin-top: 12px; } .bank .big { font-size: 38px; font-weight: 750; line-height: 1.1; } .bank .gauge { background: var(--line); } .bank .gauge i { background: var(--gold); } .bank p { margin-bottom: 4px; }
 /* Mon coin, salon */
-.mood { margin: 6px 0 12px; } .mood b { display: block; font-size: 17px; } .meters { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-bottom: 10px; } .meters dt { font-size: 14px; color: var(--soft); } .meters dd { font-size: 20px; font-weight: 700; line-height: 1.2; } .meters .gauge { height: 6px; margin: 4px 0 0; background: var(--line); }
+.mood { margin: 6px 0 12px; } .mood b { display: block; font-size: 17px; } .meters { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 10px; } .meters dt { font-size: 14px; color: var(--soft); } .meters dd { font-size: 20px; font-weight: 700; line-height: 1.2; } .meters .gauge { height: 6px; margin: 4px 0 0; background: var(--line); }
 .orders { min-height: 0; } .orders li { grid-template-columns: 1fr auto; } .orders li:first-child { animation: rise .25s; }
 .ask p { font-size: 18px; margin: 2px 0 10px; } .ask div { display: grid; gap: 6px; } .ask button { text-align: left; background: #fff; box-shadow: inset 0 0 0 1px #b9b9b2; }
 .themes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 10px 0 6px; } .themes button { min-height: 54px; padding: 0 4px; } .golive { width: 100%; min-height: 54px; background: var(--coral); color: #fff; } .burn { width: 100%; margin-top: 10px; line-height: 1.25; padding: 8px; } .burn small { display: block; font-weight: 450; }
@@ -247,15 +247,11 @@ nav [aria-current] svg { background: none; box-shadow: 0 -3px 0 var(--plum); bor
 /* Direct : tout l'écran est le bouton. */
 .arcade.live { overflow: hidden; }
 .stage { position: relative; flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; background: #14161c; color: #fff; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; outline-offset: -3px; cursor: pointer; }
-.stage > * { pointer-events: none; } .stage > .gift, .stagetop button { pointer-events: auto; } .stagetop button { background: #363b47; }
+.stage > * { pointer-events: none; } .stagetop button { pointer-events: auto; } .stagetop button { background: #363b47; }
 .stagetop { display: flex; align-items: center; gap: 10px; padding: calc(16px + env(safe-area-inset-top, 0px)) 16px 12px; font-size: 16px; } .stagetop b { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .onair { background: var(--coral); padding: 2px 8px; font-size: 13px; font-weight: 750; border-radius: 2px; }
-.mood-bar { height: 12px; margin: 0 16px; background: #363b47; border-radius: 2px; overflow: hidden; } .mood-bar i { display: block; height: 100%; background: var(--sun); transition: width .15s; }
 .star { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; gap: 10px; } .star span { font-size: 54px; } .star .face { flex: none; }
 .hint2 { text-align: center; font-size: 22px; font-weight: 700; padding: 0 16px 12px; }
 .talk { height: 132px; overflow: hidden; flex: none; padding: 0 16px calc(16px + env(safe-area-inset-bottom, 0px)); display: flex; flex-direction: column; justify-content: flex-end; gap: 4px; font-size: 15px; } .talk b { color: var(--sun); }
-.float { position: absolute; margin: -16px 0 0 -17px; animation: envol 1.1s ease-out forwards; } .float svg { display: block; }
-@keyframes envol { to { transform: translate(var(--drift), -210px) scale(1.35); opacity: 0; } }
-.gift { position: absolute; width: 84px; height: 84px; padding: 12px; background: none; }
 @media (max-height: 600px) { .star .face { width: 92px; height: 92px; } .talk { height: 92px; } .hint2 { font-size: 19px; } }
 
 /* Papier : fond blanc, encre noire, un seul bleu pour agir. */
@@ -304,3 +300,15 @@ nav [aria-current] svg { background: none; box-shadow: 0 -3px 0 var(--plum); bor
 .taxes .big { font-size: 34px; font-weight: 750; letter-spacing: -.02em; line-height: 1.15; } .taxes .link { padding: 0; }
 .switch:has(button:nth-child(4)) { padding: 0 2px; grid-auto-columns: auto; justify-content: space-between; } .switch:has(button:nth-child(4)) button { font-size: 15px; } .switch:has(button:nth-child(4)) mark { margin-left: 4px; padding: 1px 5px; font-size: 12px; }
 @media (max-width: 374px) { .switch:has(button:nth-child(4)) button { font-size: 13.5px; } }
+/* Entre amis */
+.pick { flex: 1; overflow-y: auto; padding: calc(12px + env(safe-area-inset-top, 0px)) 20px 24px; display: flex; flex-direction: column; gap: 12px; } .pick .back { align-self: flex-start; } .pick h1 { font-size: 32px; letter-spacing: -.02em; line-height: 1.1; } .pick form { display: grid; gap: 8px; } .pick label { font-weight: 600; margin-top: 6px; } .pick .primary { min-height: 54px; }
+.choice { min-height: 72px; text-align: left; background: none; box-shadow: inset 0 0 0 1.5px var(--ink); padding: 12px 16px; flex: none; } .choice b { font-size: 18px; } .choice small { font-size: 14.5px; } .code-input { font-size: 24px; font-weight: 700; letter-spacing: .12em; height: 56px; }
+.invite { display: flex; justify-content: space-between; align-items: center; gap: 12px; } .invite b { display: block; font-size: 30px; line-height: 1.1; letter-spacing: .08em; } .invite small { color: var(--soft); font-size: 14px; } .invite button { min-width: 116px; min-height: 52px; }
+.podium li { display: flex; align-items: center; gap: 12px; min-height: 60px; border-bottom: 1px solid var(--line); } .podium li > span:nth-child(2) { flex: 1; } .podium small { display: block; color: var(--soft); font-size: 14px; } .podium .pos { font-weight: 700; } .podium .me { background: var(--tint); margin: 0 -16px; padding: 0 16px; } .podium button { padding: 0 10px; }
+.challenge { display: grid; gap: 8px; margin-top: 14px; } .challenge [aria-pressed=true] { background: var(--plum); color: #fff; } .challenge .grid2 button, .challenge .trio button { min-height: 48px; } .incoming { display: grid; gap: 6px; }
+.room-chat { margin: 8px 0; } .room-chat li { padding: 6px 0; overflow-wrap: anywhere; } .room-say { display: grid; grid-template-columns: 1fr auto; gap: 6px; } .end section { padding-top: 8px; } .end .podium li { padding: 0; } .end .podium .me { padding: 0 16px; }
+.end .podium li { display: flex; } .end .podium li > span:nth-child(2) { display: block; }
+.rhythm { flex: 1; min-height: 0; display: flex; gap: 20px; padding: 4px 28px 14px; } .rhythm .meter { position: relative; width: 74px; flex: none; background: #2b303b; border-radius: 2px; overflow: hidden; } .meter .zone { position: absolute; inset-inline: 0; background: #5b6a86; border-block: 3px solid #fff; } .meter .now { position: absolute; inset-inline: 0; height: 10px; margin-bottom: -5px; background: var(--sun); } .meter .now.in { background: #52e0a0; } .meter .now.out { background: #ff7a66; }
+.rhythm .star { flex: 1; flex-direction: column; } .bump { animation: bump .16s ease-out; } @keyframes bump { 40% { transform: scale(1.07); } } .hint2.warn { color: #ffb3a8; } .how { height: 132px; padding: 0 20px; text-align: center; font-size: 17px; flex: none; }
+.hints { margin: 8px 0; } .hints li { padding: 7px 0; border-bottom: 1px solid var(--line); }
+@media (max-height: 600px) { .how { height: 92px; font-size: 15px; } }

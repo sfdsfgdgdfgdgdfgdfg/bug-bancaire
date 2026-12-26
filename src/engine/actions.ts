@@ -2,7 +2,7 @@ import { rules } from '../config/balance';
 import { newPool, poolPrice, quoteBuy, quoteSell } from './amm';
 import { companyAction } from './companies';
 import { casinoAction } from './casino';
-import { coinAction, launchPrice, postPower } from './coin';
+import { coinAction, launchPrice, postTo, tire } from './coin';
 import { homeAction } from './estate';
 import { manageAction } from './manage';
 import { gainAudience } from './crowd';
@@ -158,7 +158,7 @@ export function performMut(s: GameState, playerId: number, action: Action): Outc
   const p = s.players[playerId];
   if (!p) return no('Joueur inconnu.');
   if (s.finished) return no('La semaine est terminée.');
-  if (isFrozen(s, p)) return no('Ton compte est gelé.');
+  if (action.type !== 'friend' && isFrozen(s, p)) return no('Ton compte est gelé.');
   const own = coinOf(s, p.id);
 
   switch (action.type) {
@@ -194,7 +194,7 @@ export function performMut(s: GameState, playerId: number, action: Action): Outc
       const coin: Coin = {
         id: p.id, name, emoji: action.emoji, slogan: action.slogan.trim().slice(0, 60), launchedAt: s.t,
         ...newPool(), hype: rules(s).coin.startHype, history: [], long: [], creatorSales: [], dumped: false,
-        audience: 0, crowd: { tokens: 0, euros: 0 }, orders: [], wish: 0, wishUntil: 0, lastTheme: -1, question: null, nextQuestionAt: s.t + 2, asked: [], lastLive: -1e6, burned: 0, lastPost: -1e6, lastPartner: -1e6, lastRumor: -1e6,
+        audience: 0, fatigue: 0, crowd: { tokens: 0, euros: 0 }, orders: [], wish: 0, wishUntil: 0, lastTheme: -1, question: null, nextQuestionAt: s.t + 2, asked: [], lastLive: -1e6, burned: 0, lastPost: -1e6, lastPartner: -1e6, lastRumor: -1e6,
       };
       coin.history.push(poolPrice(coin));
       if (rules(s).history.long) coin.long.push(poolPrice(coin));
@@ -252,13 +252,11 @@ export function performMut(s: GameState, playerId: number, action: Action): Outc
       p.stats.posts++;
       const theme = action.theme === undefined ? undefined : Math.floor(action.theme);
       if (theme !== undefined && !(theme >= 0 && theme <= 2)) return no('Thème inconnu.');
-      const power = postPower(own, theme);
-      if (theme !== undefined) own.lastTheme = theme;
-      const hype = Math.round(H.hype * power);
-      own.hype = clamp(own.hype + hype);
-      changeReputation(p, H.reputation * Math.min(1, power));
-      const bought = gainAudience(s, own, rules(s).coin.crowd.post * power);
-      return yes(`${power > 1.5 ? 'Pile ce qu’ils attendaient' : power < 0.5 ? 'Déjà vu' : 'Post publié'}, hype +${hype}.${bought >= 1 ? ` ${eur(bought)} d’achats.` : ''}`);
+      if (theme !== undefined && !p.bot) return postTo(s, p, own, theme);
+      own.hype = clamp(own.hype + H.hype);
+      changeReputation(p, H.reputation);
+      const bought = gainAudience(s, own, rules(s).coin.crowd.post);
+      return yes(`Post publié, hype +${H.hype}.${bought >= 1 ? ` ${eur(bought)} d’achats.` : ''}`);
     }
     case 'partner': {
       if (!own) return no('Lance d’abord ton coin.');
@@ -269,13 +267,14 @@ export function performMut(s: GameState, playerId: number, action: Action): Outc
       if (p.cash + EPS < deal.cost) return no('Pas assez d’argent sur le compte.');
       p.cash = Math.max(0, p.cash - deal.cost);
       own.lastPartner = s.t;
-      own.hype = clamp(own.hype + deal.hype);
+      const f = tire(s, own, 'partner');
+      own.hype = clamp(own.hype + deal.hype * f);
       changeReputation(p, rules(s).hype.partnerReputation);
       pushFeed(s, null, `${deal.name} fait la promo de ${own.emoji} ${own.name}.`, 'info');
       const crowd = rules(s).coin.crowd;
       if (!crowd.on) return yes(`Contrat signé. Hype +${deal.hype}.`);
       const luck = crowd.luckMin + (crowd.luckMax - crowd.luckMin) * rand(s.rng, 'actions');
-      const bought = gainAudience(s, own, deal.audience * luck);
+      const bought = gainAudience(s, own, deal.audience * luck * f);
       return yes(`${luck < 0.7 ? 'La pub passe mal' : luck > 1.25 ? 'La pub cartonne' : 'La pub tourne'} : ${eur(bought)} d’achats pour l’instant.`, luck < 0.7 ? 'info' : 'good');
     }
     case 'rumor': {
@@ -283,7 +282,7 @@ export function performMut(s: GameState, playerId: number, action: Action): Outc
       const H = rules(s).hype.rumor;
       if (s.t < own.lastRumor + H.cooldown) return no('La dernière rumeur tourne encore.');
       own.lastRumor = s.t;
-      own.hype = clamp(own.hype + H.hype);
+      own.hype = clamp(own.hype + H.hype * tire(s, own, 'rumor'));
       p.stats.rumors++;
       pushFeed(s, null, `Rumeur : ${own.emoji} ${own.name} bientôt accepté en supermarché ?`, 'info');
       changeReputation(p, rules(s).reputation.rumor);

@@ -19,9 +19,12 @@ Une partie par mode peut être en cours. Les 55 succès sont gardés d'une parti
 - **Ma rue** : tes business prennent vie et des passants défilent en continu. Tape-les pour leurs pourboires, enchaîne les séries, évite les inspecteurs.
 - **6 petits boulots** jouables à l'infini : chasse aux bugs, coup de feu au kebab, faux billets, livraison, trading éclair, code du coffre. Ils paient, donnent de l'expérience et accélèrent les chantiers. Quatre difficultés, de Facile à Infernal : 70 sur 100 ouvre la suivante, et sous 40 on n'est pas payé.
 - **Casino** : machine à sous, roulette et blackjack, avec de l'argent fictif. Mise maximale : un dixième du solde. Retour moyen affiché en jeu : 93, 97 et 98 € environ pour 100 € joués.
-- **Coin** : un public achète et vend en continu selon la taille du public, la hype et la réputation, et l'écran dit pourquoi. On publie selon l'envie du moment, on répond aux questions, on passe en direct (20 secondes à taper l'écran, sans échec possible), on détruit des jetons, on paie des pubs. On peut supprimer son coin et en relancer un autre, plus cher et avec moins de public. Existe aussi en partie rapide. Les bots lancent aussi les leurs dès les premières minutes, s'en échangent les jetons et achètent le tien.
+- **Coin** : un public achète et vend en continu selon la taille du public, la hype et la réputation, et l'écran dit pourquoi. On publie en devinant l'envie du public dans ses commentaires, et la lassitude freine ceux qui en font trop, on répond aux questions, on passe en direct (28 secondes à tenir le bon rythme, `src/ui/jeux/rythme.ts`), on détruit des jetons, on paie des pubs. On peut supprimer son coin et en relancer un autre, plus cher et avec moins de public. Existe aussi en partie rapide. Les bots lancent aussi les leurs dès les premières minutes, s'en échangent les jetons et achètent le tien.
 - **Sociétés** : jusqu'à 12, dans 10 secteurs qui se jouent chacun différemment (équipes à répartir, camions, immobilier, création de jeux, mode, lignes de transport, revente d'énergie, recherche, lancements, grille télé). Une société rapporte un peu seule et environ trois fois plus si on s'en occupe. Développement par niveaux, bourse dès le niveau 10.
 - **Gestion des boutiques** : stock à refaire, prix à adapter à une demande qui change toutes les 100 minutes, pannes à payer ou à réparer soi-même avec un mini-jeu.
+- **Immobilier** : dix types de biens, une agence renouvelée toutes les 40 min, onze améliorations visibles sur le dessin, locataires à choisir, usure, gérant. Les biens échappent aux contrôles de la banque.
+- **Impôts** : un avis par vrai jour (`tax` dans `balance.ts`), sur les revenus, avec un barème par tranches. On paie, on oublie (majoration) ou on fraude (risque lié à la suspicion).
+- **Entre amis** : chaque mode se joue seul ou avec un code de salon. Classement en direct, messages et défis avec mise. Chacun garde sa propre ville et ses bots ; le salon ne transporte que les scores.
 - **Absence** (Carrière) : passé dix minutes, les bots tournent à mi-vitesse (`bots.awayRate`). En 8 h, le bot médian fait ×5 au lieu de ×18.
 - **Racheter la banque** (Carrière) : 1 % toutes les 20 h réelles au plus, de 1 M€ à 31 Md€, avec toujours plus de sociétés exigées. Même sans aucun problème d'argent, il faut 83 vrais jours. Un joueur automatique qui passe trois fois par jour en possède 70 % au bout de 80 jours (simulation arrêtée là).
 - **Niveaux** : chaque niveau donne un atout à choisir parmi trois (13 atouts en tout).
@@ -120,3 +123,13 @@ Ces chiffres comparent des bots entre eux. Ils ne mesurent pas la difficulté po
 - Lors d'un changement d'heure, la fin d'une partie Semaine se décale d'une heure.
 
 Les idées hors périmètre sont dans [IDEES.md](IDEES.md).
+
+## Parties entre amis : le serveur
+
+Le jeu parle à Cloud Firestore (offre gratuite de Firebase) avec `fetch`, sans bibliothèque (`src/net/rooms.ts`). Pour l'ouvrir :
+
+1. Créer un projet Firebase, puis une base Firestore en mode production.
+2. Coller `firestore.rules` dans l'onglet Règles et publier.
+3. Mettre l'identifiant du projet dans `src/net/config.ts`.
+
+Sans identifiant, le jeu reste jouable seul et les boutons entre amis sont fermés. Il n'y a pas de compte : qui connaît un code peut écrire dans son salon, et un score peut être truqué. C'est prévu pour des amis, pas pour un classement public.

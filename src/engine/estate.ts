@@ -63,7 +63,7 @@ function showcase(s: GameState, p: Player): HomeOffer[] {
   // Trois types différents : le plus cher possible, un en dessous, et un au-dessus ou plus bas encore.
   const last = HOME_KINDS.length - 1;
   const base = Math.min(last, top - 1);
-  const kinds = [...new Set([base, Math.max(0, base - 1), Math.min(last, base + 1), Math.max(0, base - 2)])].slice(0, 3);
+  const kinds = [...new Set([base, Math.max(0, base - 1), Math.min(last, base + 1), Math.max(0, base - 2), Math.min(last, base + 2)])].slice(0, 3);
   return kinds.map((at) => {
     return { kind: HOME_KINDS[at].id, street: pick(s.rng, 'actions', STREETS), cond: intBetween(s.rng, 'actions', 25, 95), rate: between(s.rng, 'actions', 0.96, 1.12), up: {} };
   });

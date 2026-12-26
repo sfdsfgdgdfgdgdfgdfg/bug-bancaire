@@ -3,7 +3,13 @@ export interface CoinEffect { hype?: number; reputation?: number; people?: numbe
 export interface CoinQuestion { id: string; who: string; text: string; answers: [string, CoinEffect][] }
 
 export const THEMES = ['Mème', 'Annonce', 'Coulisses'] as const;
-export const WISHES = ['Le public veut rire', 'Le public attend une annonce', 'Le public veut voir l’envers du décor'] as const;
+/** Commentaires qui trahissent ce que le public attend, dans l'ordre de `THEMES`. */
+export const HINTS: string[][] = [
+  ['c’est devenu super sérieux ici', 'je me suis abonné pour rigoler moi', 'on s’endort un peu non ?', 'le post avec la chèvre me manque', 'mon cousin est plus drôle que vous', 'détendez-vous un peu'],
+  ['bon et la suite c’est quoi ?', 'y a une date ou pas', 'ça fait longtemps qu’il s’est rien passé', 'je veux savoir où on va', 'ils préparent un truc ou ils dorment', 'du concret svp'],
+  ['c’est qui derrière tout ça ?', 'vous bossez vraiment dessus ?', 'on voit jamais personne', 'j’aimerais voir vos bureaux', 'comment vous fabriquez tout ça', 'montrez vos têtes'],
+];
+export const FANS = ['lulu_69', 'JeanMi', 'nadia.b', 'momo93', 'Sylvie R.', 'papa_de_lea', 'cam.ille', 'tonton_crypto', 'Rachid', 'marie-jo', 'la_mouette', 'sam_bzh', 'Yanis'];
 
 export const QUESTIONS: CoinQuestion[] = [
   { id: 'pourquoi', who: 'nadia.b', text: 'il sert à quoi ton coin en vrai ?', answers: [['À rien, et c’est écrit', { hype: 8, reputation: 3, text: 'La franchise plaît.' }], ['À changer le monde', { hype: 4, reputation: -3, text: 'Personne n’y croit.' }], ['Bonne question', { hype: 2, text: 'Ça fait sourire.' }]] },

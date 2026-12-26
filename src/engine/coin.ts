@@ -1,9 +1,9 @@
 import { rules } from '../config/balance';
 import { recordMove } from './actions';
 import { quoteBuy, quoteSell } from './amm';
-import { QUESTIONS } from './coinTalk';
+import { FANS, HINTS, QUESTIONS, THEMES } from './coinTalk';
 import { gainAudience } from './crowd';
-import { between, pick, rand } from './rng';
+import { between, hash, pick, rand } from './rng';
 import { coinOf } from './selectors';
 import { pushFeed } from './state';
 import type { Action, Coin, GameState, Outcome, Player } from './types';
@@ -19,10 +19,44 @@ export function launchPrice(s: GameState, p: Player): number {
   return Math.min(C.launchMax, Math.round((C.launchCost * C.relaunchGrowth ** (p.stats.coinsClosed ?? 0)) / 10) * 10);
 }
 
-/** Force d'un post selon le thème : doublée s'il répond à l'envie du moment, réduite si on se répète. */
-export function postPower(c: Coin, theme: number | undefined): number {
-  if (theme === undefined) return 1;
-  return (theme === c.wish ? 2.2 : 0.8) * (theme === c.lastTheme ? 0.4 : 1);
+/** Part des gains gardée malgré la lassitude, et lassitude ajoutée par ce qui vient d'être fait. Les bots n'en ont pas. */
+export const freshness = (s: GameState, c: Coin) => 1 - (rules(s).coin.talk.tired.cut * c.fatigue) / 100;
+export function tire(s: GameState, c: Coin, what: 'post' | 'live' | 'partner' | 'rumor' | 'burn' | 'answer'): number {
+  if (s.players[c.id].bot) return 1;
+  const f = freshness(s, c);
+  c.fatigue = clamp(c.fatigue + rules(s).coin.talk.tired[what]);
+  return f;
+}
+const loseAudience = (c: Coin, part: number) => { c.audience *= 1 - part; };
+
+/** Post du joueur : il faut avoir deviné l'envie du public. L'envie change après chaque post, bon ou mauvais. */
+export function postTo(s: GameState, p: Player, c: Coin, theme: number): Outcome {
+  const H = rules(s).hype.post;
+  const { flop } = rules(s).coin.talk;
+  const right = theme === c.wish;
+  c.lastTheme = theme;
+  c.wishUntil = s.t;
+  if (!right) {
+    const wanted = THEMES[c.wish].toLowerCase();
+    c.hype = clamp(c.hype - flop.hype);
+    loseAudience(c, flop.people);
+    tire(s, c, 'post');
+    return { ok: true, tone: 'bad', message: `À côté, ils voulaient : ${wanted}. Hype −${flop.hype}, des gens s’en vont.` };
+  }
+  const f = tire(s, c, 'post');
+  const hype = Math.round(H.hype * 1.8 * f);
+  c.hype = clamp(c.hype + hype);
+  p.reputation = clamp(p.reputation + H.reputation);
+  const bought = gainAudience(s, c, rules(s).coin.crowd.post * 2 * f);
+  return { ok: true, tone: 'good', message: `Pile ce qu’ils voulaient, hype +${hype}.${bought >= 1 ? ` ${eur(bought)} d’achats.` : ''}` };
+}
+/** Trois commentaires sous le dernier post : deux trahissent l'envie du public, le troisième égare. */
+export function hints(s: GameState, c: Coin): { who: string; text: string }[] {
+  const h = hash(`${s.seed}/${c.asked.length}/${c.wishUntil}`);
+  const other = (c.wish + 1 + (h % 2)) % 3;
+  const list = [HINTS[c.wish][h % 6], HINTS[c.wish][((h >>> 3) % 5 + 1 + (h % 6)) % 6], HINTS[other][(h >>> 6) % 6]];
+  const turn = (h >>> 9) % 3;
+  return list.map((_, i) => ({ who: FANS[((h >>> 4) + i * 5) % FANS.length], text: list[(i + turn) % 3] }));
 }
 
 export function coinAction(s: GameState, p: Player, a: CoinAction): Outcome {
@@ -34,10 +68,18 @@ export function coinAction(s: GameState, p: Player, a: CoinAction): Outcome {
       if (s.t < c.lastLive + T.liveCooldown) return no('Ta voix a besoin d’une pause.');
       const score = Number.isFinite(a.score) ? clamp(a.score) : 0;
       c.lastLive = s.t;
-      if (score < 30) return { ok: true, tone: 'info', message: 'Le public n’a pas accroché, personne n’achète.' };
-      c.hype = clamp(c.hype + score / 4);
-      const bought = gainAudience(s, c, T.livePeople * (score / 60));
-      return { ok: true, tone: 'good', message: `Hype +${Math.round(score / 4)}, ${eur(bought)} d’achats pendant le direct.` };
+      const f = tire(s, c, 'live');
+      if (score < 35) {
+        c.hype = clamp(c.hype - T.badLive.hype);
+        loseAudience(c, T.badLive.people);
+        return { ok: true, tone: 'bad', message: `Direct raté : hype −${T.badLive.hype}, et une partie du public s’en va.` };
+      }
+      // Un direct moyen rapporte peu : c'est au-dessus de 60 qu'il devient intéressant.
+      const power = ((score - 25) / 75) ** 1.5 * f;
+      const hype = Math.round(26 * power);
+      c.hype = clamp(c.hype + hype);
+      const bought = gainAudience(s, c, T.livePeople * 1.6 * power);
+      return { ok: true, tone: 'good', message: `Hype +${hype}, ${eur(bought)} d’achats pendant le direct.` };
     }
     case 'answer': {
       const q = QUESTIONS.find((x) => x.id === c.question);
@@ -46,10 +88,11 @@ export function coinAction(s: GameState, p: Player, a: CoinAction): Outcome {
       const e = answer[1];
       c.question = null;
       c.nextQuestionAt = s.t + Math.round(between(s.rng, 'chat', T.questionMin, T.questionMax));
-      c.hype = clamp(c.hype + (e.hype ?? 0));
+      const gain = (e.hype ?? 0) > 0 ? Math.max(1, Math.round((e.hype ?? 0) * tire(s, c, 'answer'))) : 2 * (e.hype ?? 0);
+      c.hype = clamp(c.hype + gain);
       p.reputation = clamp(p.reputation + (e.reputation ?? 0));
       const bought = e.people ? gainAudience(s, c, e.people) : 0;
-      const parts = [e.hype && `hype ${e.hype > 0 ? '+' : '−'}${Math.abs(e.hype)}`, e.reputation && `réputation ${e.reputation > 0 ? '+' : '−'}${Math.abs(e.reputation)}`, bought >= 1 && `${eur(bought)} d’achats`].filter(Boolean);
+      const parts = [gain && `hype ${gain > 0 ? '+' : '−'}${Math.abs(gain)}`, e.reputation && `réputation ${e.reputation > 0 ? '+' : '−'}${Math.abs(e.reputation)}`, bought >= 1 && `${eur(bought)} d’achats`].filter(Boolean);
       return { ok: true, tone: (e.hype ?? 0) + (e.reputation ?? 0) < 0 ? 'bad' : 'good', message: `${e.text}${parts.length ? ` ${parts.join(', ')[0].toUpperCase()}${parts.join(', ').slice(1)}.` : ''}` };
     }
     case 'closeCoin': {
@@ -74,7 +117,7 @@ export function coinAction(s: GameState, p: Player, a: CoinAction): Outcome {
       c.euros += euros;
       c.tokens -= qty;
       c.burned += qty;
-      c.hype = clamp(c.hype + (22 * euros) / (euros + 250));
+      c.hype = clamp(c.hype + ((22 * euros) / (euros + 250)) * tire(s, c, 'burn'));
       return { ok: true, tone: 'good', message: `Jetons détruits, le prix monte de ${Math.round(((c.euros / c.tokens) / before - 1) * 100)} %.` };
     }
   }
@@ -85,6 +128,7 @@ export function coinTick(s: GameState): void {
   const c = coinOf(s, 0);
   if (!c || s.players[0].bot) return;
   const T = rules(s).coin.talk;
+  c.fatigue = Math.max(0, c.fatigue - T.tired.rest);
   if (s.t >= c.wishUntil) {
     c.wish = (c.wish + 1 + Math.floor(rand(s.rng, 'chat') * 2)) % 3;
     c.wishUntil = s.t + Math.round(between(s.rng, 'chat', T.wishMin, T.wishMax));

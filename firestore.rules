@@ -1,0 +1,36 @@
+rules_version = '2';
+// Salons entre amis de Bug Empire. Un salon ne se lit que si l'on connaît son code ; personne ne peut lister les salons.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function d() { return request.resource.data; }
+    function text(v, max) { return v is string && v.size() > 0 && v.size() <= max; }
+    function number(v) { return v is number && v > -1000000000000000000.0 && v < 1000000000000000000.0; }
+    function now() { return d().at == request.time; }
+
+    match /rooms/{code} {
+      allow get: if true;
+      allow create: if code.matches('^[A-Z2-9]{6}$') && d().keys().hasOnly(['mode', 'seed', 'host', 'at'])
+        && d().mode in ['rapide', 'semaine', 'infini'] && text(d().seed, 24) && text(d().host, 24) && now();
+      // Seul changement possible : donner le départ, une fois.
+      allow update: if d().diff(resource.data).affectedKeys().hasOnly(['startedAt']) && !('startedAt' in resource.data) && d().startedAt == request.time;
+
+      match /players/{id} {
+        allow read: if true;
+        allow create, update: if id.size() <= 24 && d().keys().hasOnly(['name', 'score', 'worth', 'income', 'status', 'done', 'at'])
+          && text(d().name, 16) && number(d().score) && number(d().worth) && number(d().income) && d().status is string && d().status.size() <= 40 && d().done is bool && now();
+      }
+      match /messages/{id} {
+        allow read: if true;
+        allow create: if d().keys().hasOnly(['from', 'text', 'at']) && text(d().from, 24) && text(d().text, 140) && now();
+      }
+      match /duels/{id} {
+        allow read: if true;
+        allow create: if d().keys().hasOnly(['from', 'to', 'job', 'bet', 'a', 'b', 'state', 'at']) && text(d().from, 24) && text(d().to, 24) && d().from != d().to
+          && text(d().job, 16) && number(d().bet) && d().bet >= 0 && d().a is int && d().a >= 0 && d().a <= 100 && d().b == -1 && d().state == 'open' && now();
+        // Une réponse, une seule fois, sans toucher à la mise ni au score du premier joueur.
+        allow update: if resource.data.state == 'open' && d().diff(resource.data).affectedKeys().hasOnly(['b', 'state', 'at'])
+          && d().state in ['done', 'refused'] && d().b is int && d().b >= -1 && d().b <= 100 && now();
+      }
+    }
+  }
+}

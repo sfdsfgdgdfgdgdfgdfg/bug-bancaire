@@ -4,7 +4,9 @@ import {
   ACHIEVEMENTS, atSecond, secondsSeries, demandOf, restockPrice, shopFactor, bankPrice, foundPrice, profit, levelOf, SETS, ranking, worth, activeBug, advance, applyAction, clock, countOf, dailyIncome, dayOf, eventContent, HUMAN, newGame, tick,
   unlocked, vaultCapacity, vaultRoom, type Action, type GameState,
 } from '../src/engine';
-import { crowding, data, launchOdds, SECTORS, type Energie, type Immo, type Jeux, type Livraison, type Media, type Menage, type Pharma, type Spatial, type Transport, type Vetements } from '../src/engine';
+import { HINTS } from '../src/engine/coinTalk';
+import { LIVE_SECONDS, liveScore, newLive, stepLive, tapLive } from '../src/ui/jeux/rythme';
+import { hints, crowding, data, launchOdds, SECTORS, type Energie, type Immo, type Jeux, type Livraison, type Media, type Menage, type Pharma, type Spatial, type Transport, type Vetements } from '../src/engine';
 import { EVENTS } from '../src/engine/eventsContent';
 import { stakeFor } from '../src/engine/events';
 import { tickMut } from '../src/engine/tick';
@@ -274,9 +276,10 @@ describe('vie de quartier', () => {
     expect(first).toBeGreaterThan(12);
     expect(me(act(s, job(100))).cash - me(s).cash).toBeGreaterThan(first);
     for (let i = 0; i < 10; i++) s = tick(act(s, job(60)));
-    const a = me(s).cash;
+    // La paie seule : un objet en double revendu au passage fausserait le solde.
     const later = act(s, job(60));
-    expect(me(later).cash - a).toBeLessThan(first * 0.5);
+    const { outcome } = applyAction(s, HUMAN, job(60));
+    expect(outcome.ok && outcome.gain).toBeLessThan(first * 0.5);
     expect(me(later).stats.jobs).toBe(11);
   });
   it('scores truqués : bornés, et deux boulots en dix secondes mal payés', () => {
@@ -551,16 +554,47 @@ describe('salon du coin', () => {
     expect(own(advance(s, s.t + 60)).orders.at(-1)!.id).toBeGreaterThan(last + 10);
     expect(own(s).crowd.euros).toBeGreaterThan(10);
   });
-  it('un post dans l’air du temps vaut plus, se répéter vaut moins', () => {
+  it('un post au bon thème fait monter, à côté il fait perdre, et l’envie change ensuite', () => {
     const s = start();
     own(s).hype = 30;
-    const hype = (theme: number, from = s) => own(act(from, { type: 'post', theme })).hype - own(from).hype;
     const wish = own(s).wish;
-    expect(hype(wish)).toBeGreaterThan(hype((wish + 1) % 3) * 2);
-    const again = structuredClone(s);
-    own(again).lastTheme = wish;
-    expect(hype(wish, again)).toBeLessThan(hype(wish));
+    const good = act(s, { type: 'post', theme: wish });
+    const bad = act(s, { type: 'post', theme: (wish + 1) % 3 });
+    expect(own(good).hype).toBeGreaterThan(35);
+    expect(own(bad).hype).toBeLessThan(30);
+    expect(own(bad).audience).toBeLessThan(own(s).audience);
+    expect(own(tick(good)).wish).not.toBe(wish);
     expect(applyAction(s, 0, { type: 'post', theme: 7 }).outcome.ok).toBe(false);
+  });
+  it('deux commentaires sur trois trahissent la bonne envie', () => {
+    let s = start();
+    for (let i = 0; i < 60; i++) {
+      const list = hints(s, own(s)).map((x) => x.text);
+      expect(new Set(list).size).toBe(3);
+      expect(list.filter((x) => HINTS[own(s).wish].includes(x))).toHaveLength(2);
+      s = advance(s, s.t + 40);
+    }
+  });
+  it('trop en faire lasse : chaque action rapporte moins, puis le public se repose', () => {
+    const s = start();
+    own(s).hype = 20;
+    const tired = structuredClone(s);
+    own(tired).fatigue = 100;
+    const gain = (x: GameState) => own(act(x, { type: 'live', score: 90 })).hype - 20;
+    expect(gain(tired)).toBeLessThan(gain(s) * 0.4);
+    expect(own(act(s, { type: 'live', score: 90 })).fatigue).toBeGreaterThan(20);
+    expect(own(advance(tired, tired.t + 200)).fatigue).toBe(0);
+  });
+  it('en direct, taper sans réfléchir échoue, suivre la zone réussit', () => {
+    const play = (rate: (level: number, zone: number) => number) => {
+      let x = newLive(0.3); let acc = 0; let n = 7;
+      const random = () => { n = (n * 16807) % 2147483647; return n / 2147483647; };
+      while (x.time < LIVE_SECONDS) { acc += rate(x.level, x.zone) * 0.02; while (acc >= 1) { acc--; x = tapLive(x); } x = stepLive(x, 0.02, random); }
+      return liveScore(x);
+    };
+    expect(play(() => 9)).toBeLessThan(35);
+    expect(play(() => 0)).toBeLessThan(35);
+    expect(play((level, zone) => Math.max(0, zone * 0.069 + (zone - level) * 0.13))).toBeGreaterThan(75);
   });
   it('questions, direct et destruction de jetons', () => {
     let s = advance(start(), 60);
@@ -569,7 +603,8 @@ describe('salon du coin', () => {
     expect(own(r).question).toBeNull();
     expect(applyAction(s, 0, { type: 'answer', choice: 9 }).outcome.ok).toBe(false);
     expect(own(act(s, { type: 'live', score: 90 })).audience).toBeGreaterThan(own(s).audience + 100);
-    expect(own(act(s, { type: 'live', score: 10 })).hype).toBe(own(s).hype);
+    expect(own(act(s, { type: 'live', score: 10 })).hype).toBeLessThan(own(s).hype);
+    expect(own(act(s, { type: 'live', score: 10 })).audience).toBeLessThan(own(s).audience);
     s = act(s, { type: 'live', score: 90 });
     expect(applyAction(s, 0, { type: 'live', score: 90 }).outcome.ok).toBe(false);
     const b = act(s, { type: 'burn', euros: 100 });

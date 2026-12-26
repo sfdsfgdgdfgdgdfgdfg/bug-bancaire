@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { rules } from '../config/balance';
-import { BOT_COINS, creatorSoldShare, crowdAppetite, HUMAN, launchPrice, poolPrice, QUESTIONS, quoteCoinSell, THEMES, WISHES, wouldDump, type Action, type Coin, type GameState, type Outcome } from '../engine';
+import { BOT_COINS, creatorSoldShare, crowdAppetite, HUMAN, launchPrice, poolPrice, QUESTIONS, quoteCoinSell, THEMES, freshness, hints, wouldDump, type Action, type Coin, type GameState, type Outcome } from '../engine';
 import { PriceChart } from './Chart';
 import { Direct } from './Direct';
 import { euros, price, span } from './format';
@@ -61,7 +61,7 @@ function verdict(game: GameState, coin: Coin): { title: string; advice: string; 
   const want = crowdAppetite(game, coin);
   const gap = want - coin.crowd.euros;
   const reputation = game.players[HUMAN].reputation;
-  const weak = coin.audience < 1000 ? 'Peu de gens connaissent ton coin : fais une pub ou un direct.' : coin.hype < 35 ? 'La hype est basse : publie, réponds, passe en direct.' : reputation < 45 ? 'Ta réputation fait hésiter : évite de tricher et réponds honnêtement.' : 'Tout est bon, garde le rythme.';
+  const weak = coin.fatigue > 55 ? `Le public sature : tout rapporte ${Math.round((1 - freshness(game, coin)) * 100)} % de moins. Laisse-le souffler.` : coin.audience < 1000 ? 'Peu de gens connaissent ton coin : fais une pub ou un bon direct.' : coin.hype < 35 ? 'La hype est basse : publie, réponds, passe en direct.' : reputation < 45 ? 'Ta réputation fait hésiter : évite de tricher et réponds honnêtement.' : 'Tout est bon, garde le rythme.';
   if (coin.dumped) return { title: 'Plus personne n’achète', advice: 'Tu as tout vendu d’un coup, le public est parti pour de bon.', tone: 'down' };
   if (gap > 12) return { title: `Ça achète : encore ${euros(gap)} prêts à entrer`, advice: weak, tone: 'up' };
   if (gap < -12) return { title: `Ça vend : ${euros(-gap)} veulent sortir`, advice: weak, tone: 'down' };
@@ -96,19 +96,20 @@ function Dashboard({ game, act, frozen, quiet }: Props) {
         <PriceChart game={game} item={coin} current={poolPrice(coin)} label={coin.name} />
         <p className="mood"><b className={v.tone}>{v.title}</b>{v.advice}</p>
         <dl className="meters">
-          {([['Public', Math.round(coin.audience).toLocaleString('fr-FR'), Math.min(100, Math.sqrt(coin.audience / 5000) * 100)], ['Hype', String(Math.round(coin.hype)), coin.hype], ['Réputation', String(Math.round(me.reputation)), me.reputation]] as const).map(([n, t, w]) => <div key={n}><dt>{n}</dt><dd>{t}</dd><div className="gauge"><i style={{ width: `${w}%` }} /></div></div>)}
+          {([['Public', Math.round(coin.audience).toLocaleString('fr-FR'), Math.min(100, Math.sqrt(coin.audience / 5000) * 100)], ['Hype', String(Math.round(coin.hype)), coin.hype], ['Réputation', String(Math.round(me.reputation)), me.reputation], ['Lassitude', `${Math.round(coin.fatigue)} %`, coin.fatigue]] as const).map(([n, t, w]) => <div key={n}><dt>{n}</dt><dd>{t}</dd><div className="gauge"><i style={{ width: `${w}%` }} /></div></div>)}
         </dl>
         <Orders coin={coin} />
         <p className="quiet">Le public a {euros(coin.crowd.euros)} dans ton coin{holders > 0 && `, et ${holders} rival${holders > 1 ? 's' : ''} en ${holders > 1 ? 'ont' : 'a'}`}.</p>
       </section>
       {question && (
         <section className="ask"><h2>{question.who}</h2><p>« {question.text} »</p>
-          <div>{question.answers.map(([label], i) => <button key={label} disabled={frozen} onClick={() => act({ type: 'answer', choice: i })}>{label}</button>)}</div></section>
+          <div>{question.answers.map((_, k) => (k + coin.nextQuestionAt) % question.answers.length).map((i) => <button key={i} disabled={frozen} onClick={() => act({ type: 'answer', choice: i })}>{question.answers[i][0]}</button>)}</div></section>
       )}
       <section>
-        <h2>Publier</h2>
-        <p className="quiet">{postWait ? `Prochain post dans ${lasts(postWait)}. ` : ''}{WISHES[coin.wish]}{coin.lastTheme === coin.wish && ', mais tu viens d’en faire un'}.</p>
-        <div className="themes">{THEMES.map((n, i) => <button key={n} className={i === coin.wish ? 'primary' : ''} disabled={frozen || postWait > 0} onClick={() => act({ type: 'post', theme: i })}>{n}</button>)}</div>
+        <h2>Que veut le public ?</h2>
+        <ul className="hints">{hints(game, coin).map((x) => <li key={x.who + x.text}><b>{x.who}</b> {x.text}</li>)}</ul>
+        <p className="quiet">{postWait ? `Prochain post dans ${lasts(postWait)}.` : 'Lis les commentaires, un des trois trompe. Un post à côté fait fuir des gens.'}</p>
+        <div className="themes">{THEMES.map((n, i) => <button key={n} disabled={frozen || postWait > 0} onClick={() => act({ type: 'post', theme: i })}>{n}</button>)}</div>
         <button className="golive" disabled={frozen || liveWait > 0} onClick={() => setLive(true)}>{liveWait ? `Direct possible dans ${lasts(liveWait)}` : 'Passer en direct'}</button>
       </section>
       <section>
@@ -137,7 +138,7 @@ function Dashboard({ game, act, frozen, quiet }: Props) {
           <div className="duo"><button onClick={() => setClosing(false)}>Garder</button><button className="danger" disabled={frozen} onClick={() => act({ type: 'closeCoin' })}>Supprimer</button></div></div>
           : <button className="link closecoin" onClick={() => setClosing(true)}>Supprimer ce coin</button>}
       </section>
-      {live && createPortal(<Direct emoji={coin.emoji} name={coin.name} onClose={() => setLive(false)} onEnd={(score) => quiet({ type: 'live', score })?.message ?? ''} />, document.querySelector('.app.play') ?? document.body)}
+      {live && createPortal(<Direct emoji={coin.emoji} name={coin.name} hard={Math.min(1, coin.audience / 8000)} onClose={() => setLive(false)} onEnd={(score) => quiet({ type: 'live', score })?.message ?? ''} />, document.querySelector('.app.play') ?? document.body)}
     </>
   );
 }
