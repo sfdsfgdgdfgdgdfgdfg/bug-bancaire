@@ -179,6 +179,11 @@ const RAPIDE = {
   },
   /** Immobilier (modes longs). `rent` : loyer par jour en part du prix. `wear` : points d'état perdus par heure. `fee` : frais de vente. `agent` : part du gérant. */
   homes: { on: false, max: 10, rent: 0.06, wear: 3, fee: 0.06, agent: 0.15, refresh: 240, fixWait: 120 },
+  /** Bonus contre une pub regardée (modes longs), `perDay` au plus par jour réel. `wait` : délai avant de reproposer chaque bonus, en battements. */
+  ads: {
+    on: false, perDay: 10, window: 8640, boost: 1.5, boostTicks: 90, buildTicks: 180, growTicks: 360, jobs: 5, taxOff: 0.15, absence: 0.3,
+    wait: { revenus: 270, chantiers: 180, societe: 360, direct: 90, boulots: 60, impots: 4320, absence: 360 },
+  },
   /** Impôts (modes longs) : un avis tous les `every` battements, à payer sous `delay`. Tranches : [seuil, taux]. Frauder paie `fraudPart`, ou `fine` fois l'impôt si on est pris. */
   tax: {
     on: false, every: 8640, delay: 4320, brackets: <[number, number][]>[[1000, 0.08], [20000, 0.12], [500000, 0.16]],
@@ -260,6 +265,7 @@ const SEMAINE: Balance = {
   missions: { ...RAPIDE.missions, perDay: 3, reward: 0.8 },
   homes: { ...RAPIDE.homes, on: true },
   tax: { ...RAPIDE.tax, on: true },
+  ads: { ...RAPIDE.ads, on: true },
   companies: { ...RAPIDE.companies, on: true, growTicks: 10 * MIN },
   // Les vagues rapides se rejouent à l'infini : un plafond évite qu'elles remplacent tout le reste.
   cryptoCap: { base: 1500, days: 0.3 },

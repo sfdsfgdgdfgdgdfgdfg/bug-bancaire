@@ -4,6 +4,7 @@ import {
   bankNeeds, bankOpen, bankPrice, bankReadyAt, companiesProfit, firmTodo, foundPrice, growPrice, growTicks, HUMAN, listingPrice,
   profit, resale, sectorOf, sectorTrend, type Action, type Company, type GameState,
 } from '../engine';
+import { AdOffer } from './Ads';
 import type { Session } from './Arcade';
 import { PANELS, PITCH } from './FirmPanels';
 import { euros, signed, span } from './format';
@@ -64,7 +65,7 @@ export function FirmPage({ game, act, frozen, play, c, back }: Base & { play: (s
       <section>
         <h2>Développer la société</h2>
         <p className="quiet">Secteur : <span className={m.tone}>{m.text.toLowerCase()}</span>. Un niveau ajoute 15 % à tout ce qu’elle rapporte.</p>
-        {c.growth ? <><div className="gauge"><i style={{ width: `${((game.t - c.growth.startsAt) / (c.growth.endsAt - c.growth.startsAt)) * 100}%` }} /></div><p>Niveau {c.level + 1} dans {lasts(c.growth.endsAt - game.t)}</p></>
+        {c.growth ? <><div className="gauge"><i style={{ width: `${((game.t - c.growth.startsAt) / (c.growth.endsAt - c.growth.startsAt)) * 100}%` }} /></div><p>Niveau {c.level + 1} dans {lasts(c.growth.endsAt - game.t)}</p><AdOffer place="societe" company={c.id} /></>
           : <button className="wide" disabled={frozen || max || me.cash < grow} onClick={() => go('grow')}>{max ? 'Niveau maximum' : <>Passer au niveau {c.level + 1} pour {euros(grow)}<small>{lasts(growTicks(game, c))}</small></>}</button>}
         <details className="more"><summary>Bourse et vente</summary>
           {!c.listed ? <button className="wide" disabled={frozen || c.level < R.companies.listing.level} onClick={() => go('list')}>Entrer en bourse<small>{c.level < R.companies.listing.level ? `Au niveau ${R.companies.listing.level}` : `+${euros(listingPrice(game, c))}, puis ${R.companies.listing.share * 100} % des bénéfices en moins`}</small></button> : <p className="quiet">En bourse : {R.companies.listing.share * 100} % des bénéfices vont aux actionnaires.</p>}

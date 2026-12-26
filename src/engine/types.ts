@@ -200,6 +200,8 @@ export interface GameState {
   bank: { percent: number; spent: number; boughtAt: number };
   nextCompanyId: number;
   nextHomeId: number;
+  /** Pubs regardées : moments du dernier jour, et dernière fois pour chaque bonus. */
+  ads: { seen: number[]; last: Partial<Record<AdPlace, number>> };
   /** Impôts : prochain avis, avis à payer, reste dû, dernier paiement. */
   tax: { nextAt: number; bill: { amount: number; due: number } | null; debt: number; last: { paid: number; text: string } | null };
   /** Vitrine de l'agence immobilière. */
@@ -215,6 +217,9 @@ export interface GameState {
   flash: Flash | null;
   nextFlashAt: number;
 }
+
+/** Endroits où une pub regardée donne un bonus. */
+export type AdPlace = 'revenus' | 'chantiers' | 'societe' | 'direct' | 'boulots' | 'impots' | 'absence';
 
 export type Action =
   | { type: 'buyCrypto'; crypto: string; euros: number }
@@ -241,6 +246,7 @@ export type Action =
   /** `id` : bien, ou place dans la vitrine pour un achat. `what` : travaux, candidat ou note du mini-jeu. */
   | { type: 'home'; act: 'buy' | 'rent' | 'work' | 'fix' | 'sell' | 'agent'; id: number; what?: string }
   | { type: 'tax'; fraud: boolean }
+  | { type: 'ad'; place: AdPlace; company?: number; /** Gains de l'absence, pour ce bonus seulement. */ gained?: number }
   /** Résultat d'un défi entre amis. */
   | { type: 'friend'; euros: number; won: boolean | null; label: string }
   | { type: 'restock'; business?: BusinessId }

@@ -3,7 +3,7 @@ import { BOT_CAST } from './content';
 import { between, createRng, intBetween, pick, rand } from './rng';
 import type { Bug, BugKind, GameState, Player, Strategy, Tone, TrapHint } from './types';
 
-export const STATE_VERSION = 10;
+export const STATE_VERSION = 11;
 export const HUMAN = 0;
 
 export interface GameOptions {
@@ -66,7 +66,7 @@ export function newGame({ seed, mode = 'rapide', playerName = 'Client n° 8', st
     rng: createRng(seed), t: 0, finished: false,
     cryptos: R.cryptos.map((c) => ({ id: c.id, price: c.price, trend: 0, regimeUntil: 0, slow: c.price, wave: 0, waveSpeed: 0, next: c.price, history: [c.price], long: R.history.long ? [c.price] : [] })),
     players: [], coins: [], bugs: [], feed: [], nextFeedId: 1,
-    events: [], nextEventAt: Math.round(R.events.min / 6), recentEvents: [], missions: [], control: null, bank: { percent: 0, spent: 0, boughtAt: -1e6 }, nextCompanyId: 1, nextHomeId: 1, tax: { nextAt: R.tax.every, bill: null, debt: 0, last: null }, agency: { offers: [], until: 0 },
+    events: [], nextEventAt: Math.round(R.events.min / 6), recentEvents: [], missions: [], control: null, bank: { percent: 0, spent: 0, boughtAt: -1e6 }, nextCompanyId: 1, nextHomeId: 1, ads: { seen: [], last: {} }, tax: { nextAt: R.tax.every, bill: null, debt: 0, last: null }, agency: { offers: [], until: 0 },
     today: { jobs: 0, tips: 0, missions: 0 }, offer: [], lastJobAt: -1, casino: { reels: [4, 4, 4], numbers: [], hand: null }, duel: null, nextDuelAt: 30, flash: null, nextFlashAt: 60,
   };
   const B = R.bots;

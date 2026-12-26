@@ -31,12 +31,13 @@ export const load = (slot: SlotId): Save | null => safe(() => {
   if (x?.game?.version === 7) upgradeClock(x.game);
   if (x?.game?.version === 8) upgradeSectors(x.game);
   if (x?.game?.version === 9) upgradeHomes(x.game);
+  if (x?.game?.version === 10) { x.game.version = STATE_VERSION; x.game.ads = { seen: [], last: {} }; }
   return x && x.game?.version === STATE_VERSION && slotOf(x.game.mode, x.room) === slot ? x : null;
 }, null);
 
 /** Ajoute l'immobilier et les impôts : aucun bien, l'agence ouvre au battement suivant. */
 function upgradeHomes(g: GameState): void {
-  g.version = STATE_VERSION;
+  g.version = 10;
   for (const c of g.coins) c.fatigue = 0;
   g.nextHomeId = 1;
   g.agency = { offers: [], until: 0 };

@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { rules } from '../config/balance';
 import { BOT_COINS, creatorSoldShare, crowdAppetite, HUMAN, launchPrice, poolPrice, QUESTIONS, quoteCoinSell, THEMES, freshness, hints, wouldDump, type Action, type Coin, type GameState, type Outcome } from '../engine';
 import { PriceChart } from './Chart';
+import { AdOffer } from './Ads';
 import { Direct } from './Direct';
 import { euros, price, span } from './format';
 import { TradePanel } from './TradePanel';
@@ -73,7 +74,8 @@ function Dashboard({ game, act, frozen, quiet }: Props) {
   const lasts = (ticks: number) => span(ticks * tickSeconds);
   const me = game.players[HUMAN];
   const coin = game.coins.find((c) => c.id === HUMAN)!;
-  const [live, setLive] = useState(false);
+  /** Numéro du direct en cours, 0 quand il n'y en a pas. */
+  const [live, setLive] = useState(0);
   const [closing, setClosing] = useState(false);
   const pos = me.tokens[HUMAN];
   const holders = game.players.filter((p) => p.id !== HUMAN && p.tokens[HUMAN]).length;
@@ -110,7 +112,8 @@ function Dashboard({ game, act, frozen, quiet }: Props) {
         <ul className="hints">{hints(game, coin).map((x) => <li key={x.who + x.text}><b>{x.who}</b> {x.text}</li>)}</ul>
         <p className="quiet">{postWait ? `Prochain post dans ${lasts(postWait)}.` : 'Lis les commentaires, un des trois trompe. Un post à côté fait fuir des gens.'}</p>
         <div className="themes">{THEMES.map((n, i) => <button key={n} disabled={frozen || postWait > 0} onClick={() => act({ type: 'post', theme: i })}>{n}</button>)}</div>
-        <button className="golive" disabled={frozen || liveWait > 0} onClick={() => setLive(true)}>{liveWait ? `Direct possible dans ${lasts(liveWait)}` : 'Passer en direct'}</button>
+        <button className="golive" disabled={frozen || liveWait > 0} onClick={() => setLive(1)}>{liveWait ? `Direct possible dans ${lasts(liveWait)}` : 'Passer en direct'}</button>
+        <AdOffer place="direct" />
       </section>
       <section>
         <h2>Vendre et racheter</h2>
@@ -138,7 +141,7 @@ function Dashboard({ game, act, frozen, quiet }: Props) {
           <div className="duo"><button onClick={() => setClosing(false)}>Garder</button><button className="danger" disabled={frozen} onClick={() => act({ type: 'closeCoin' })}>Supprimer</button></div></div>
           : <button className="link closecoin" onClick={() => setClosing(true)}>Supprimer ce coin</button>}
       </section>
-      {live && createPortal(<Direct emoji={coin.emoji} name={coin.name} hard={Math.min(1, coin.audience / 8000)} onClose={() => setLive(false)} onEnd={(score) => quiet({ type: 'live', score })?.message ?? ''} />, document.querySelector('.app.play') ?? document.body)}
+      {live > 0 && createPortal(<Direct key={live} ready={liveWait === 0} onAgain={() => setLive(live + 1)} emoji={coin.emoji} name={coin.name} hard={Math.min(1, coin.audience / 8000)} onClose={() => setLive(0)} onEnd={(score) => quiet({ type: 'live', score })?.message ?? ''} />, document.querySelector('.app.play') ?? document.body)}
     </>
   );
 }

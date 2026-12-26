@@ -1,6 +1,7 @@
 import { rules } from '../config/balance';
 import { cryptoSpec, eventContent, firmTodo, fullSets, homeKind, HUMAN, ITEMS, jobTired, JOBS, levelInfo, PERKS, rulesOf, SETS, topTier, type Action, type GameState, type Outcome } from '../engine';
 import { TIERS, type Session } from './Arcade';
+import { AdOffer } from './Ads';
 import { shopTasks } from './Empire';
 import { homeTodo } from './Estate';
 import { Face } from './Face';
@@ -74,6 +75,7 @@ export function Quarter({ game, act, quiet, say, frozen, paused, play, go, incom
       <section>
         <h2>Jouer</h2>
         <div className="duo"><button className="primary" disabled={frozen} onClick={go.jobs}>Petits boulots</button><button className="primary" disabled={frozen} onClick={() => play({ kind: 'casino' })}>Casino</button></div>
+        <AdOffer place="revenus" />
       </section>
     </>
   );
@@ -85,6 +87,7 @@ export function Jobs({ game, frozen, play }: { game: GameState; frozen: boolean;
   return (
     <>
       <p className="quiet">{jobTired(game) ? 'Paie réduite jusqu’à minuit.' : `Encore ${rulesOf(game).life.fullJobs - game.today.jobs} payés plein tarif aujourd’hui.`} Chaque réussite avance tes chantiers.</p>
+      <AdOffer place="boulots" />
       <ul className="jobs">
         {JOBS.map((j) => {
           const locked = level < j.level;

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { rules } from '../config/balance';
 import { fraudRisk, HUMAN, taxable, taxOn, type Action, type GameState } from '../engine';
+import { AdOffer } from './Ads';
 import { euros, span } from './format';
 
 export function Taxes({ game, act, frozen }: { game: GameState; act: (a: Action) => boolean; frozen: boolean }) {
@@ -18,6 +19,7 @@ export function Taxes({ game, act, frozen }: { game: GameState; act: (a: Action)
         <p className="big">{euros(bill.amount)}</p>
         <p>À payer dans {time(bill.due - game.t)}. Après, la banque se sert et ajoute {Math.round(T.late * 100)} %.</p>
         <button className="primary wide" disabled={frozen || me.cash < bill.amount} onClick={() => act({ type: 'tax', fraud: false })}>{me.cash < bill.amount ? `Il manque ${euros(Math.ceil(bill.amount - me.cash))} sur le compte` : 'Payer'}</button>
+        <AdOffer place="impots" />
         {!cheat ? <button className="link" onClick={() => setCheat(true)}>Mentir sur ta déclaration</button> : <>
           <p>Tu paies {euros(low)} au lieu de {euros(bill.amount)}. {Math.round(fraudRisk(game, me) * 100)} % de risques d’être pris : {euros(bill.amount * T.fine)} d’amende et suspicion +{T.caughtSuspicion}.</p>
           <div className="duo"><button onClick={() => setCheat(false)}>Rester honnête</button><button className="danger" disabled={frozen || me.cash < low} onClick={() => { if (act({ type: 'tax', fraud: true })) setCheat(false); }}>Frauder</button></div></>}

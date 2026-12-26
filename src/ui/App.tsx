@@ -3,6 +3,7 @@ import { rules, type Mode } from '../config/balance';
 import { ACHIEVEMENTS, activeBug, clock, coinsValue, cryptoValue, dailyIncome, eventContent, HUMAN, isFrozen } from '../engine';
 import { Arcade, type Session } from './Arcade';
 import { AbsenceSummary } from './Absence';
+import { AdContext, AdOffer, AdPlayer, type AdRequest } from './Ads';
 import { Badges } from './Badges';
 import { BugAlert, bugText } from './BugAlert';
 import { Casino } from './Casino';
@@ -48,6 +49,7 @@ export function App() {
   const [focus, setFocus] = useState('');
   const [ignored, setIgnored] = useState('');
   const [opened, setOpened] = useState('');
+  const [ad, setAd] = useState<AdRequest | null>(null);
   const [session, setSession] = useState<Session | null>(null);
   const [market, setMarket] = useState<'cryptos' | 'coin'>('cryptos');
   const [pick, setPick] = useState('');
@@ -119,6 +121,7 @@ export function App() {
   const outside = me.cash + invested;
 
   return (
+    <AdContext.Provider value={{ game, watch: setAd }}>
     <div className={`app play ${glitch ? 'glitch' : ''} ${frozen ? 'frozen' : ''}`}>
       <header className="top">
         <div className={`cash ${focus === 'solde' ? 'focus' : ''}`}>
@@ -138,7 +141,7 @@ export function App() {
       {long && bug && bugLeft && !bugOpen && <button className="reopen" onClick={() => setOpened(bugKey)}><b>Bug en cours : {bugText(game, bug).title}</b><span>Voir</span></button>}
 
       <main>
-        {tab === 'rue' && long && <Quarter game={game} act={act} quiet={quiet} say={notify} frozen={blocked} paused={paused || !!session || !!sheet || !!absence || !!decision} play={setSession} go={go} incoming={salon?.incoming.length ?? 0} all={all} showAll={() => setAll(true)} />}
+        {tab === 'rue' && long && <Quarter game={game} act={act} quiet={quiet} say={notify} frozen={blocked} paused={paused || !!ad || !!session || !!sheet || !!absence || !!decision} play={setSession} go={go} incoming={salon?.incoming.length ?? 0} all={all} showAll={() => setAll(true)} />}
         {tab === 'affaires' && (company && part === 'societes' ? <FirmPage key={company.id} game={game} act={act} frozen={blocked} play={setSession} c={company} back={() => setFirm(null)} /> : place && part === 'biens' ? <HomePage key={place.id} game={game} act={act} frozen={blocked} play={setSession} h={place} back={() => setPlaceId(null)} /> : <>
           <Switch label="Affaires" value={part} set={(x) => { setPart(x); setFirm(null); setPlaceId(null); }} options={[['boutiques', 'Boutiques', shopAlerts], ['societes', 'Sociétés', firmAlerts], ['biens', 'Immobilier', homeAlerts], ['coffre', 'Argent', Number(!!game.tax.bill)]]} />
           {part === 'boutiques' && <Shops key={shop} game={game} act={act} frozen={blocked} play={setSession} start={shop} />}
@@ -181,7 +184,7 @@ export function App() {
       </nav>
 
       {sheet === 'fil' && <Sheet title="Fil d’actualité" onClose={() => setSheet(null)}><FeedList game={game} limit={80} /></Sheet>}
-      {absence && !paused && <Sheet title="Pendant ton absence" onClose={closeAbsence}><AbsenceSummary {...absence} /><button className="primary" onClick={closeAbsence}>Continuer</button></Sheet>}
+      {absence && !paused && <Sheet title="Pendant ton absence" onClose={closeAbsence}><AbsenceSummary {...absence} offer={<AdOffer place="absence" gained={absence.after.players[HUMAN].stats.income - absence.before.players[HUMAN].stats.income} />} /><button className="primary" onClick={closeAbsence}>Continuer</button></Sheet>}
       {paused && (
         <Sheet title={long || room ? 'Menu' : 'Pause'} onClose={closeMenu}>
           {leaving ? <>
@@ -207,7 +210,9 @@ export function App() {
           onResult={(score, tier) => session.kind === 'friend' ? session.finish(score) : quiet(session.kind === 'job' ? { type: 'job', job: session.job, score, tier } : session.kind === 'task' ? session.send(score) : session.kind === 'duel' ? { type: 'duel', score } : { type: 'rob', target: session.target, skill: score })?.message ?? ''} />
       )}
       {badgeSheet}
+      {ad && <AdPlayer onDone={(watched) => { setAd(null); if (watched) act({ type: 'ad', ...ad }); }} />}
     </div>
+    </AdContext.Provider>
   );
 }
 

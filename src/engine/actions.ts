@@ -3,6 +3,7 @@ import { newPool, poolPrice, quoteBuy, quoteSell } from './amm';
 import { companyAction } from './companies';
 import { casinoAction } from './casino';
 import { coinAction, launchPrice, postTo, tire } from './coin';
+import { adAction } from './ads';
 import { homeAction } from './estate';
 import { manageAction } from './manage';
 import { gainAudience } from './crowd';
@@ -346,6 +347,8 @@ export function performMut(s: GameState, playerId: number, action: Action): Outc
       return p.bot ? no('Réservé au joueur.') : companyAction(s, p, action);
     case 'home':
       return p.bot ? no('Réservé au joueur.') : homeAction(s, p, action);
+    case 'ad':
+      return p.bot ? no('Réservé au joueur.') : adAction(s, p, action);
     case 'tax':
       return p.bot || !rules(s).tax.on ? no('Pas dans cette partie.') : taxAction(s, p, action);
     case 'friend': {

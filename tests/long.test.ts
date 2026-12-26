@@ -5,7 +5,7 @@ import {
   unlocked, vaultCapacity, vaultRoom, type Action, type GameState,
 } from '../src/engine';
 import { HINTS } from '../src/engine/coinTalk';
-import { LIVE_SECONDS, liveScore, newLive, stepLive, tapLive } from '../src/ui/jeux/rythme';
+import { aimScore, isOver, newAim, ROUNDS, stepAim, tapAim, type Aim } from '../src/ui/jeux/viseur';
 import { hints, crowding, data, launchOdds, SECTORS, type Energie, type Immo, type Jeux, type Livraison, type Media, type Menage, type Pharma, type Spatial, type Transport, type Vetements } from '../src/engine';
 import { EVENTS } from '../src/engine/eventsContent';
 import { stakeFor } from '../src/engine/events';
@@ -585,16 +585,18 @@ describe('salon du coin', () => {
     expect(own(act(s, { type: 'live', score: 90 })).fatigue).toBeGreaterThan(20);
     expect(own(advance(tired, tired.t + 200)).fatigue).toBe(0);
   });
-  it('en direct, taper sans réfléchir échoue, suivre la zone réussit', () => {
-    const play = (rate: (level: number, zone: number) => number) => {
-      let x = newLive(0.3); let acc = 0; let n = 7;
-      const random = () => { n = (n * 16807) % 2147483647; return n / 2147483647; };
-      while (x.time < LIVE_SECONDS) { acc += rate(x.level, x.zone) * 0.02; while (acc >= 1) { acc--; x = tapLive(x); } x = stepLive(x, 0.02, random); }
-      return liveScore(x);
+  it('en direct, spammer échoue, viser réussit, ne rien faire aussi échoue', () => {
+    let n = 7;
+    const random = () => { n = (n * 16807) % 2147483647; return n / 2147483647; };
+    const play = (when: (x: Aim) => boolean) => {
+      let x = newAim(0.3, random); let time = 0;
+      while (!isOver(x)) { if (when(x)) x = tapAim(x); x = stepAim(x, 0.02, 0.3, random); time += 0.02; }
+      return { score: aimScore(x), time, hits: x.hits.length };
     };
-    expect(play(() => 9)).toBeLessThan(35);
-    expect(play(() => 0)).toBeLessThan(35);
-    expect(play((level, zone) => Math.max(0, zone * 0.069 + (zone - level) * 0.13))).toBeGreaterThan(75);
+    expect(play(() => true).score).toBe(0);
+    expect(play(() => false)).toMatchObject({ score: 0, hits: ROUNDS });
+    expect(play((x) => Math.abs(x.pos - x.zone) < 2).score).toBe(100);
+    expect(play((x) => Math.abs(x.pos - x.zone) < 2).time).toBeLessThan(40);
   });
   it('questions, direct et destruction de jetons', () => {
     let s = advance(start(), 60);

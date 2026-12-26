@@ -4,6 +4,7 @@ import {
   buildTicks, BREAKDOWNS, businessIncome, businessPrice, businessSpec, countOf, customerFactor, HUMAN, levelFactor, nextUpgrade, shopIncome, upgradePrice, upgradeTicks, demandOf, priceFactor, repairPrice, restockPrice, shopFactor, shopOf,
   vaultCapacity, vaultRoom, workSlots, type Action, type BusinessId, type GameState,
 } from '../engine';
+import { AdOffer } from './Ads';
 import { randomJob, type Session } from './Arcade';
 import { euros, percent, span } from './format';
 import { BusinessArt } from './icons';
@@ -78,6 +79,7 @@ export function Shops({ game, act, frozen, play, start = '' }: Props & { play: (
           {me.works.map((w, i) => <li key={i}><p><b>{businessSpec(game, w.id).name}{w.site !== null && ' : travaux'}</b><span>{last(w.endsAt - game.t)}</span></p>
             <div className="gauge"><i style={{ width: `${((game.t - w.startsAt) / (w.endsAt - w.startsAt)) * 100}%` }} /></div></li>)}
         </ul>}
+        <AdOffer place="chantiers" />
         {R.realTime && busy && <p className="quiet">{slots > 1 ? `Tes ${slots} équipes de chantier sont prises.` : 'Ton équipe de chantier est prise.'}{R.slots.more.some((n) => me.sites.length < n) && ` Une de plus à ${R.slots.more.find((n) => me.sites.length < n)} boutiques.`}</p>}
         {refill > 0 && <button className="refill" disabled={frozen || me.cash < refill} onClick={() => act({ type: 'restock' })}>Remplir tous les stocks, {euros(refill)}</button>}
       </section>
