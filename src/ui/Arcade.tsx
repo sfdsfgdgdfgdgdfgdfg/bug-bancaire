@@ -3,15 +3,23 @@ import { HUMAN, jobPay, jobTired, JOBS, robOdds, levelOf, rulesOf, topTier, type
 import { euros } from './format';
 import { JobIcon } from './icons';
 import { Billets } from './jeux/Billets';
+import { Caisse } from './jeux/Caisse';
+import { Chantier } from './jeux/Chantier';
 import { Chasse } from './jeux/Chasse';
 import { Code } from './jeux/Code';
+import { Dj } from './jeux/Dj';
 import { Eclair } from './jeux/Eclair';
 import { Kebab } from './jeux/Kebab';
 import { Livraison } from './jeux/Livraison';
 import type { GameProps } from './jeux/outils';
+import { Plateau } from './jeux/Plateau';
+import { Plomberie } from './jeux/Plomberie';
+import { Tri } from './jeux/Tri';
+import { Vestiaire } from './jeux/Vestiaire';
+import { Vitres } from './jeux/Vitres';
 import { bestScore, saveBest } from './storage';
 
-const GAMES: Record<JobId, ComponentType<GameProps>> = { chasse: Chasse, kebab: Kebab, billets: Billets, livraison: Livraison, eclair: Eclair, code: Code };
+const GAMES: Record<JobId, ComponentType<GameProps>> = { chasse: Chasse, kebab: Kebab, billets: Billets, livraison: Livraison, eclair: Eclair, code: Code, caisse: Caisse, vitres: Vitres, tri: Tri, chantier: Chantier, vestiaire: Vestiaire, plomberie: Plomberie, plateau: Plateau, dj: Dj };
 const HOW: Record<JobId, string> = {
   chasse: 'Tape les bugs, pas les inspecteurs. Les bugs blindés demandent deux coups. Ceux que tu laisses filer font baisser ta note.',
   kebab: 'Tape les ingrédients dans l’ordre du ticket. Il s’efface vite. Une erreur coûte 3 secondes et le client.',
@@ -19,6 +27,14 @@ const HOW: Record<JobId, string> = {
   livraison: 'Gauche ou droite pour changer de voie. Ramasse les colis, évite le reste.',
   eclair: 'Appuie pour acheter, lâche pour vendre. En normal et plus, chaque achat coûte des frais.',
   code: 'Trouve les couleurs et leur ordre. Une couleur peut revenir. Le temps est compté.',
+  caisse: 'Rends la monnaie juste, avec les pièces et les billets. En normal et plus, c’est toi qui calcules.',
+  vitres: 'Frotte la vitre du doigt sans la lâcher. Les taches foncées demandent plusieurs passages, les autocollants font perdre du temps.',
+  tri: 'Envoie chaque colis du bon côté. La consigne écrite sur les boutons change en route.',
+  chantier: 'Lâche chaque étage pile au-dessus du précédent. Ce qui dépasse est perdu.',
+  vestiaire: 'Retiens où sont les affaires, puis rends-les. En dur et plus, certaines changent de place.',
+  plomberie: 'Touche les tuyaux pour les tourner et amener l’eau jusqu’à la sortie.',
+  plateau: 'Garde le plateau droit : appuie du côté opposé à la pente, par petits coups.',
+  dj: 'Tape la piste quand la note passe la ligne blanche.',
 };
 export const TIERS = ['Facile', 'Normal', 'Dur', 'Infernal'];
 export const HEIST: JobId[] = ['code', 'chasse', 'livraison'];

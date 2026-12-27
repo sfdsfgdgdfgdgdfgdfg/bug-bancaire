@@ -86,7 +86,9 @@ export type News = { kind: 'open'; what: Place } | { kind: 'immo'; euros: number
 /** Gestion d'un type de boutique. `price` : 0 bas, 1 normal, 2 haut. */
 export interface ShopState { stock: number; price: 0 | 1 | 2; broken: boolean }
 
-export type JobId = 'chasse' | 'kebab' | 'billets' | 'livraison' | 'eclair' | 'code';
+export type JobId = 'chasse' | 'kebab' | 'billets' | 'livraison' | 'eclair' | 'code' | 'caisse' | 'vitres' | 'tri' | 'chantier' | 'vestiaire' | 'plomberie' | 'plateau' | 'dj';
+/** Ce qu'un petit boulot demande surtout. */
+export type JobKind = 'reflexe' | 'adresse' | 'tete';
 /** Un bot te défie sur un petit boulot : fais au moins `score` pour empocher `bet`. */
 export interface Duel { bot: number; job: JobId; score: number; bet: number; tier: number }
 

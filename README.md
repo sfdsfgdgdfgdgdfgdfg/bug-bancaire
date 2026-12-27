@@ -145,3 +145,7 @@ Sans identifiant, le jeu reste jouable seul et les boutons entre amis sont ferm�
 ## Skill de design
 
 `.claude/skills/unslop` vient de [unslop](https://github.com/heydamir/unslop), par Damir Sokolovsky, licence CC BY 4.0.
+
+## Petits boulots
+
+Quatorze mini-jeux, quatre difficultés chacun. Les règles des huit derniers sont dans `src/ui/jeux/regles.ts`, testées par `tests/boulots.test.ts`. Pour en ajouter un : `JobId`, `JOBS`, `GAMES`, `HOW` et `JobIcon`.

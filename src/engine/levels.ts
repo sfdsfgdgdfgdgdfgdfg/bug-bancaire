@@ -1,5 +1,5 @@
 import { rules } from '../config/balance';
-import type { GameState, JobId, Player } from './types';
+import type { GameState, JobId, JobKind, Player } from './types';
 
 /** Niveau atteint, et progression vers le suivant. Le niveau 1 est le départ. */
 export function levelInfo(s: GameState, p: Player): { level: number; have: number; need: number } {
@@ -32,11 +32,19 @@ export const PERKS: Perk[] = [
 ];
 
 /** Petits boulots, avec le niveau qui les débloque. */
-export const JOBS: { id: JobId; name: string; level: number }[] = [
-  { id: 'chasse', name: 'Chasse aux bugs', level: 1 },
-  { id: 'kebab', name: 'Cuisine', level: 1 },
-  { id: 'billets', name: 'Faux billets', level: 2 },
-  { id: 'livraison', name: 'Livraison', level: 3 },
-  { id: 'eclair', name: 'Trading éclair', level: 4 },
-  { id: 'code', name: 'Code du coffre', level: 5 },
+export const JOBS: { id: JobId; name: string; level: number; kind: JobKind }[] = [
+  { id: 'chasse', name: 'Chasse aux bugs', level: 1, kind: 'reflexe' },
+  { id: 'kebab', name: 'Cuisine', level: 1, kind: 'tete' },
+  { id: 'vitres', name: 'Laveur de vitres', level: 1, kind: 'adresse' },
+  { id: 'caisse', name: 'Caissier', level: 1, kind: 'tete' },
+  { id: 'billets', name: 'Faux billets', level: 2, kind: 'tete' },
+  { id: 'tri', name: 'Tri des colis', level: 2, kind: 'reflexe' },
+  { id: 'chantier', name: 'Grutier', level: 2, kind: 'adresse' },
+  { id: 'livraison', name: 'Livraison', level: 3, kind: 'adresse' },
+  { id: 'vestiaire', name: 'Vestiaire', level: 3, kind: 'tete' },
+  { id: 'eclair', name: 'Trading éclair', level: 4, kind: 'reflexe' },
+  { id: 'plateau', name: 'Serveur', level: 4, kind: 'adresse' },
+  { id: 'code', name: 'Code du coffre', level: 5, kind: 'tete' },
+  { id: 'plomberie', name: 'Plombier', level: 5, kind: 'tete' },
+  { id: 'dj', name: 'DJ', level: 6, kind: 'reflexe' },
 ];

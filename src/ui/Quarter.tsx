@@ -87,12 +87,14 @@ export function Quarter({ game, act, quiet, say, frozen, paused, play, go, incom
       </section>
       <section>
         <h2>Jouer</h2>
-        <div className="duo"><button className="primary" disabled={frozen} onClick={go.jobs}>Petits boulots</button><button className="primary" disabled={frozen} onClick={() => play({ kind: 'casino' })}>Casino</button></div>
+        <div className="duo"><button className="primary" disabled={frozen} onClick={go.jobs}>Petits boulots<small>{JOBS.filter((j) => j.level <= level).length} ouverts sur {JOBS.length}</small></button><button className="primary" disabled={frozen} onClick={() => play({ kind: 'casino' })}>Casino<small>7 jeux</small></button></div>
         <AdOffer place="revenus" />
       </section>
     </>
   );
 }
+
+const KINDS = [['adresse', 'Adresse'], ['reflexe', 'Réflexes'], ['tete', 'Mémoire et logique']] as const;
 
 export function Jobs({ game, frozen, play }: { game: GameState; frozen: boolean; play: (s: Session) => void }) {
   const me = game.players[HUMAN];
@@ -101,13 +103,18 @@ export function Jobs({ game, frozen, play }: { game: GameState; frozen: boolean;
     <>
       <p className="quiet">{jobTired(game) ? 'Paie réduite jusqu’à minuit.' : `Encore ${rulesOf(game).life.fullJobs - game.today.jobs} payés plein tarif aujourd’hui.`} Chaque réussite avance tes chantiers.</p>
       <AdOffer place="boulots" />
-      <ul className="jobs">
-        {JOBS.map((j) => {
-          const locked = level < j.level;
-          const best = [3, 2, 1, 0].find((t) => bestScore(j.id, t) > 0);
-          return <li key={j.id}><button disabled={frozen || locked} onClick={() => play({ kind: 'job', job: j.id })}><JobIcon id={j.id} /><span><b>{j.name}</b><small>{locked ? `Niveau ${j.level}` : best === undefined ? 'Jamais joué' : `${TIERS[best]} ${bestScore(j.id, best)}`}</small></span>{!locked && <em>{TIERS[topTier(me, j.id)]}</em>}</button></li>;
-        })}
-      </ul>
+      {KINDS.map(([kind, title]) => (
+        <section key={kind} className="metier">
+          <h3>{title}</h3>
+          <ul className="jobs">
+            {JOBS.filter((j) => j.kind === kind).map((j) => {
+              const locked = level < j.level;
+              const best = [3, 2, 1, 0].find((t) => bestScore(j.id, t) > 0);
+              const top = topTier(me, j.id);
+              return <li key={j.id}><button disabled={frozen || locked} onClick={() => play({ kind: 'job', job: j.id })}><JobIcon id={j.id} /><span><b>{j.name}</b><small>{locked ? `Niveau ${j.level}` : best === undefined ? 'Jamais joué' : `Record ${bestScore(j.id, best)} en ${TIERS[best].toLowerCase()}`}</small></span>{!locked && <em>{TIERS[top]}<i className="crans" aria-hidden="true">{TIERS.map((t, n) => <i key={t} className={n <= top ? 'on' : ''} />)}</i></em>}</button></li>;
+            })}
+          </ul>
+        </section>))}
     </>
   );
 }
