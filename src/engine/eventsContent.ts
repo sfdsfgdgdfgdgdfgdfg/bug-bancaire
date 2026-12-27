@@ -17,7 +17,7 @@ export interface GameEvent {
 const has = (...ids: string[]) => (_: GameState, p: Player) => p.sites.some((x) => ids.includes(x.id));
 const open = (_: GameState, p: Player) => p.sites.length > 0;
 const building = (_: GameState, p: Player) => p.works.length > 0;
-const coin = (s: GameState, p: Player) => !!coinOf(s, p.id) && !!p.tokens[p.id];
+const coin = (s: GameState, p: Player) => coinOf(s, p.id)?.dumped === false && !!p.tokens[p.id];
 const suspect = (_: GameState, p: Player) => p.suspicion >= 20;
 
 export const EVENTS: GameEvent[] = [

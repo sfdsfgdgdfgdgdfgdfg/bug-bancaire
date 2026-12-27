@@ -52,7 +52,7 @@ export function resolveEvent(s: GameState, p: Player, key: number, choice: numbe
   if (cash) recordMove(s, p, event.title, cash);
   if (effect.reputation) changeReputation(p, effect.reputation);
   const coin = coinOf(s, p.id);
-  if (effect.hype && coin) coin.hype = Math.min(100, Math.max(0, coin.hype + effect.hype));
+  if (effect.hype && coin && !coin.dumped) coin.hype = Math.min(100, Math.max(0, coin.hype + effect.hype));
   // Trois effets à la fois au plus : le plus ancien s'efface.
   if (effect.boost && p.boosts.length >= 3) p.boosts.shift();
   if (effect.boost) p.boosts.push({ factor: effect.boost[0], until: s.t + Math.round((effect.boost[1] / 24) * rules(s).time.dayTicks) });

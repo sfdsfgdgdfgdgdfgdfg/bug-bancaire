@@ -27,7 +27,7 @@ const SPECS: Spec[] = [
   { id: 'trades', market: true, metric: (_, p) => p.stats.trades, target: () => 6 },
   { id: 'diversifier', market: true, metric: (_, p) => Object.keys(p.crypto).length, target: () => 3, absolute: true, when: (_, p) => Object.keys(p.crypto).length < 3 },
   { id: 'coin', market: true, metric: (s) => (coinOf(s, HUMAN) ? 1 : 0), target: () => 1, absolute: true, when: (s, p) => !coinOf(s, HUMAN) && p.cash > 400 },
-  { id: 'posts', market: true, metric: (_, p) => p.stats.posts, target: () => 2, when: (s) => !!coinOf(s, HUMAN) },
+  { id: 'posts', market: true, metric: (_, p) => p.stats.posts, target: () => 2, when: (s) => coinOf(s, HUMAN)?.dumped === false },
   { id: 'choix', metric: (_, p) => p.stats.choices, target: () => 2 },
   { id: 'boulots', metric: (_, p) => p.stats.jobs, target: (_, p) => (p.stats.jobs > 5 ? 3 : 1) },
   { id: 'pourboires', metric: (_, p) => p.stats.tips, target: (_, p) => (p.stats.tips > 60 ? 60 : 20) },

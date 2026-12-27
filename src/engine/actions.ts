@@ -2,7 +2,7 @@ import { rules } from '../config/balance';
 import { newPool, poolPrice, quoteBuy, quoteSell } from './amm';
 import { companyAction } from './companies';
 import { casinoAction } from './casino';
-import { coinAction, launchPrice, postTo, tire } from './coin';
+import { DEAD, coinAction, launchPrice, postTo, tire } from './coin';
 import { adAction } from './ads';
 import { friendCoinAction } from './friendCoins';
 import { estatePlay, propertyAction } from './estate';
@@ -220,6 +220,7 @@ export function performMut(s: GameState, playerId: number, action: Action): Outc
     case 'buyCoin': {
       const coin = coinOf(s, action.coin);
       if (!coin || !validAmount(action.euros)) return no('Montant invalide.');
+      if (coin === own && coin.dumped) return no(DEAD);
       if (action.euros > p.cash + EPS) return no('Pas assez d’argent sur le compte.');
       const euros = Math.min(action.euros, p.cash);
       buyCoinFor(p, coin, euros);
@@ -257,6 +258,7 @@ export function performMut(s: GameState, playerId: number, action: Action): Outc
     }
     case 'post': {
       if (!own) return no('Lance d’abord ton coin.');
+      if (own.dumped) return no(DEAD);
       const H = rules(s).hype.post;
       if (s.t < own.lastPost + H.cooldown) return no('Attends un peu avant le prochain post.');
       own.lastPost = s.t;
@@ -271,6 +273,7 @@ export function performMut(s: GameState, playerId: number, action: Action): Outc
     }
     case 'partner': {
       if (!own) return no('Lance d’abord ton coin.');
+      if (own.dumped) return no(DEAD);
       const deal = rules(s).hype.partners[action.tier];
       if (!deal) return no('Contrat inconnu.');
       if (p.reputation < deal.minReputation) return no(`Réputation ${deal.minReputation} requise.`);
@@ -290,6 +293,7 @@ export function performMut(s: GameState, playerId: number, action: Action): Outc
     }
     case 'rumor': {
       if (!own) return no('Lance d’abord ton coin.');
+      if (own.dumped) return no(DEAD);
       const H = rules(s).hype.rumor;
       if (s.t < own.lastRumor + H.cooldown) return no('La dernière rumeur tourne encore.');
       own.lastRumor = s.t;

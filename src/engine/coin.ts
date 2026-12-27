@@ -59,9 +59,13 @@ export function hints(s: GameState, c: Coin): { who: string; text: string }[] {
   return list.map((_, i) => ({ who: FANS[((h >>> 4) + i * 5) % FANS.length], text: list[(i + turn) % 3] }));
 }
 
+/** Après une vente massive, rien ne peut relancer un coin. */
+export const DEAD = 'Ton coin est mort : plus personne n’y croit. Supprime-le pour en lancer un autre.';
+
 export function coinAction(s: GameState, p: Player, a: CoinAction): Outcome {
   const c = coinOf(s, p.id);
   if (!c) return no('Lance d’abord ton coin.');
+  if (c.dumped && a.type !== 'closeCoin') return no(DEAD);
   const T = rules(s).coin.talk;
   switch (a.type) {
     case 'live': {
@@ -127,6 +131,7 @@ export function coinAction(s: GameState, p: Player, a: CoinAction): Outcome {
 export function coinTick(s: GameState): void {
   const c = coinOf(s, 0);
   if (!c || s.players[0].bot) return;
+  if (c.dumped) { c.hype = 0; c.audience = 0; c.question = null; return; }
   const T = rules(s).coin.talk;
   c.fatigue = Math.max(0, c.fatigue - T.tired.rest);
   if (s.t >= c.wishUntil) {
