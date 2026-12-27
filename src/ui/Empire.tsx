@@ -72,6 +72,9 @@ export function Shops({ game, act, frozen, play, start = '' }: Props & { play: (
   const last = (ticks: number) => span(ticks * R.tickSeconds);
   const tasks = shopTasks(game);
   const alert = { panne: 'En panne', stock: 'Stock presque vide', prix: 'Prix mal réglé' };
+  // Un seul bouton bleu : la boutique la plus vite remboursée parmi celles que l'on peut payer.
+  const payback = (b: { id: Parameters<typeof businessPrice>[2]; income: number }) => b.income / businessPrice(game, me, b.id);
+  const best = R.businesses.filter((b) => me.cash >= businessPrice(game, me, b.id)).sort((x, y) => payback(y) - payback(x))[0]?.id;
   return (
     <>
       <section>
@@ -103,9 +106,9 @@ export function Shops({ game, act, frozen, play, start = '' }: Props & { play: (
               <div className="shoprow">
                 <button className="shophead" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? '' : b.id)}>
                   <BusinessArt id={b.id} />
-                  <span><b>{b.name}{countOf(me, b.id) > 0 && ` × ${countOf(me, b.id)}`}</b><small>{euros(unit)} par jour</small>{task && <small className="down">{alert[task.kind]}</small>}</span>
+                  <span><b>{b.name}{countOf(me, b.id) > 0 && `\u00a0×\u00a0${countOf(me, b.id)}`}</b><small>{euros(unit)} par jour</small>{task && <small className="down">{alert[task.kind]}</small>}</span>
                 </button>
-                <button className="primary" disabled={frozen || busy || me.cash < cost} onClick={() => act({ type: 'buyBusiness', business: b.id })} aria-label={`${R.realTime ? 'Construire' : 'Acheter'} ${b.name} pour ${euros(cost)}`}><small>{R.realTime ? 'Construire' : 'Acheter'}</small>{euros(cost)}</button>
+                <button className={`buyshop ${b.id === best ? 'primary' : ''}`} disabled={frozen || busy || me.cash < cost} onClick={() => act({ type: 'buyBusiness', business: b.id })} aria-label={`${R.realTime ? 'Construire' : 'Acheter'} ${b.name} pour ${euros(cost)}`}><small>{R.realTime ? 'Construire' : 'Acheter'}</small>{euros(cost)}</button>
               </div>
               {isOpen && (
                 <div className="shopbody">

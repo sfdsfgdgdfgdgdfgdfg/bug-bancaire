@@ -18,20 +18,20 @@ export function Ranking({ game, act, frozen, heist, friends }: { /** Amis du sal
     <>
       <section>
         <h2>Classement</h2>
-        <p className="quiet">{game.total === null ? 'Classement selon le patrimoine : argent, placements et business. À droite, l’argent au coffre.' : 'Seul l’argent à l’abri compte à la fin.'}</p>
+        <p className="quiet">{game.total === null ? 'Le patrimoine compte tout : argent, placements, biens et business' : 'Seul l’argent à l’abri compte à la fin.'}</p>
         <ol className="ranks">
           {rows.map(({ bot: p, friend }, i) => (friend ? (
             <li key={friend.id} className="friend">
               <span className="pos">{i + 1}</span><span className="initial" aria-hidden="true">{friend.name[0].toUpperCase()}</span>
-              <span className="who"><b>{friend.name}</b><small>Ami. {game.total === null ? `Patrimoine ${euros(friend.score)}` : friend.status}</small></span>
-              {game.total !== null && <b className="safe">{euros(friend.score)}</b>}
+              <span className="who"><b>{friend.name}</b><small>{game.total === null ? 'Ami' : `Ami. ${friend.status}`}</small></span>
+              <b className="safe">{euros(friend.score)}</b>
             </li>
           ) : (
             <li key={p.id} className={p.id === HUMAN ? 'me' : ''}>
               <span className="pos">{i + 1}</span><Face id={p.id} />
-              <span className="who"><b>{p.id === HUMAN ? 'Toi' : p.name}</b><small>{p.id === HUMAN && `${p.name}. `}{isFrozen(game, p) ? 'Compte gelé' : game.total === null ? `Patrimoine ${euros(worth(game, p))}` : `Fortune ${euros(fortune(game, p))}`}</small></span>
+              <span className="who"><b>{p.id === HUMAN ? 'Toi' : p.name}</b><small>{p.id === HUMAN && `${p.name}. `}{isFrozen(game, p) ? 'Compte gelé' : game.total === null ? p.vault >= 1 ? `Coffre ${euros(p.vault)}` : 'Coffre vide' : `Fortune ${euros(fortune(game, p))}`}</small></span>
               {p.bot && p.vault >= R.minVault && target !== p.id && <button className="rob" disabled={frozen || wait > 0} onClick={() => (heist ? heist(p.id) : setTarget(p.id))}>{wait ? span(wait * rules(game).tickSeconds) : heist ? 'Gros coup' : 'Braquer'}</button>}
-              <b className="safe">{euros(p.vault)}</b>
+              <b className="safe">{euros(score(p))}</b>
               {target === p.id && (
                 <div className="confirm">
                   <p>{Math.round(R.success * 100)} % de chances d’emporter {euros(Math.min(R.lootMax, p.vault * R.lootRatio))}. Raté, tu paies {euros(me.cash * R.fineRatio)}. Dans tous les cas, suspicion +{rules(game).suspicion.rob}.</p>

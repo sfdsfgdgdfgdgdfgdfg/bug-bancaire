@@ -10,7 +10,7 @@ import { PropertyArt } from './PropertyArt';
 
 type Props = { game: GameState; act: (a: Action) => boolean; quiet: (a: Action) => Outcome | null; frozen: boolean };
 /** Barre d'argent : combien il manque avant de pouvoir acheter. */
-const Missing = ({ cash, price }: { cash: number; price: number }) => <><div className="gauge"><i style={{ width: `${Math.min(100, (cash / price) * 100)}%` }} /></div><p className="quiet">{cash >= price ? 'Tu as assez.' : `Il te manque ${euros(Math.ceil(price - cash))}`}</p></>;
+const Missing = ({ cash, price }: { cash: number; price: number }) => cash >= price ? null : <><div className="gauge"><i style={{ width: `${Math.min(100, (cash / price) * 100)}%` }} /></div><p className="quiet">Il te manque {euros(Math.ceil(price - cash))}</p></>;
 
 /** La prime à ramasser sur un bien : elle se remplit toute seule, un appui l'encaisse. */
 function Bonus({ game, quiet, frozen, x }: Omit<Props, 'act'> & { x: PropertySpec }) {

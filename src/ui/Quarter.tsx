@@ -117,7 +117,7 @@ export function Level({ game }: { game: GameState }) {
     <section>
       <h2>Niveau {level}</h2>
       <div className="gauge"><i style={{ width: `${(have / need) * 100}%` }} /></div>
-      <p className="quiet">{Math.floor(have)} points sur {need}.{perks.length > 0 && ` Atouts : ${perks.map((p) => `${p.name}${me.perks[p.id] > 1 ? ` ×${me.perks[p.id]}` : ''}`).join(', ')}.`}</p>
+      <p className="quiet">{Math.floor(have)} points sur {need}{perks.length > 0 && `. Atouts : ${perks.map((p) => `${p.name}${me.perks[p.id] > 1 ? ` ×${me.perks[p.id]}` : ''}`).join(', ')}`}</p>
     </section>
   );
 }

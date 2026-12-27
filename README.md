@@ -138,3 +138,7 @@ Le jeu parle à Cloud Firestore (offre gratuite de Firebase) avec `fetch`, sans 
 3. Mettre l'identifiant du projet dans `src/net/config.ts`.
 
 Sans identifiant, le jeu reste jouable seul et les boutons entre amis sont fermés. Il n'y a pas de compte : qui connaît un code peut écrire dans son salon, et un score peut être truqué. C'est prévu pour des amis, pas pour un classement public.
+
+## Skill de design
+
+`.claude/skills/unslop` vient de [unslop](https://github.com/heydamir/unslop), par Damir Sokolovsky, licence CC BY 4.0.
