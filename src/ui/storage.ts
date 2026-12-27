@@ -1,5 +1,5 @@
 import { BALANCES, type Mode } from '../config/balance';
-import { PLACES, SECTORS, STATE_VERSION, unitOf, type Company, type GameState } from '../engine';
+import { market, newGame, PLACES, SECTORS, STATE_VERSION, unitOf, type Company, type GameState } from '../engine';
 
 /** Une partie enregistrée. `startedAt` fait le lien entre les battements et l'heure réelle. */
 export interface Save { game: GameState; startedAt: number; savedAt: number; /** Partie entre amis. */ room?: RoomLink }
@@ -36,15 +36,37 @@ export const load = (slot: SlotId): Save | null => safe(() => {
   if (x?.game?.version === 12) upgradeShares(x.game);
   if (x?.game?.version === 13) { x.game.version = 14; Object.assign(x.game.casino, { rocket: null, mines: null, path: [], winner: -1 }); }
   if (x?.game?.version === 14) upgradeEstatePlay(x.game);
+  if (x?.game?.version === 15) upgradeStocks(x.game);
   return x && x.game?.version === STATE_VERSION && slotOf(x.game.mode, x.room) === slot ? x : null;
 }, null);
 
 /** Primes à ramasser, travaux à faire soi-même et demandes. Les primes partent de maintenant. */
 function upgradeEstatePlay(g: GameState): void {
-  g.version = STATE_VERSION;
+  g.version = 15;
   g.request = null;
   g.nextRequestAt = g.t + 30;
   for (const p of g.players) { p.collected = Object.fromEntries(Object.keys(p.estate).map((id) => [id, g.t])); p.handwork = {}; }
+}
+
+/** Prix de départ des cryptos avant leur nouveau nom. */
+const OLD_PRICES: Record<string, number> = { dodo: 1, pantoufle: 10, quiche: 420, nouille: 38, goeland: 2.4, chaos: 0.08 };
+/** Nouveaux prix des cryptos : chaque placement garde sa valeur. Ouvre la Bourse, rejouée depuis le départ pour que tous les amis d'un salon voient les mêmes cours. */
+function upgradeStocks(g: GameState): void {
+  g.version = STATE_VERSION;
+  const { cryptos } = BALANCES[g.mode];
+  for (const c of g.cryptos) {
+    const k = cryptos.find((x) => x.id === c.id)!.price / OLD_PRICES[c.id];
+    Object.assign(c, { price: c.price * k, slow: c.slow * k, next: c.next * k, history: c.history.map((n) => n * k), long: c.long.map((n) => n * k) });
+    for (const p of g.players) if (p.crypto[c.id]) p.crypto[c.id].qty /= k;
+  }
+  const at = g.t + g.marketShift;
+  const ref = newGame({ seed: g.seed, mode: g.mode });
+  g.rng.stocks = ref.rng.stocks;
+  ref.cryptos = ref.cryptos.filter((c) => cryptos.find((x) => x.id === c.id)!.kind === 'action');
+  if (!ref.cryptos.length) return;
+  while (ref.t < at) { ref.t++; market(ref); }
+  g.cryptos.push(...ref.cryptos);
+  g.rng.stocks = ref.rng.stocks;
 }
 
 /** Ajoute les coins entre amis. */

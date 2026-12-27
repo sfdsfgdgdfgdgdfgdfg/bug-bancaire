@@ -28,6 +28,7 @@ export function joinClock(state: GameState, origin: Origin, tick: number): GameS
   s.marketShift = shift;
   s.cryptos = ref.cryptos;
   s.rng.market = ref.rng.market;
+  s.rng.stocks = ref.rng.stocks;
   s.flash = ref.flash && { ...ref.flash, until: ref.flash.until - shift };
   s.nextFlashAt = ref.nextFlashAt - shift;
   return s;

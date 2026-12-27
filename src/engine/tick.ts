@@ -6,6 +6,7 @@ import { chance, say } from './chat';
 import { coinTick } from './coin';
 import { companiesTick } from './companies';
 import { crowdTick } from './crowd';
+import { dividends, hasBankPerk } from './dividends';
 import { estateIncome, estateTick } from './estate';
 import { eventsTick } from './events';
 import { introTick } from './intro';
@@ -58,8 +59,9 @@ function bankControl(s: GameState): void {
   if (!c || s.t < c.nextAt) return;
   const C = rules(s).control;
   for (const p of s.players) {
-    const taken = liquid(s, p) * C.seizure;
-    const keep = 1 - C.seizure;
+    const part = C.seizure * (hasBankPerk(s, p, 25) ? 0.5 : 1);
+    const taken = liquid(s, p) * part;
+    const keep = 1 - part;
     p.cash *= keep;
     for (const x of [...Object.values(p.crypto), ...Object.values(p.tokens)]) { x.qty *= keep; x.cost *= keep; }
     recordMove(s, p, 'Contrôle de la banque', -taken);
@@ -100,7 +102,7 @@ export function tickMut(s: GameState, away = false): void {
     const firms = p.companies.length ? companiesTick(s, p) : 0;
     if (R.manage.on && !p.bot) manageTick(s, p);
     // En absence, les bots tournent au ralenti : on retrouve la course à peu près où on l'a laissée.
-    const rent = p.bot ? 0 : estateIncome(s, p) / R.time.dayTicks;
+    const rent = p.bot ? 0 : (estateIncome(s, p) + dividends(s, p)) / R.time.dayTicks;
     const income = rent + (shopIncome(s, p) * (away && p.bot ? R.bots.awayRate : 1)) / R.time.dayTicks;
     p.cash += income;
     p.stats.income += income;

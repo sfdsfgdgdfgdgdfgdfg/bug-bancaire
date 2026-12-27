@@ -10,7 +10,19 @@ export interface BusinessSpec { id: BusinessId; name: string; price: number; inc
 export type SectorId = 'menage' | 'livraison' | 'immo' | 'jeux' | 'mode' | 'transport' | 'energie' | 'pharma' | 'spatial' | 'media';
 /** `revenue` : chiffre d'affaires par jour au niveau 1. `swing` : ampleur des hauts et des bas du secteur. */
 export interface SectorSpec { id: SectorId; name: string; price: number; revenue: number; swing: number }
-export interface CryptoSpec { id: string; name: string; symbol: string; kind: 'stable' | 'classique' | 'volatile'; price: number; drift: number; vol: number; trend: number; /** Vagues rapides (modes longs) : ampleur typique, en part du prix. */ wave?: number }
+export interface CryptoSpec { id: string; name: string; symbol: string; kind: 'stable' | 'classique' | 'volatile' | 'action'; price: number; drift: number; vol: number; trend: number; /** Vagues rapides (modes longs) : ampleur typique, en part du prix. */ wave?: number; /** Part de la valeur versée par jour de jeu. */ dividend: number; /** Couleur de la pastille. */ color: string; /** Métier, pour une action. */ about?: string }
+
+/** La Bourse des modes longs : des marques parodiques. Mêmes unités que les cryptos de `RAPIDE`. Plus une action bouge, moins elle verse. */
+const STOCKS: CryptoSpec[] = [
+  { id: 'boca', name: 'Boca Bola', symbol: 'BOCA', kind: 'action', about: 'Sodas', price: 62, drift: 0.0001, vol: 0.0025, trend: 0.0018, dividend: 0.03, color: '#c8202f' },
+  { id: 'tautal', name: 'Tautal', symbol: 'TTAL', kind: 'action', about: 'Stations-service', price: 58, drift: 0.0001, vol: 0.0035, trend: 0.0025, dividend: 0.035, color: '#1f5fa8' },
+  { id: 'mcdodu', name: 'McDodu', symbol: 'DODU', kind: 'action', about: 'Burgers', price: 270, drift: 0.0001, vol: 0.003, trend: 0.002, dividend: 0.028, color: '#96690a' },
+  { id: 'aureole', name: 'L’Auréole', symbol: 'AURE', kind: 'action', about: 'Shampoings', price: 380, drift: 0.0001, vol: 0.003, trend: 0.0022, dividend: 0.025, color: '#111111' },
+  { id: 'mike', name: 'Mike', symbol: 'MIKE', kind: 'action', about: 'Baskets', price: 75, drift: 0.0001, vol: 0.0045, trend: 0.0032, dividend: 0.02, color: '#d4501e' },
+  { id: 'napple', name: 'Napple', symbol: 'NAPL', kind: 'action', about: 'Téléphones', price: 210, drift: 0.0001, vol: 0.0045, trend: 0.0034, dividend: 0.015, color: '#5b626e' },
+  { id: 'netflemme', name: 'Netflemme', symbol: 'FLEM', kind: 'action', about: 'Séries', price: 610, drift: 0.0001, vol: 0.006, trend: 0.0044, dividend: 0.012, color: '#8c1220' },
+  { id: 'teslow', name: 'Teslow', symbol: 'TSLO', kind: 'action', about: 'Voitures électriques', price: 250, drift: 0.0001, vol: 0.009, trend: 0.0062, dividend: 0.008, color: '#2d6f8c' },
+];
 
 const RAPIDE = {
   /** Durée réelle d'un battement du moteur, en secondes. Toutes les durées de ce fichier sont en battements. */
@@ -25,12 +37,12 @@ const RAPIDE = {
 
   /** drift et vol sont par battement. Le régime (hausse ou baisse) change toutes les regimeMin à regimeMax battements. */
   cryptos: <CryptoSpec[]>[
-    { id: 'dodo', name: 'EuroDodo', symbol: 'DODO', kind: 'stable', price: 1, drift: 0.00012, vol: 0.0006, trend: 0 },
-    { id: 'pantoufle', name: 'Pantoufle', symbol: 'PTF', kind: 'stable', price: 10, drift: 0.00018, vol: 0.0011, trend: 0 },
-    { id: 'quiche', name: 'Bitquiche', symbol: 'BQC', kind: 'classique', price: 420, drift: 0.0001, vol: 0.0065, trend: 0.0052 },
-    { id: 'nouille', name: 'Éthernouille', symbol: 'ETN', kind: 'classique', price: 38, drift: 0.0001, vol: 0.008, trend: 0.0062 },
-    { id: 'goeland', name: 'Turbogoéland', symbol: 'TGL', kind: 'volatile', price: 2.4, drift: 0, vol: 0.018, trend: 0.0105 },
-    { id: 'chaos', name: 'Chaosette', symbol: 'CHO', kind: 'volatile', price: 0.08, drift: 0, vol: 0.023, trend: 0.0125 },
+    { id: 'dodo', name: 'Teuteur', symbol: 'TTR', kind: 'stable', price: 1, drift: 0.00012, vol: 0.0006, trend: 0, dividend: 0.02, color: '#1c8a6a' },
+    { id: 'pantoufle', name: 'Pax Dort', symbol: 'PXD', kind: 'stable', price: 3400, drift: 0.00018, vol: 0.0011, trend: 0, dividend: 0.02, color: '#a67812' },
+    { id: 'quiche', name: 'Bitcoincoin', symbol: 'BTCC', kind: 'classique', price: 62000, drift: 0.0001, vol: 0.0065, trend: 0.0052, dividend: 0.01, color: '#c65f00' },
+    { id: 'nouille', name: 'Étherhume', symbol: 'ETHU', kind: 'classique', price: 2400, drift: 0.0001, vol: 0.008, trend: 0.0062, dividend: 0.01, color: '#4d5fc4' },
+    { id: 'goeland', name: 'Solananas', symbol: 'SOLA', kind: 'volatile', price: 140, drift: 0, vol: 0.018, trend: 0.0105, dividend: 0.005, color: '#7a35c9' },
+    { id: 'chaos', name: 'Dogue Coin', symbol: 'DOGU', kind: 'volatile', price: 0.12, drift: 0, vol: 0.023, trend: 0.0125, dividend: 0.005, color: '#8a6d1f' },
   ],
   market: { /** Vagues : freinage de l'élan et retour vers le prix de fond, par battement. `micro` : agitation à la seconde, en part de la vague. */ waves: false, waveDrag: 0.12, wavePull: 0.03, micro: 0.12, regimeMin: 18, regimeMax: 45, stablePull: 0.15, floorRatio: 0.02 },
 
@@ -165,7 +177,7 @@ const RAPIDE = {
   companies: {
     on: false, max: 12, maxLevel: 60, priceGrowth: 1.4,
     revenueGrowth: 1.15, costGrowth: 1.21, /** Bénéfice normal, en part du chiffre d'affaires. */ margin: 0.5, /** Revenu garanti, en part du bénéfice normal. */ base: 0.2, growTicks: 60, resale: 0.5,
-    listing: { level: 10, share: 0.35, days: 12 },
+    listing: { level: 10, share: 0.35, days: 12, dividend: 0.005 },
     sectors: <SectorSpec[]>[
       { id: 'menage', name: 'Nettoyage', price: 4000, revenue: 1700, swing: 0.15 },
       { id: 'livraison', name: 'Livraison', price: 9000, revenue: 3900, swing: 0.25 },
@@ -205,9 +217,10 @@ const RAPIDE = {
     broken: 0.6, breakPerDay: 1.1, maxBroken: 2, repairCost: 0.06,
   },
   /** Rachat de la banque, but final du mode infini : un pour cent à la fois, de plus en plus cher. */
-  bank: { on: false, price: 20000, growth: 1.105, cooldown: 0 },
+  /** `dividend` : part de l'argent dépensé dans la banque, versée par jour de jeu. */
+  bank: { on: false, price: 20000, growth: 1.105, cooldown: 0, dividend: 0.005 },
   /** Placement maximal par crypto : fixe + jours de revenus. 0 : sans limite. */
-  cryptoCap: { base: 0, days: 0 },
+  cryptoCap: { base: 0, days: 0, stockDays: 0 },
   /** Contrôle de la banque (mode infini) : tous les `days` jours, prend `seizure` de ce qui n'est pas au coffre. */
   control: { days: 0, hour: 20, seizure: 0.25, goalBase: 1500, goalPower: 1.7, bonus: 0.03, withdrawFee: 0.1 },
 };
@@ -225,7 +238,7 @@ const SEMAINE: Balance = {
   time: { days: 7, dayTicks: DAY, dayStartHour: 0, dayEndHour: 20 },
   history: { recent: 360, every: 10 * MIN, long: 1100 },
   // Tendances et agitation étalées sur la journée : une crypto varie autant en un jour réel qu'en un jour de partie rapide.
-  cryptos: RAPIDE.cryptos.map((c) => ({ ...c, drift: c.drift / K, trend: c.trend / K, vol: c.vol / Math.sqrt(K), wave: { stable: 0.001, classique: 0.02, volatile: 0.045 }[c.kind] })),
+  cryptos: [...RAPIDE.cryptos, ...STOCKS].map((c) => ({ ...c, drift: c.drift / K, trend: c.trend / K, vol: c.vol / Math.sqrt(K), wave: { stable: 0.001, classique: 0.02, volatile: 0.045, action: 0.012 }[c.kind] })),
   market: { ...RAPIDE.market, waves: true, regimeMin: 5 * H, regimeMax: 13 * H, stablePull: RAPIDE.market.stablePull / K },
   coin: { ...RAPIDE.coin, hypeDecay: 22 / DAY, dumpWindow: 12 * H, crowd: { ...RAPIDE.coin.crowd, pace: 0.85, buy: 0.045, sell: 0.02, fade: 0.06 / DAY },
     talk: { ...RAPIDE.coin.talk, wishMin: 8 * MIN, wishMax: 20 * MIN, questionMin: 90 / 10, questionMax: 5 * MIN, liveCooldown: 4 * MIN, livePeople: 320, tired: { ...RAPIDE.coin.talk.tired, rest: 100 / (30 * MIN) } } },
@@ -277,7 +290,7 @@ const SEMAINE: Balance = {
   ads: { ...RAPIDE.ads, on: true },
   companies: { ...RAPIDE.companies, on: true, growTicks: 10 * MIN },
   // Les vagues rapides se rejouent à l'infini : un plafond évite qu'elles remplacent tout le reste.
-  cryptoCap: { base: 1500, days: 0.3 },
+  cryptoCap: { base: 1500, days: 0.3, stockDays: 0.6 },
   manage: { ...RAPIDE.manage, on: true, demandTicks: 100 * MIN },
   life: {
     ...RAPIDE.life, on: true,
@@ -291,9 +304,9 @@ const INFINI: Balance = {
   // Un jour du jeu dure une vraie heure. Chantiers, délais et rachat de la banque restent en temps réel.
   time: { ...SEMAINE.time, days: 0, dayTicks: H },
   homes: { ...RAPIDE.homes, on: true },
-  bank: { on: true, price: 1_000_000, growth: 1.11, cooldown: 20 * H },
+  bank: { on: true, price: 1_000_000, growth: 1.11, cooldown: 20 * H, dividend: 0.005 },
   // Sans plafond, l'argent placé en crypto doublerait sans fin et rendrait tout le reste inutile.
-  cryptoCap: { base: 2500, days: 0.3 },
+  cryptoCap: { base: 2500, days: 0.3, stockDays: 0.6 },
   control: { ...RAPIDE.control, days: 24, goalPower: 3 },
   suspicion: { ...SEMAINE.suspicion, cleanDay: -2, freezeTicks: H },
   companies: { ...SEMAINE.companies, maxLevel: 100 },

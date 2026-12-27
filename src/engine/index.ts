@@ -23,11 +23,12 @@ export { demandOf, priceFactor, repairPrice, restockPrice, shopBase, shopFactor,
 export { BREAKDOWNS } from './manageContent';
 export * from './sectors';
 export { adReady, adsLeft } from './ads';
-export { fraudRisk, taxable, taxOn } from './tax';
+export { fraudRisk, taxable, taxDue, taxOn } from './tax';
 export { bonusOf, estateCount, familyOf, familyOwned, ownedIncome, requestPay, workKey, estateIncome, nextProperty, propertyIncome, propertyUpgradeIncome, propertyUpgradePrice } from './estate';
 export { FAMILIES, PROPERTIES, REQUESTS, type PropertySpec } from './estateContent';
 export { applyTrade, friendQty, friendRoom, shareKey } from './friendCoins';
 export { joinClock, type Origin } from './together';
 export { nextGoal, PLACES, type Goal } from './intro';
-export { atSecond, secondsSeries } from './market';
+export { atSecond, market, secondsSeries } from './market';
+export { assetDividend, BANK_PERKS, bankDividend, dividends, firmDividend, hasBankPerk, marketDividends, yieldOf } from './dividends';
 export { lawyerFee, lawyerWait } from './calm';

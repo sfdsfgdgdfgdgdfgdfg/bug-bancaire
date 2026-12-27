@@ -158,7 +158,7 @@ export function flashTick(s: GameState): void {
   const up = rand(s.rng, 'market') < 0.5;
   const truth = rand(s.rng, 'market') < F.truth;
   const move = between(s.rng, 'market', F.moveMin, F.moveMax);
-  const wild = rules(s).cryptos.filter((c) => c.kind !== 'stable');
+  const wild = rules(s).cryptos.filter((c) => c.kind !== 'stable' && c.kind !== 'action');
   s.flash = { crypto: pick(s.rng, 'market', wild).id, up, push: ((up === truth ? 1 : -1) * move) / length, until: s.t + length };
   s.nextFlashAt = s.t + length + Math.round(between(s.rng, 'market', F.min, F.max));
 }

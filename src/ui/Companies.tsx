@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { rules, type SectorId } from '../config/balance';
 import {
-  bankNeeds, bankOpen, bankPrice, bankReadyAt, companiesProfit, firmTodo, foundPrice, growPrice, growTicks, HUMAN, listingPrice,
+  BANK_PERKS, bankDividend, bankNeeds, bankOpen, bankPrice, bankReadyAt, companiesProfit, firmDividend, firmTodo, foundPrice, growPrice, growTicks, HUMAN, listingPrice,
   profit, resale, sectorOf, sectorTrend, type Action, type Company, type GameState,
 } from '../engine';
 import { AdOffer } from './Ads';
@@ -69,7 +69,7 @@ export function FirmPage({ game, act, frozen, play, c, back }: Base & { play: (s
         {c.growth ? <><div className="gauge"><i style={{ width: `${((game.t - c.growth.startsAt) / (c.growth.endsAt - c.growth.startsAt)) * 100}%` }} /></div><p>Niveau {c.level + 1} dans {lasts(c.growth.endsAt - game.t)}</p><AdOffer place="societe" company={c.id} /></>
           : <button className="wide" disabled={frozen || max || me.cash < grow} onClick={() => go('grow')}>{max ? 'Niveau maximum' : <>Passer au niveau {c.level + 1} pour {euros(grow)}<small>{lasts(growTicks(game, c))}</small></>}</button>}
         <details className="more"><summary>Bourse et vente</summary>
-          {!c.listed ? <button className="wide" disabled={frozen || c.level < R.companies.listing.level} onClick={() => go('list')}>Entrer en bourse<small>{c.level < R.companies.listing.level ? `Au niveau ${R.companies.listing.level}` : `+${euros(listingPrice(game, c))}, puis ${R.companies.listing.share * 100} % des bénéfices en moins`}</small></button> : <p className="quiet">En bourse : {R.companies.listing.share * 100} % des bénéfices vont aux actionnaires.</p>}
+          {!c.listed ? <button className="wide" disabled={frozen || c.level < R.companies.listing.level} onClick={() => go('list')}>Entrer en bourse<small>{c.level < R.companies.listing.level ? `Au niveau ${R.companies.listing.level}` : `+${euros(listingPrice(game, c))}, puis ${R.companies.listing.share * 100} % des bénéfices en moins et ${euros(firmDividend(game, c))} de dividende par jour`}</small></button> : <p className="quiet">En bourse : {R.companies.listing.share * 100} % des bénéfices vont aux actionnaires. Tes propres parts te versent <b>{euros(firmDividend(game, c))}</b> de dividende par jour.</p>}
           <button className={`wide ${sure ? 'danger' : ''}`} disabled={frozen} onClick={() => { if (!sure) setSure(true); else if (go('sellCompany')) back(); }}>{sure ? 'Confirmer la vente' : 'Vendre la société'}<small>+{euros(resale(game, c))}, avec tout ce qu’elle contient</small></button>
         </details>
       </section>
@@ -110,6 +110,8 @@ function Bank({ game, act, frozen }: Base) {
       <h2>Racheter la banque</h2>
       <div className="bankrow"><BankFruit percent={game.bank.percent} /><p><b className="big">{game.bank.percent} %</b><br />à toi</p></div>
       {game.bank.percent === 0 && <p>C’est le but de la partie. La banque se vend 1 % à la fois, de plus en plus cher.</p>}
+      <p>{game.bank.percent > 0 && <>Elle te verse <b>{euros(bankDividend(game, me))}</b> par jour. </>}Le prochain 1 % ajoute {euros(bankDividend(game, me, price))} par jour.</p>
+      <ul className="ops">{BANK_PERKS.map((x) => { const on = game.bank.percent >= x.at; return <li key={x.at}><span><b>À {x.at} %</b><small className={on ? 'up' : ''}>{x.text}</small></span>{on && <em>Débloqué</em>}</li>; })}</ul>
       <p className={ready ? 'up' : ''}>{ready ? 'La banque accepte de vendre.' : `Elle exige ${need.count} société${need.count > 1 ? 's' : ''} de niveau ${need.level}. Tu en as ${got}.`}</p>
       <button className="primary wide" disabled={frozen || !ready || wait > 0 || me.cash < price} onClick={() => act({ type: 'buyBank' })}>{wait > 0 ? `Prochain achat dans ${span(wait * rules(game).tickSeconds)}` : `Acheter 1 % pour ${euros(price)}`}</button>
     </section>

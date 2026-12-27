@@ -191,7 +191,7 @@ export function App() {
           {part === 'biens' && <Estate game={game} act={act} quiet={quiet} frozen={blocked} open={setPlaceId} />}
           {part === 'coffre' && <><Coffre game={game} act={act} frozen={blocked} /><Taxes game={game} act={act} frozen={blocked} /></>}
         </>)}
-        {tab === 'marche' && long && <Switch label="Marché" value={market} set={setMarket} options={[['cryptos', 'Cryptos', 0], ['coin', 'Mon coin', 0]]} />}
+        {tab === 'marche' && long && <Switch label="Marché" value={market} set={setMarket} options={[['cryptos', 'Bourse', 0], ['coin', 'Mon coin', 0]]} />}
         {tab === 'marche' && !(long && market === 'coin') && <Market room={salon} key={pick} game={game} act={act} frozen={blocked} start={pick} second={second} />}
         {(tab === 'coin' || (tab === 'marche' && long && market === 'coin')) && <MyCoin game={game} act={act} frozen={blocked} quiet={quiet} />}
         {tab === 'empire' && <><Coffre game={game} act={act} frozen={blocked} /><Shops game={game} act={act} frozen={blocked} play={setSession} /></>}

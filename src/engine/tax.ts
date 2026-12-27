@@ -1,5 +1,6 @@
 import { rules } from '../config/balance';
 import { addSuspicion, changeReputation } from './actions';
+import { hasBankPerk } from './dividends';
 import { rand } from './rng';
 import { pushFeed } from './state';
 import type { Action, GameState, Outcome, Player } from './types';
@@ -10,6 +11,8 @@ export function taxOn(s: GameState, income: number): number {
   return Math.round(brackets.reduce((sum, [from, rate], i) => sum + Math.max(0, Math.min(income, brackets[i + 1]?.[0] ?? Infinity) - from) * rate, 0));
 }
 export const taxable = (p: Player) => Math.max(0, p.stats.income - p.taxed);
+/** Impôt en cours, réduit quand la banque appartient à moitié au joueur. */
+export const taxDue = (s: GameState, p: Player) => Math.round(taxOn(s, taxable(p)) * (hasBankPerk(s, p, 50) ? 0.5 : 1));
 /** Risque d'être pris en fraudant : il monte avec la suspicion. */
 export const fraudRisk = (s: GameState, p: Player) => Math.min(0.9, rules(s).tax.risk + p.suspicion / 200);
 const eur = (n: number) => `${Math.round(n).toLocaleString('fr-FR')} €`;
@@ -38,7 +41,7 @@ export function taxTick(s: GameState): void {
   if (s.t < s.tax.nextAt) return;
   s.tax.nextAt += T.every;
   for (const p of s.players) {
-    const amount = taxOn(s, taxable(p));
+    const amount = taxDue(s, p);
     p.taxed = p.stats.income;
     // Les bots paient tout de suite, le joueur choisit.
     if (p.bot) { p.cash -= Math.min(p.cash, amount); continue; }

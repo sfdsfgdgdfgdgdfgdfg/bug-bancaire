@@ -14,18 +14,22 @@ export function record(s: GameState, curve: { history: number[]; long: number[] 
   }
 }
 
+/** Les actions ont leur propre hasard : les cours des cryptos sont les mêmes avec ou sans elles. */
+const streamOf = (s: GameState, id: string) => (cryptoSpec(s, id).kind === 'action' ? 'stocks' : 'market');
+
 /** Prix de fond : tendance de plusieurs heures en temps réel, de quelques dizaines de secondes en partie rapide. */
 function slowStep(s: GameState, c: Crypto): number {
   const M = rules(s).market;
   const spec = cryptoSpec(s, c.id);
+  const stream = streamOf(s, c.id);
   const now = s.t + s.marketShift;
   if (now >= c.regimeUntil) {
-    c.trend = between(s.rng, 'market', -1, 1) * spec.trend;
-    c.regimeUntil = now + Math.round(between(s.rng, 'market', M.regimeMin, M.regimeMax));
+    c.trend = between(s.rng, stream, -1, 1) * spec.trend;
+    c.regimeUntil = now + Math.round(between(s.rng, stream, M.regimeMin, M.regimeMax));
   }
   const pull = spec.kind === 'stable' ? M.stablePull * Math.log((spec.price * Math.exp(spec.drift * now)) / c.slow) : 0;
   const flash = s.flash?.crypto === c.id ? s.flash.push : 0;
-  const step = flash + spec.drift + c.trend + pull + spec.vol * gaussian(s.rng, 'market') - spec.vol ** 2 / 2;
+  const step = flash + spec.drift + c.trend + pull + spec.vol * gaussian(s.rng, stream) - spec.vol ** 2 / 2;
   return Math.max(spec.price * M.floorRatio, c.slow * Math.exp(step));
 }
 
@@ -38,7 +42,7 @@ export function market(s: GameState): void {
       // Le prix annoncé au battement précédent devient le prix courant, puis on tire le suivant.
       c.price = c.next;
       const size = cryptoSpec(s, c.id).wave ?? 0;
-      c.waveSpeed = c.waveSpeed * (1 - M.waveDrag) - c.wave * M.wavePull * 0.35 + size * 0.055 * gaussian(s.rng, 'market');
+      c.waveSpeed = c.waveSpeed * (1 - M.waveDrag) - c.wave * M.wavePull * 0.35 + size * 0.055 * gaussian(s.rng, streamOf(s, c.id));
       c.wave = c.wave * (1 - M.wavePull) + c.waveSpeed;
       c.next = c.slow * Math.exp(c.wave);
     }

@@ -22,7 +22,7 @@ const MISSIONS: Record<string, (n: number) => string> = {
   depot: (n) => `Mets ${euros(n)} au coffre`,
   gain: (n) => `Gagne ${euros(n)} en revendant`,
   trades: (n) => `Fais ${n} achats ou ventes de crypto`,
-  diversifier: (n) => `Possède ${n} cryptos différentes`,
+  diversifier: (n) => `Possède ${n} cryptos ou actions différentes`,
   coin: () => 'Lance ton coin',
   posts: (n) => `Publie ${n} posts pour ton coin`,
   choix: (n) => `Réponds à ${n} événements`,

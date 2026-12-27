@@ -3,7 +3,7 @@ import { euros } from './format';
 import { TabIcon } from './icons';
 
 const OPEN: Record<Place, [title: string, text: string, icon: string]> = {
-  marche: ['Le Marché est ouvert', 'Achète des cryptos, ou lance ton propre coin.', 'marche'],
+  marche: ['Le Marché est ouvert', 'Achète des actions et des cryptos qui versent des dividendes, ou lance ton propre coin.', 'marche'],
   societes: ['Les Sociétés sont ouvertes', 'Crée ta première société. Chaque secteur se joue autrement.', 'societes'],
   biens: ['L’Immobilier est ouvert', 'Vingt biens à acheter, du garage à la Lune. Ils rapportent tout seuls.', 'rue'],
 };

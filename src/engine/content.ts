@@ -35,7 +35,7 @@ export const CHAT = {
     'j’ai revendu trop tôt',
     '{other} arrête de demander des conseils ici',
     'qui a compris la ferme de minage ?',
-    'je touche plus à la Chaosette',
+    'je touche plus au Dogue Coin',
     'quelqu’un a déjà payé la laverie ?',
     'la banque m’a appelé, j’ai pas répondu',
     '{other} je te rattrape',

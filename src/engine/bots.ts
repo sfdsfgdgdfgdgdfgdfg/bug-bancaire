@@ -186,7 +186,7 @@ function trade(s: GameState, p: Player): void {
     const past = curve[curve.length - 1 - look];
     if (past === undefined) return;
     const spec = rules(s).cryptos.find((x) => x.id === c.id)!;
-    if (spec.kind === 'stable') continue;
+    if (spec.kind === 'stable' || spec.kind === 'action') continue;
     // Le talent réduit l'erreur de lecture de la courbe.
     const noise = (1 - talent) * spec.vol * readNoise * (rand(s.rng, 'bots') - 0.5);
     const signal = Math.log(c.price / past) / (look * lookStep) + noise;

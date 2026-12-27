@@ -1,5 +1,6 @@
 import { rules, type SectorId } from '../config/balance';
 import { recordMove } from './actions';
+import { BANK_PERKS, bankDividend } from './dividends';
 import { hash } from './rng';
 import { earn, SECTORS } from './sectors';
 import type { Action, Company, GameState, Outcome, Player } from './types';
@@ -78,7 +79,8 @@ export function companyAction(s: GameState, p: Player, a: CompanyAction): Outcom
     s.bank.spent += price;
     s.bank.boughtAt = s.t;
     if (s.bank.percent >= 100) { s.finished = true; return yes('La banque est à toi.'); }
-    return yes(`Tu possèdes ${s.bank.percent} % de la banque.`);
+    const won = BANK_PERKS.find((x) => x.at === s.bank.percent);
+    return yes(`Tu possèdes ${s.bank.percent} % de la banque : ${eur(bankDividend(s, p))} par jour.${won ? ` ${won.text}.` : ''}`);
   }
   const c = p.companies.find((x) => x.id === a.company);
   if (!c) return no('Société introuvable.');

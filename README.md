@@ -37,6 +37,9 @@ Une partie par mode peut être en cours. Les succès sont gardés d'une partie �
 - **Gros coup** : braquer un bot se joue en trois manches, et l'adresse compte.
 - **Collection** : 36 objets en 6 séries, chaque série complète augmente les revenus.
 - **Cryptos en direct** : les prix changent chaque seconde, avec des vagues de quelques minutes (environ 11 % d'écart sur 10 minutes pour les plus volatiles). Le montant placé dans chaque crypto est plafonné selon les revenus.
+- **Bourse** (Semaine et Carrière) : huit actions de marques parodiques (Boca Bola, McDodu, Napple…), plus calmes que les cryptos. Elles ont leur propre hasard (`stocks`), et les bots n'y touchent pas.
+- **Dividendes** (`src/engine/dividends.ts`) : actions, cryptos, parts de la banque et sociétés en bourse versent en continu une part de leur valeur, au joueur seulement. Taux dans `balance.ts`.
+- **Avantages de la banque** : à 10, 25, 50 et 75 % (`BANK_PERKS`).
 - **Flash info** : une crypto va bouger dans les minutes qui viennent. C'est vrai environ deux fois sur trois.
 - **33 événements à choix**, toutes les 20 à 50 minutes, et 3 missions remplacées dès qu'elles sont réussies.
 - **8 business** à construire (1 minute à 5 heures) et à améliorer 3 fois, avec dépôt automatique.

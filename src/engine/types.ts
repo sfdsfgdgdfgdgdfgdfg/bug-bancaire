@@ -8,7 +8,7 @@ export type BugKind = 'prix' | 'double' | 'echange';
 /** Indice discret d'un faux bug. */
 export type TrapHint = 'vous' | 'ticket' | 'horaire';
 /** Un générateur par usage : une action du joueur ne change pas les cours à venir. */
-export type Rng = Record<'market' | 'events' | 'bots' | 'actions' | 'chat', number>;
+export type Rng = Record<'market' | 'events' | 'bots' | 'actions' | 'chat' | 'stocks', number>;
 
 export interface Crypto {
   id: string;

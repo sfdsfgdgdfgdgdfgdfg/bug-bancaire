@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BALANCES, type Mode, type SectorId } from '../src/config/balance';
-import {
+import { firmDividend,
   ACHIEVEMENTS, atSecond, secondsSeries, demandOf, restockPrice, shopFactor, bankPrice, foundPrice, profit, levelOf, SETS, ranking, worth, activeBug, advance, applyAction, clock, countOf, dailyIncome, dayOf, eventContent, HUMAN, newGame, tick,
   unlocked, vaultCapacity, vaultComing, vaultRoom, type Action, type GameState,
 } from '../src/engine';
@@ -529,7 +529,7 @@ describe('entreprises', () => {
     const r = act(s, { type: 'list', company: 1 });
     expect(me(r).cash).toBeGreaterThan(me(s).cash);
     const gain = (x: GameState) => me(tick(x)).cash - me(x).cash;
-    expect(gain(r)).toBeCloseTo(gain(s) * 0.65);
+    expect(gain(r)).toBeCloseTo(gain(s) * 0.65 + firmDividend(r, me(r).companies[0]) / BALANCES.infini.time.dayTicks);
     expect(applyAction(r, 0, { type: 'list', company: 1 }).outcome.ok).toBe(false);
   });
   it('le dépôt automatique prend aussi l’argent des sociétés', () => {

@@ -62,7 +62,7 @@ main section:last-child { border: 0; }
 .asset { display: grid; grid-template-columns: 48px 1fr 60px auto; gap: 10px; align-items: center; width: 100%; min-height: 62px; padding: 6px 8px; background: none; text-align: left; font-weight: 400; }
 .asset[aria-pressed=true] { background: #fff3cf; }
 .badge { height: 40px; border-radius: 2px; display: grid; place-items: center; font-size: 13px; font-weight: 700; background: #dff1e8; }
-.badge.classique { background: #ecdcea; } .badge.volatile { background: #ffe3df; } .badge.meme { font-size: 20px; background: #fff3cf; }
+.badge.meme { font-size: 20px; background: #fff3cf; }
 .who b, .who small, .val b, .val small { display: block; line-height: 1.3; } .who small { color: var(--soft); }
 .who b { overflow-wrap: anywhere; } .val { text-align: right; min-width: 74px; } .val b { font-size: 15px; }
 .spark { width: 60px; height: 24px; overflow: visible; } .spark path { fill: none; stroke: #8b8b86; stroke-width: 1.8; stroke-linejoin: round; }
@@ -206,7 +206,7 @@ nav [aria-current] svg { background: none; box-shadow: 0 -3px 0 var(--plum); bor
 .jobs { display: block; margin: 8px 0; } .jobs li { border-top: 1px solid var(--line); } .jobs li:first-child { border: 0; } .jobs button { display: grid; grid-template-columns: 76px 1fr auto; gap: 14px; align-items: center; padding: 9px 0; background: none; text-align: left; border-radius: 0; } .jobs svg { width: 76px; margin: 0; border-radius: 2px; } .jobs b { font-size: 16px; } .jobs small { display: block; font-size: 14px; } .jobs em { font-style: normal; font-size: 14px; font-weight: 600; color: var(--soft); }
 .set ul { display: block; } .set li { background: none; text-align: left; padding: 7px 0; border-top: 1px solid var(--line); border-radius: 0; } .set li.on { background: none; font-weight: 600; } .set + .set { margin-top: 14px; }
 .badges circle { fill: #fff; stroke: var(--line); stroke-width: 2; } .badges .on circle { fill: var(--plum); stroke: var(--plum); } .badges .on path { stroke: #fff; } .badges svg { width: 30px; } .badges li { grid-template-columns: 30px 1fr; }
-.badge { background: var(--tint) !important; } .badge.meme { font-size: 24px; } .asset[aria-pressed=true], .ranks .me { background: #f1f1ee; }
+.badge { background: var(--tint); } .badge.crypto, .badge.action { width: 44px; height: 44px; color: #fff; font-size: 12px; } .badge.crypto { border-radius: 50%; } .yield { margin: 12px 0; } .payout { margin: 16px 0 0; } .badge.meme { font-size: 24px; } .asset[aria-pressed=true], .ranks .me { background: #f1f1ee; }
 .token { background: #fff; padding: 20px 16px 4px; } .token span { width: 72px; height: 72px; font-size: 40px; background: #f7b916; box-shadow: inset 0 0 0 4px #dd9200; } .token h2 { font-size: 20px; } .emojis input:checked + span { background: #fff; }
 .deals { gap: 0; } .deals li { border-top: 1px solid var(--line); } .deals button, .deals .shady { background: none; border-radius: 0; padding: 0; } .deals .shady em { color: var(--down); }
 .confirm { background: var(--tint); }

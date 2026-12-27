@@ -1,6 +1,7 @@
 import { rules } from '../config/balance';
 import { quoteBuy, quoteSell, type Pool } from './amm';
 import { companiesProfit } from './companies';
+import { dividends } from './dividends';
 import { sharesWorth } from './friendCoins';
 import { estateIncome, estateSpent } from './estate';
 import { shopFactor } from './manage';
@@ -78,7 +79,7 @@ export function shopIncome(s: GameState, p: Player): number {
 }
 
 /** Revenus par jour, bénéfices des sociétés compris. Peut être négatif si elles perdent de l'argent. */
-export const dailyIncome = (s: GameState, p: Player) => shopIncome(s, p) + companiesProfit(s, p) + estateIncome(s, p);
+export const dailyIncome = (s: GameState, p: Player) => shopIncome(s, p) + companiesProfit(s, p) + estateIncome(s, p) + dividends(s, p);
 
 export const cryptoValue = (s: GameState, p: Player) =>
   s.cryptos.reduce((sum, c) => sum + (p.crypto[c.id]?.qty ?? 0) * c.price, 0);
@@ -111,7 +112,8 @@ export const worth = (s: GameState, p: Player) => fortune(s, p) + 0.5 * p.sites.
 
 /** Ce qui peut encore être placé dans une crypto. Infini quand il n'y a pas de plafond. */
 export function cryptoRoom(s: GameState, p: Player, id: string): number {
-  const { base, days } = rules(s).cryptoCap;
+  const { base, days: normal, stockDays } = rules(s).cryptoCap;
+  const days = cryptoSpec(s, id).kind === 'action' ? stockDays : normal;
   if (!base) return Infinity;
   return Math.max(0, base + days * Math.max(0, dailyIncome(s, p)) - (p.crypto[id]?.qty ?? 0) * cryptoOf(s, id)!.price);
 }

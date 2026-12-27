@@ -1,13 +1,14 @@
 import { useState } from 'react';
 import { rules } from '../config/balance';
-import { cryptoRoom, friendRoom, HUMAN, cryptoSpec, poolPrice, quoteCoinSell, type Action, type GameState } from '../engine';
+import { assetDividend, cryptoRoom, marketDividends, yieldOf, friendRoom, HUMAN, cryptoSpec, poolPrice, quoteCoinSell, type Action, type GameState } from '../engine';
 import { PriceChart, Spark } from './Chart';
-import { percent, price } from './format';
+import { euros, percent, price } from './format';
 import { Orders } from './MyCoin';
 import type { RoomView } from './useRoom';
 import { TradePanel } from './TradePanel';
 
-const KIND = { stable: 'Stable', classique: 'Classique', volatile: 'Très volatile' } as const;
+const KIND = { stable: 'Stable', classique: 'Classique', volatile: 'Très volatile', action: 'Action' } as const;
+const rate = (n: number) => `${(n * 100).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} %`;
 /** Variation récente et mini-courbe : 30 s en partie rapide, 10 min en temps réel. */
 function recent(game: GameState, x: { history: number[]; long: number[] }, now?: number) {
   const h = rules(game).realTime ? [...x.history.slice(-60), now ?? x.history[x.history.length - 1]] : x.history.slice(-31);
@@ -23,13 +24,24 @@ export function Market({ game, act, frozen, start, second, room }: { room?: Room
   const [busy, setBusy] = useState(false);
   const send = (job: Promise<void>) => { setBusy(true); void job.finally(() => setBusy(false)); };
   const crypto = game.cryptos.find((c) => c.id === selected) ?? game.cryptos[2];
+  const spec = cryptoSpec(game, crypto.id);
+  const stock = spec.kind === 'action';
+  const stocks = game.cryptos.filter((c) => cryptoSpec(game, c.id).kind === 'action');
+  const earned = marketDividends(game, me);
   const item = coin
     ? { name: `${coin.emoji} ${coin.name}`, sub: `Coin de ${game.players[coin.id].name}. ${coin.slogan}`, price: poolPrice(coin), src: coin }
-    : { name: cryptoSpec(game, crypto.id).name, sub: KIND[cryptoSpec(game, crypto.id).kind], price: crypto.price, src: crypto };
+    : { name: spec.name, sub: spec.about ?? KIND[spec.kind], price: crypto.price, src: crypto };
   const pos = coin ? me.tokens[coin.id] : me.crypto[crypto.id];
   const value = !pos ? 0 : coin ? quoteCoinSell(coin, pos.qty) : pos.qty * crypto.price;
   const delta = recent(game, item.src, item.price).change;
   const choose = (id: string) => { setSelected(id); document.querySelector('main')?.scrollTo({ top: 0 }); };
+
+  const asset = (c: GameState['cryptos'][number]) => {
+    const x = cryptoSpec(game, c.id);
+    const mine = assetDividend(game, me, c.id);
+    return <Row key={c.id} on={!coin && !shared && c.id === crypto.id} pick={() => choose(c.id)} badge={x.symbol} kind={x.kind === 'action' ? 'action' : 'crypto'} color={x.color} name={x.name}
+      sub={mine >= 1 ? `Te verse ${euros(mine)} par jour` : `${me.crypto[c.id] ? 'À toi, ' : ''}${rate(x.dividend)} par jour`} {...recent(game, c, c.price)} price={c.price} />;
+  };
 
   return (
     <>
@@ -50,8 +62,9 @@ export function Market({ game, act, frozen, start, second, room }: { room?: Room
           <div className="now"><strong>{price(item.price)}</strong><span className={delta >= 0 ? 'up' : 'down'}>{delta >= 0 ? '▲' : '▼'} {percent(delta)}</span></div>
         </div>
         <PriceChart game={game} item={item.src} current={item.price} second={second} label={item.name} />
+        {!coin && <p className="yield">Dividende : <b>{rate(yieldOf(game, crypto.id))} par jour</b>{assetDividend(game, me, crypto.id) >= 1 && <>, soit <b className="up">{euros(assetDividend(game, me, crypto.id))}</b> pour toi</>}</p>}
         <TradePanel key={selected} cash={me.cash} value={value} cost={pos?.cost ?? 0} disabled={frozen}
-          max={coin ? undefined : cryptoRoom(game, me, crypto.id)} onBuy={(e) => act(coin ? { type: 'buyCoin', coin: coin.id, euros: e } : { type: 'buyCrypto', crypto: crypto.id, euros: e })}
+          max={coin ? undefined : cryptoRoom(game, me, crypto.id)} capNote={stock ? (max) => `Plafond par action : encore ${max}. Il monte avec tes revenus.` : undefined} onBuy={(e) => act(coin ? { type: 'buyCoin', coin: coin.id, euros: e } : { type: 'buyCrypto', crypto: crypto.id, euros: e })}
           onSell={(fraction) => act(coin ? { type: 'sellCoin', coin: coin.id, fraction } : { type: 'sellCrypto', crypto: crypto.id, fraction })} />
         {coin && <div className="others"><h3>Derniers ordres</h3><Orders key={coin.id} coin={coin} /></div>}
       </section>}
@@ -63,17 +76,10 @@ export function Market({ game, act, frozen, start, second, room }: { room?: Room
         </section>
       )}
 
-      <section>
-        <h2>Cryptos</h2>
-        {rules(game).realTime && <p className="quiet">Variations sur 10 minutes.</p>}
-        <ul className="list">
-          {game.cryptos.map((c) => {
-            const spec = cryptoSpec(game, c.id);
-            return <Row key={c.id} on={!coin && !shared && c.id === crypto.id} pick={() => choose(c.id)} badge={spec.symbol} kind={spec.kind} name={spec.name}
-              sub={me.crypto[c.id] ? 'En portefeuille' : KIND[spec.kind]} {...recent(game, c, c.price)} price={c.price} />;
-          })}
-        </ul>
-      </section>
+      {earned >= 1 && <p className="payout">Tes placements te versent <b className="up">{euros(earned)}</b> par jour.</p>}
+      {rules(game).realTime && <p className="quiet payout">Variations sur 10 minutes, dividendes par jour de jeu.</p>}
+      {stocks.length > 0 && <section><h2>Actions</h2><ul className="list">{stocks.map(asset)}</ul></section>}
+      <section><h2>Cryptos</h2><ul className="list">{game.cryptos.filter((c) => !stocks.includes(c)).map(asset)}</ul></section>
       <section>
         <h2>Coins des autres</h2>
         {coins.length ? (
@@ -87,10 +93,10 @@ export function Market({ game, act, frozen, start, second, room }: { room?: Room
   );
 }
 
-function Row({ on, pick, badge, kind, name, sub, curve, change: d, price: p }: { on: boolean; pick: () => void; badge: string; kind: string; name: string; sub: string; curve: number[]; change: number; price: number }) {
+function Row({ on, pick, badge, kind, color, name, sub, curve, change: d, price: p }: { on: boolean; pick: () => void; badge: string; kind: string; color?: string; name: string; sub: string; curve: number[]; change: number; price: number }) {
   return (
     <li><button className="asset" aria-pressed={on} onClick={pick}>
-      <span className={`badge ${kind}`}>{badge}</span>
+      <span className={`badge ${kind}`} style={color ? { background: color } : undefined}>{badge}</span>
       <span className="who"><b>{name}</b><small>{sub}</small></span>
       <Spark history={curve} />
       <span className="val"><b>{price(p)}</b><small className={d >= 0 ? 'up' : 'down'}>{percent(d)}</small></span>

@@ -3,6 +3,7 @@ import { rules } from '../config/balance';
 import {
   buildTicks, BREAKDOWNS, businessIncome, businessPrice, businessSpec, countOf, customerFactor, HUMAN, levelFactor, nextUpgrade, shopIncome, upgradePrice, upgradeTicks, demandOf, priceFactor, repairPrice, restockPrice, shopFactor, shopOf,
   vaultCapacity, vaultComing, vaultRoom, workSlots, type Action, type BusinessId, type GameState,
+  hasBankPerk,
 } from '../engine';
 import { AdOffer } from './Ads';
 import { randomJob, type Session } from './Arcade';
@@ -50,7 +51,7 @@ export function Coffre({ game, act, frozen }: Props) {
       {c && (
         <section className="stage-goal">
           <h2>Contrôle dans {span((c.nextAt - game.t) * R.tickSeconds)}</h2>
-          <p>La banque prendra {R.control.seizure * 100} % de ce qui n’est pas au coffre.</p>
+          <p>La banque prendra {R.control.seizure * (hasBankPerk(game, me, 25) ? 50 : 100)} % de ce qui n’est pas au coffre.</p>
           <div className="gauge"><i style={{ width: `${Math.min(100, (me.vault / c.goal) * 100)}%` }} /></div>
           <p>Palier {c.stage} : {me.vault >= c.goal ? `objectif de ${euros(c.goal)} atteint` : `il manque ${euros(Math.ceil(c.goal - me.vault))} au coffre`}. Le passer ajoute {Math.round(R.control.bonus * 100)} % à tes revenus.</p>
         </section>

@@ -9,7 +9,7 @@ export function hash(text: string): number {
 
 export function createRng(seed: string): Rng {
   const s = (name: string) => hash(`${seed}/${name}`);
-  return { market: s('market'), events: s('events'), bots: s('bots'), actions: s('actions'), chat: s('chat') };
+  return { market: s('market'), events: s('events'), bots: s('bots'), actions: s('actions'), chat: s('chat'), stocks: s('stocks') };
 }
 
 /** Mulberry32 : avance le flux demandé et renvoie un nombre dans [0, 1[. */

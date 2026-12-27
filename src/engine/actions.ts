@@ -13,6 +13,7 @@ import { chance, say } from './chat';
 import { resolveEvent } from './events';
 import { claimMission } from './missions';
 import { lifeAction, robOdds } from './life';
+import { hasBankPerk } from './dividends';
 import { rand } from './rng';
 import { lawyerAction } from './calm';
 import { taxAction } from './tax';
@@ -41,8 +42,13 @@ export function changeReputation(p: Player, delta: number): void {
 export function addSuspicion(s: GameState, p: Player, amount: number): void {
   const S = rules(s).suspicion;
   p.shadyToday = true;
-  p.suspicion = clamp(p.suspicion + amount * (1 - 0.12 * perk(p, 'avocat')));
+  p.suspicion = clamp(p.suspicion + amount * (1 - 0.12 * perk(p, 'avocat')) * (hasBankPerk(s, p, 10) ? 0.75 : 1));
   if (p.suspicion < 100) return;
+  if (hasBankPerk(s, p, 75)) {
+    p.suspicion = S.afterFreeze;
+    pushFeed(s, null, 'La banque voulait geler ton compte. Tu en possèdes trop, elle abandonne.', 'good');
+    return;
+  }
 
   const seizure = S.seizure * (1 - 0.25 * perk(p, 'banquier'));
   const keep = 1 - seizure;
@@ -172,7 +178,7 @@ export function performMut(s: GameState, playerId: number, action: Action): Outc
       if (!c || !validAmount(action.euros)) return no('Montant invalide.');
       if (action.euros > p.cash + EPS) return no('Pas assez d’argent sur le compte.');
       const room = cryptoRoom(s, p, c.id);
-      if (room < 1) return no('Plafond atteint pour cette crypto.');
+      if (room < 1) return no('Plafond atteint pour ce titre.');
       const euros = Math.min(action.euros, p.cash, room);
       const pos = (p.crypto[c.id] ??= { qty: 0, cost: 0 });
       pos.qty += euros / c.price;
