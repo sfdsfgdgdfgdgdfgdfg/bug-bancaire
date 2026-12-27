@@ -89,6 +89,8 @@ export function PropertyPage({ game, act, quiet, frozen, play, id, back }: Props
   const mine = me.estate[id];
   // La dernière amélioration posée rebondit une fois sur le dessin.
   const [fresh, setFresh] = useState(0);
+  // Un seul bouton jaune : la première amélioration que l'on peut payer.
+  const first = mine && x.upgrades.find(([u]) => !mine.includes(u) && me.cash >= propertyUpgradePrice(x, u, me.handwork[workKey(id, u)] ?? 0))?.[0];
   const buy = (upgrade?: string) => { if (act({ type: 'property', id, upgrade })) setFresh((n) => n + 1); };
   return (
     <>
@@ -105,7 +107,7 @@ export function PropertyPage({ game, act, quiet, frozen, play, id, back }: Props
             <li key={u}><span><b>{name}</b><small className={done ? 'up' : ''}>{signed(propertyUpgradeIncome(game, x, u))} par jour{!done && !!off && `, −${Math.round(off * 100)} %`}</small></span>
               {done ? <em>Installé</em> : <div className="build">
                 {mine && off === undefined && <button disabled={frozen} aria-label={`Faire les travaux : ${name}`} onClick={() => play({ kind: 'task', job: randomJob(game), title: `Travaux : ${name}`, once: true, send: (score) => ({ type: 'handwork', id, upgrade: u, score }) })}>Bricoler</button>}
-                <button className="primary" disabled={frozen || !mine || me.cash < price} aria-label={`${name} pour ${euros(price)}`} onClick={() => buy(u)}>{euros(price)}</button></div>}
+                <button className={u === first ? 'primary' : ''} disabled={frozen || !mine || me.cash < price} aria-label={`${name} pour ${euros(price)}`} onClick={() => buy(u)}>{euros(price)}</button></div>}
             </li>);
         })}</ul>
       </section>

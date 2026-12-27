@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { rules, type Mode } from '../config/balance';
 import { ACHIEVEMENTS, clock, type GameState } from '../engine';
+import { ModeArt } from './GameArt';
 import { Plum } from './icons';
+import { Sliced } from './Sliced';
 import type { Slots } from './useGame';
 
 const TEXT: Record<Mode, [string, string]> = {
@@ -34,14 +36,14 @@ export function Home({ slots, badges, onPlay, onFriends, onPick, onJoin, onBadge
       <h1>Autres modes</h1>
       {(['semaine', 'rapide', 'infini'] as const).map((m) => {
         const { solo, friends } = slots[m];
-        return <button key={m} className="choice" onClick={() => onPick(m)}><b>{TEXT[m][0]}</b><small>{TEXT[m][1]}</small>{solo && m !== 'infini' && <small>Seul : {status(solo)}</small>}{friends && <small>Entre amis : {status(friends.game)}</small>}</button>;
+        return <button key={m} className="choice" onClick={() => onPick(m)}><ModeArt id={m} /><span><b>{TEXT[m][0]}</b><small>{TEXT[m][1]}</small>{solo && m !== 'infini' && <small>Seul : {status(solo)}</small>}{friends && <small>Entre amis : {status(friends.game)}</small>}</span></button>;
       })}
-      <button className="choice" onClick={onJoin}><b>Rejoindre des amis</b><small>J’ai un code</small></button>
+      <button className="choice" onClick={onJoin}><ModeArt id="code" /><span><b>Rejoindre des amis</b><small>J’ai un code</small></span></button>
     </div>
   );
   return (
     <div className="home">
-      <div className="poster" aria-hidden="true"><Plum size={330} /><i><Plum size={330} /></i><i><Plum size={330} /></i></div>
+      <div className="poster" aria-hidden="true"><Sliced size={330} /></div>
       <div className="notif"><Plum size={34} /><p><b>Banque Mirabelle</b>Virement reçu : +1000,00 €<br />Motif : « test ne pas valider »</p></div>
       <h1>Bug Empire</h1>
       <p className="pitch">La banque t’a versé 1000 € par erreur. Fais-en un empire, puis rachète la banque.</p>

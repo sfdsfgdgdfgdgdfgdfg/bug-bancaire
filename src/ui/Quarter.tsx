@@ -4,6 +4,7 @@ import { TIERS, type Session } from './Arcade';
 import { AdOffer } from './Ads';
 import { shopTasks } from './Empire';
 import { Face } from './Face';
+import { Sliced } from './Sliced';
 import { euros, percent, span } from './format';
 import { JobIcon } from './icons';
 import { bestScore } from './storage';
@@ -65,7 +66,7 @@ export function Quarter({ game, act, quiet, say, frozen, paused, play, go, incom
       )}
       {game.offer.length > 0 && (
         <section className="perks">
-          <h2>Niveau {level}, choisis un atout</h2>
+          <div className="perkhead"><Sliced size={56} /><h2>Niveau {level}, choisis un atout</h2></div>
           {game.offer.map((id) => { const p = PERKS.find((x) => x.id === id)!; return <button key={id} disabled={frozen} onClick={() => act({ type: 'perk', id })}><b>{p.name}</b><small>{p.text}{me.perks[id] ? `, déjà pris ${me.perks[id]} fois` : ''}</small></button>; })}
         </section>
       )}

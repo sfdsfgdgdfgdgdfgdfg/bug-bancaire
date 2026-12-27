@@ -7,6 +7,7 @@ import {
 import { AdOffer } from './Ads';
 import type { Session } from './Arcade';
 import { PANELS, PITCH } from './FirmPanels';
+import { BankFruit } from './Sliced';
 import { euros, signed, span } from './format';
 
 type Base = { game: GameState; act: (a: Action) => boolean; frozen: boolean };
@@ -18,7 +19,7 @@ export const firmTasks = (game: GameState) => game.players[HUMAN].companies.filt
 function mood(game: GameState, id: SectorId): { text: string; tone: string } {
   const now = sectorTrend(game, id); const next = sectorTrend(game, id, game.t + rules(game).time.dayTicks / 2);
   const way = next > now + 0.02 ? ', en hausse' : next < now - 0.02 ? ', en baisse' : '';
-  return { text: `${now > 1.15 ? 'Très demandé' : now > 1.03 ? 'Demandé' : now > 0.95 ? 'Normal' : now > 0.8 ? 'Calme' : 'En crise'}${way}`, tone: now > 1.03 ? 'up' : now < 0.95 ? 'down' : '' };
+  return { text: `${now > 1.15 ? 'Très demandé' : now > 1.03 ? 'Demandé' : now > 0.95 ? 'Normal' : now > 0.8 ? 'Calme' : 'En crise'}${way}`, tone: now > 1.03 ? 'up' : now < 0.95 && !way.includes('hausse') ? 'down' : '' };
 }
 
 export function Companies({ game, act, frozen, open }: Base & { open: (id: number) => void }) {
@@ -107,8 +108,7 @@ function Bank({ game, act, frozen }: Base) {
   return (
     <section className="bank">
       <h2>Racheter la banque</h2>
-      <p className="big">{game.bank.percent} %</p>
-      <div className="gauge"><i style={{ width: `${game.bank.percent}%` }} /></div>
+      <div className="bankrow"><BankFruit percent={game.bank.percent} /><p><b className="big">{game.bank.percent} %</b><br />à toi</p></div>
       {game.bank.percent === 0 && <p>C’est le but de la partie. La banque se vend 1 % à la fois, de plus en plus cher.</p>}
       <p className={ready ? 'up' : ''}>{ready ? 'La banque accepte de vendre.' : `Elle exige ${need.count} société${need.count > 1 ? 's' : ''} de niveau ${need.level}. Tu en as ${got}.`}</p>
       <button className="primary wide" disabled={frozen || !ready || wait > 0 || me.cash < price} onClick={() => act({ type: 'buyBank' })}>{wait > 0 ? `Prochain achat dans ${span(wait * rules(game).tickSeconds)}` : `Acheter 1 % pour ${euros(price)}`}</button>

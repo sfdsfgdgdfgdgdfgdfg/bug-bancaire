@@ -13,7 +13,7 @@ export function Party({ news, close, go }: { news: News; close: () => void; go: 
   const old = news.kind === 'immo';
   return (
     <div className="party" role="dialog" aria-modal="true" aria-label={old ? 'L’immobilier a changé' : OPEN[news.what][0]}>
-      {!old && <div className="confetti" aria-hidden="true">{Array.from({ length: 26 }, (_, i) => <i key={i} style={{ left: `${(i * 41) % 97}%`, animationDelay: `${(i * 0.07) % 0.9}s`, background: ['#ffd24a', '#1746d1', '#d6402b', '#0f8a5f'][i % 4] }} />)}</div>}
+      {!old && <div className="confetti" aria-hidden="true">{Array.from({ length: 26 }, (_, i) => <i key={i} style={{ left: `${(i * 41) % 97}%`, animationDelay: `${(i * 0.07) % 0.9}s`, background: ['#ffd24a', '#ff6b5e', '#d6402b', '#0f8a5f'][i % 4] }} />)}</div>}
       <div className="party-box">
         {old ? <>
           <h2>L’immobilier a changé</h2>

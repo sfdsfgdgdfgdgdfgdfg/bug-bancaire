@@ -3,6 +3,8 @@ import { HUMAN, handValue, maxBet, RED, REELS, roulettePays, slotPays, TWO_CHERR
 import { Bet, part, type Props, type TableProps } from './CasinoBet';
 import { Mines, Plinko, Race, Rocket } from './CasinoGames';
 import { euros, signed } from './format';
+import { GameArt, type Table } from './GameArt';
+import { Sliced } from './Sliced';
 import { calm } from './jeux/outils';
 
 
@@ -131,7 +133,6 @@ function Blackjack({ game, quiet, frozen }: Props) {
   );
 }
 
-type Table = 'fusee' | 'mines' | 'plinko' | 'course' | 'slots' | 'roulette' | 'blackjack';
 const GAMES: [Table, string, string][] = [
   ['fusee', 'Fusée', 'Encaisse avant qu’elle explose'], ['mines', 'Mines', 'Ouvre des cases, évite les bombes'], ['plinko', 'Plinko', 'Lâche la bille, jusqu’à 50 fois la mise'], ['course', 'Course de pigeons', 'Parie sur le bon pigeon'],
   ['slots', 'Machine à sous', 'Trois sept rendent 500 fois la mise'], ['roulette', 'Roulette', 'Une couleur, une douzaine ou un numéro'], ['blackjack', 'Blackjack', 'Bats la banque sans dépasser 21'],
@@ -146,16 +147,27 @@ export function Casino(props: Props) {
   const hold = useCallback((on: boolean) => setHeld(on ? cash.current : null), []);
   // Une partie laissée en plan se retrouve en entrant.
   const [table, setTable] = useState<Table | null>(game.casino.hand && !game.casino.hand.result ? 'blackjack' : game.casino.mines && !game.casino.mines.done ? 'mines' : game.casino.rocket ? 'fusee' : null);
+  // Gros gain, plus de la moitié de ce que l'on avait : la mirabelle fête ça, une fois la partie finie.
+  const net = useRef(me.stats.casinoNet);
+  const [jackpot, setJackpot] = useState(0);
+  useEffect(() => {
+    if (held !== null) return;
+    const won = me.stats.casinoNet - net.current;
+    if (won > 0 && won >= (me.cash - won) / 2) setJackpot(won);
+    net.current = me.stats.casinoNet;
+  }, [held, me.stats.casinoNet, me.cash]);
+  useEffect(() => { if (!jackpot) return; const id = setTimeout(() => setJackpot(0), 2000); return () => clearTimeout(id); }, [jackpot]);
   const all = { ...props, hold };
   const name = GAMES.find(([id]) => id === table)?.[1];
   return (
     <div className="arcade casino" role="dialog" aria-modal="true" aria-label="Casino">
       <header><h2>{name ?? 'Casino'}</h2><span className="purse">{euros(held ?? me.cash)}</span><button onClick={onClose}>Fermer</button></header>
-      {!table ? <ul className="lobby">{GAMES.map(([id, n, text]) => <li key={id}><button onClick={() => setTable(id)}><b>{n}</b><small>{text}</small></button></li>)}</ul> : <div className="scene">
+      {!table ? <ul className="lobby">{GAMES.map(([id, n, text]) => <li key={id}><button onClick={() => setTable(id)}><GameArt id={id} /><b>{n}</b><small>{text}</small></button></li>)}</ul> : <div className="scene">
         <button className="back" disabled={held !== null} onClick={() => setTable(null)}>‹ Tous les jeux</button>
         {{ fusee: () => <Rocket {...all} />, mines: () => <Mines {...all} />, plinko: () => <Plinko {...all} />, course: () => <Race {...all} />, slots: () => <Slots {...all} />, roulette: () => <Roulette {...all} />, blackjack: () => <Blackjack {...all} /> }[table]()}
       </div>}
-      {me.stats.casinoPlays > 0 && held === null && <p className="ledger">Depuis le début : {me.stats.casinoPlays} mises, <b className={me.stats.casinoNet >= 0 ? 'up' : 'down'}>{signed(me.stats.casinoNet)}</b></p>}
+      {jackpot > 0 && <div className="jack" role="status"><Sliced size={150} /><b>{signed(jackpot)}</b></div>}
+      {me.stats.casinoPlays > 0 && held === null && <p className="ledger">Depuis le début : {me.stats.casinoPlays} mise{me.stats.casinoPlays > 1 && 's'}, <b className={me.stats.casinoNet >= 0 ? 'up' : 'down'}>{signed(me.stats.casinoNet)}</b></p>}
     </div>
   );
 }
