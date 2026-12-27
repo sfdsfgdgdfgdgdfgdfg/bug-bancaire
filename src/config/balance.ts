@@ -180,7 +180,11 @@ const RAPIDE = {
     ],
   },
   /** Immobilier (modes longs) : biens et prix dans `src/engine/estateContent.ts`. `factor` : multiplie tous les revenus. */
-  homes: { on: false, factor: 1 },
+  /**
+   * `family` : bonus quand les quatre biens d'une famille sont là. `bonus` : prime à ramasser, en part du revenu, accumulée pendant `bonusTicks` au plus.
+   * `handwork` : remise maximale en faisant les travaux soi-même. Demandes : toutes les `requestMin` à `requestMax`, payées en battements de revenu.
+   */
+  homes: { on: false, factor: 1, family: 0.2, bonus: 0.4, bonusTicks: 180, handwork: 0.3, requestMin: 90, requestMax: 210, requestStay: 240, safeTicks: 90, boldTicks: 220, boldOdds: 0.5 },
   /** Début guidé de la Carrière : pourboire et nombre de passants, durée du premier bug et calme ensuite (battements), boutiques qui ouvrent les sociétés, et part du prix de la laverie à payer pendant ce bug. */
   intro: { tip: 10, passers: 3, length: 60, calm: 18, shops: 3, rate: 0.5 },
   /** Bonus contre une pub regardée (modes longs), `perDay` au plus par jour réel. `wait` : délai avant de reproposer chaque bonus, en battements. */
@@ -267,8 +271,8 @@ const SEMAINE: Balance = {
   },
   events: { ...RAPIDE.events, min: 20 * MIN, max: 50 * MIN, queue: 3, stakeShare: 0.012, stakeMin: 50 },
   missions: { ...RAPIDE.missions, perDay: 3, reward: 0.8 },
-  // Un jour de jeu y dure un vrai jour : sans ce facteur, aucun bien ne se rembourserait en une semaine.
-  homes: { on: true, factor: 6 },
+  // Un jour de jeu y dure un vrai jour : les primes s'accumulent donc plus longtemps.
+  homes: { ...RAPIDE.homes, on: true, bonusTicks: 1080, safeTicks: 540, boldTicks: 1300 },
   tax: { ...RAPIDE.tax, on: true },
   ads: { ...RAPIDE.ads, on: true },
   companies: { ...RAPIDE.companies, on: true, growTicks: 10 * MIN },
@@ -286,7 +290,7 @@ const INFINI: Balance = {
   ...SEMAINE,
   // Un jour du jeu dure une vraie heure. Chantiers, délais et rachat de la banque restent en temps réel.
   time: { ...SEMAINE.time, days: 0, dayTicks: H },
-  homes: { on: true, factor: 1 },
+  homes: { ...RAPIDE.homes, on: true },
   bank: { on: true, price: 1_000_000, growth: 1.11, cooldown: 20 * H },
   // Sans plafond, l'argent placé en crypto doublerait sans fin et rendrait tout le reste inutile.
   cryptoCap: { base: 2500, days: 0.3 },

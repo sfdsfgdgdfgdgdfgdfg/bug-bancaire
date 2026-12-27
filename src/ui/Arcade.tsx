@@ -25,7 +25,7 @@ export const HEIST: JobId[] = ['code', 'chasse', 'livraison'];
 const HEIST_STEP = ['Ouvre le coffre', 'Coupe l’alarme', 'Prends la fuite'];
 
 /** Ce qui se joue : un boulot, un duel, ou un gros coup en trois manches. */
-export type Session = { kind: 'casino' } | { kind: 'job'; job: JobId } | { kind: 'task'; job: JobId; title: string; send: (score: number) => Action } | { kind: 'friend'; job: JobId; title: string; finish: (score: number) => string } | { kind: 'duel' } | { kind: 'heist'; target: number };
+export type Session = { kind: 'casino' } | { kind: 'job'; job: JobId } | { kind: 'task'; job: JobId; title: string; /** Un seul essai, même raté. */ once?: boolean; send: (score: number) => Action } | { kind: 'friend'; job: JobId; title: string; finish: (score: number) => string } | { kind: 'duel' } | { kind: 'heist'; target: number };
 
 /** Un mini-jeu au hasard parmi ceux déjà ouverts, pour réparer ou aider soi-même. */
 export const randomJob = (game: GameState): JobId => {
@@ -96,7 +96,7 @@ export function Arcade({ game, session, onResult, onClose }: Props) {
             </div>
           )}
           {session.kind === 'friend' && <p className="quiet">Un seul essai. Le meilleur score emporte la mise.</p>}
-          {session.kind === 'task' && <p className="quiet">Il faut {R.life.passMark} ou plus.</p>}
+          {session.kind === 'task' && <p className="quiet">{session.once ? `Un seul essai. ${R.life.passMark} ou plus baisse un peu le prix, 70 ou plus le baisse deux fois plus.` : `Il faut ${R.life.passMark} ou plus.`}</p>}
           {session.kind === 'job' && <p className="quiet">Sous {R.life.passMark}, tu n’es pas payé.{jobTired(game) && ' Paie réduite jusqu’à minuit.'}</p>}
           <button className="primary" onClick={() => setPhase('play')}>Commencer</button>
         </div>
@@ -108,7 +108,7 @@ export function Arcade({ game, session, onResult, onClose }: Props) {
           {record && <p className="record">Record battu</p>}
           {message && <p className="gain">{message}</p>}
           {more ? <button className="primary" onClick={() => { setRound(round + 1); setPhase('intro'); }}>Manche suivante</button>
-            : session.kind === 'task' && score < R.life.passMark ? <><button className="primary" onClick={again}>Réessayer</button><button onClick={onClose}>Quitter</button></>
+            : session.kind === 'task' && !session.once && score < R.life.passMark ? <><button className="primary" onClick={again}>Réessayer</button><button onClick={onClose}>Quitter</button></>
             : session.kind === 'job' ? <><button className="primary" onClick={again}>Rejouer</button><button onClick={() => setPhase('intro')}>Changer de difficulté</button><button onClick={onClose}>Quitter</button></>
               : <button className="primary" onClick={onClose}>Quitter</button>}
         </div>

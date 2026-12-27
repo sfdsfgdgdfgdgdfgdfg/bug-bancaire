@@ -6,7 +6,7 @@ import { chance, say } from './chat';
 import { coinTick } from './coin';
 import { companiesTick } from './companies';
 import { crowdTick } from './crowd';
-import { estateIncome } from './estate';
+import { estateIncome, estateTick } from './estate';
 import { eventsTick } from './events';
 import { introTick } from './intro';
 import { manageTick } from './manage';
@@ -139,7 +139,7 @@ export function tickMut(s: GameState, away = false): void {
   buzzTick(s);
   if (R.coin.crowd.on) crowdTick(s);
   coinTick(s);
-  if (!s.players[HUMAN].bot) introTick(s);
+  if (!s.players[HUMAN].bot) { introTick(s); if (R.homes.on) estateTick(s); }
   if (R.events.queue && !s.players[HUMAN].bot && !s.intro) {
     eventsTick(s);
     missionsTick(s);

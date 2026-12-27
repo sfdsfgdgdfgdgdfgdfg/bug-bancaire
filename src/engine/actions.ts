@@ -5,7 +5,7 @@ import { casinoAction } from './casino';
 import { coinAction, launchPrice, postTo, tire } from './coin';
 import { adAction } from './ads';
 import { friendCoinAction } from './friendCoins';
-import { propertyAction } from './estate';
+import { estatePlay, propertyAction } from './estate';
 import { introAction, introDone, newsAction } from './intro';
 import { manageAction } from './manage';
 import { gainAudience } from './crowd';
@@ -351,6 +351,8 @@ export function performMut(s: GameState, playerId: number, action: Action): Outc
       return p.bot ? no('Réservé au joueur.') : companyAction(s, p, action);
     case 'property':
       return p.bot ? no('Réservé au joueur.') : propertyAction(s, p, action);
+    case 'collect': case 'handwork': case 'request':
+      return p.bot ? no('Réservé au joueur.') : estatePlay(s, p, action);
     case 'intro':
       return p.bot ? no('Réservé au joueur.') : introAction(s, p, action);
     case 'news':

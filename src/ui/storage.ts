@@ -34,9 +34,18 @@ export const load = (slot: SlotId): Save | null => safe(() => {
   if (x?.game?.version === 10) { x.game.version = 11; x.game.ads = { seen: [], last: {} }; }
   if (x?.game?.version === 11) upgradeEstate(x.game);
   if (x?.game?.version === 12) upgradeShares(x.game);
-  if (x?.game?.version === 13) { x.game.version = STATE_VERSION; Object.assign(x.game.casino, { rocket: null, mines: null, path: [], winner: -1 }); }
+  if (x?.game?.version === 13) { x.game.version = 14; Object.assign(x.game.casino, { rocket: null, mines: null, path: [], winner: -1 }); }
+  if (x?.game?.version === 14) upgradeEstatePlay(x.game);
   return x && x.game?.version === STATE_VERSION && slotOf(x.game.mode, x.room) === slot ? x : null;
 }, null);
+
+/** Primes à ramasser, travaux à faire soi-même et demandes. Les primes partent de maintenant. */
+function upgradeEstatePlay(g: GameState): void {
+  g.version = STATE_VERSION;
+  g.request = null;
+  g.nextRequestAt = g.t + 30;
+  for (const p of g.players) { p.collected = Object.fromEntries(Object.keys(p.estate).map((id) => [id, g.t])); p.handwork = {}; }
+}
 
 /** Ajoute les coins entre amis. */
 function upgradeShares(g: GameState): void {

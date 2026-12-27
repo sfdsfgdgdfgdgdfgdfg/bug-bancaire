@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BALANCES } from '../src/config/balance';
-import { advance, applyAction, dailyIncome, estateCount, estateIncome, newGame, PROPERTIES, propertyIncome, propertyUpgradePrice, taxOn, tick, unlocked, worth, type Action, type GameState } from '../src/engine';
+import { advance, applyAction, bonusOf, dailyIncome, estateCount, estateIncome, newGame, PROPERTIES, propertyIncome, propertyUpgradePrice, requestPay, taxOn, tick, unlocked, worth, type Action, type GameState } from '../src/engine';
 
 const me = (s: GameState) => s.players[0];
 const act = (s: GameState, a: Action) => { const r = applyAction(s, 0, a); if (!r.outcome.ok) throw new Error(r.outcome.message); return r.state; };
@@ -51,14 +51,61 @@ describe('immobilier', () => {
     const s = act(base, { type: 'property', id: 'villa' });
     const away = advance(s, s.t + 1000);
     const without = advance(base, s.t + 1000);
-    expect(me(away).stats.income - me(without).stats.income).toBeCloseTo((6500 * 1000) / 360, 0);
-    expect(dailyIncome(s, me(s)) - dailyIncome(base, me(base))).toBeCloseTo(6500);
+    expect(me(away).stats.income - me(without).stats.income).toBeCloseTo((PROPERTIES[7].income * 1000) / 360, 0);
+    expect(dailyIncome(s, me(s)) - dailyIncome(base, me(base))).toBeCloseTo(PROPERTIES[7].income);
   });
   it('la banque n’y touche pas ; le patrimoine en compte la moitié', () => {
     const base = rich(1e6);
     const s = act(base, { type: 'property', id: 'villa' });
     expect(worth(s, me(s))).toBeCloseTo(worth(base, me(base)) - 165000);
     expect(estateCount(me(advance(s, s.control!.nextAt + 2)))).toBe(1);
+  });
+  it('un bien du début rapporte plus qu’une boutique moins chère', () => {
+    const house = PROPERTIES.find((x) => x.id === 'maison')!;
+    expect(house.income).toBeGreaterThan(BALANCES.infini.businesses.find((b) => b.id === 'casino')!.income);
+    for (const x of PROPERTIES.slice(0, 6)) expect(x.income / x.price).toBeGreaterThan(0.25);
+  });
+  it('prime à ramasser : elle monte, plafonne, et ne remplace jamais le revenu', () => {
+    let s = act(rich(1e6), { type: 'property', id: 'villa' });
+    const x = PROPERTIES[7];
+    expect(refused(s, { type: 'collect', id: 'villa' })).toBe(true);
+    expect(refused(s, { type: 'collect', id: 'garage' })).toBe(true);
+    s = advance(s, s.t + 90);
+    const half = bonusOf(s, me(s), x).now;
+    s = advance(s, s.t + 2000);
+    const full = bonusOf(s, me(s), x);
+    expect(full.now).toBeCloseTo(full.max); expect(half).toBeCloseTo(full.max / 2);
+    const r = act(s, { type: 'collect', id: 'villa' });
+    expect(me(r).cash).toBeCloseTo(me(s).cash + full.max);
+    expect(refused(r, { type: 'collect', id: 'villa' })).toBe(true);
+  });
+  it('famille complète : revenus +20 %', () => {
+    let s = rich(1e6);
+    for (const x of PROPERTIES.slice(0, 4)) s = act(s, { type: 'property', id: x.id });
+    expect(estateIncome(s, me(s))).toBeCloseTo(1.2 * PROPERTIES.slice(0, 4).reduce((n, x) => n + x.income, 0));
+  });
+  it('travaux faits soi-même : remise selon la note, un seul essai', () => {
+    const s = act(rich(1e6), { type: 'property', id: 'garage' }); const full = propertyUpgradePrice(PROPERTIES[0], 'neons');
+    for (const [score, off] of [[90, 0.3], [50, 0.15], [10, 0], [NaN, 0]]) {
+      const r = act(s, { type: 'handwork', id: 'garage', upgrade: 'neons', score });
+      expect(refused(r, { type: 'handwork', id: 'garage', upgrade: 'neons', score: 100 })).toBe(true);
+      expect(me(r).cash - me(act(r, { type: 'property', id: 'garage', upgrade: 'neons' })).cash).toBeCloseTo(Math.round(full * (1 - off)), 0);
+    }
+    expect(refused(s, { type: 'handwork', id: 'villa', upgrade: 'piscine', score: 90 })).toBe(true);
+    expect(refused(s, { type: 'handwork', id: 'garage', upgrade: 'piscine', score: 90 })).toBe(true);
+  });
+  it('demandes : pour un bien possédé, une à la fois, et sans réponse on ne perd rien', () => {
+    let s = act(rich(1e6), { type: 'property', id: 'villa' });
+    for (let i = 0; i < 400 && !s.request; i++) s = tick(s);
+    expect(s.request!.id).toBe('villa');
+    const pay = requestPay(s, me(s), PROPERTIES[7], false);
+    const safe = act(s, { type: 'request', choice: 'safe' });
+    expect(me(safe).cash).toBeCloseTo(me(s).cash + pay);
+    expect(refused(safe, { type: 'request', choice: 'safe' })).toBe(true);
+    let won = 0;
+    for (let i = 0; i < 60; i++) { const x = structuredClone(s); x.rng.actions = i * 7919; const r = act(x, { type: 'request', choice: 'bold' }); expect(me(r).cash).toBeGreaterThanOrEqual(me(s).cash); if (me(r).cash > me(s).cash) won++; }
+    expect(won).toBeGreaterThan(15); expect(won).toBeLessThan(45);
+    expect(me(act(s, { type: 'request', choice: 'refuse' })).cash).toBe(me(s).cash);
   });
   it('en Semaine, un bien se rembourse avant la fin', () => {
     const s = newGame({ seed: 'b', mode: 'semaine' });

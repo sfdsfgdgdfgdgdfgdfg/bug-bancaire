@@ -138,6 +138,9 @@ export interface Player {
   shares: Record<string, { name: string; qty: number; cost: number; value: number }>;
   /** Biens achetés, et leurs améliorations installées. */
   estate: Record<string, string[]>;
+  /** Dernier ramassage de la prime de chaque bien, et remise gagnée sur chaque amélioration en faisant les travaux soi-même. */
+  collected: Record<string, number>;
+  handwork: Record<string, number>;
   /** Revenus déjà soumis à l'impôt. */
   taxed: number;
   shops: Partial<Record<BusinessId, ShopState>>;
@@ -211,6 +214,9 @@ export interface GameState {
   /** Début guidé en cours, ou null. */
   intro: { step: IntroStep; count: number } | null;
   open: Place[];
+  /** Demande en cours pour un des biens. */
+  request: { id: string; until: number } | null;
+  nextRequestAt: number;
   news: News[];
   /** Pubs regardées : moments du dernier jour, et dernière fois pour chaque bonus. */
   ads: { seen: number[]; last: Partial<Record<AdPlace, number>> };
@@ -257,6 +263,9 @@ export type Action =
   | { type: 'buyBank' }
   /** Sans `upgrade`, achète le bien. */
   | { type: 'property'; id: string; upgrade?: string }
+  | { type: 'collect'; id: string }
+  | { type: 'handwork'; id: string; upgrade: string; score: number }
+  | { type: 'request'; choice: 'safe' | 'bold' | 'refuse' }
   | { type: 'intro'; did: 'virement' | 'passant' | 'distributeur' | 'chantier' | 'jauge' | 'reponse' | 'passer' }
   | { type: 'news' }
   | { type: 'tax'; fraud: boolean }

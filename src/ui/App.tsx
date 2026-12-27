@@ -166,11 +166,11 @@ export function App() {
 
       {game.intro ? <Intro game={game} act={act} quiet={quiet} say={notify} /> : <main>
         {tab === 'rue' && long && <Quarter game={game} act={act} quiet={quiet} say={notify} frozen={blocked} paused={paused || !!ad || !!session || !!sheet || !!absence || !!decision} play={setSession} go={go} incoming={salon?.incoming.length ?? 0} all={all} showAll={() => setAll(true)} />}
-        {tab === 'affaires' && (company && part === 'societes' ? <FirmPage key={company.id} game={game} act={act} frozen={blocked} play={setSession} c={company} back={() => setFirm(null)} /> : placeId && part === 'biens' ? <PropertyPage key={placeId} game={game} act={act} frozen={blocked} id={placeId} back={() => setPlaceId(null)} /> : <>
+        {tab === 'affaires' && (company && part === 'societes' ? <FirmPage key={company.id} game={game} act={act} frozen={blocked} play={setSession} c={company} back={() => setFirm(null)} /> : placeId && part === 'biens' ? <PropertyPage key={placeId} game={game} act={act} quiet={quiet} play={setSession} frozen={blocked} id={placeId} back={() => setPlaceId(null)} /> : <>
           <Switch label="Affaires" value={part} set={(x) => { setPart(x); setFirm(null); setPlaceId(null); }} options={([['boutiques', 'Boutiques', shopAlerts], ['societes', 'Sociétés', firmAlerts], ['biens', 'Immobilier', 0], ['coffre', 'Argent', Number(!!game.tax.bill)]] as [Part, string, number][]).filter(([id]) => (id !== 'societes' && id !== 'biens') || game.open.includes(id))} />
           {part === 'boutiques' && <Shops key={shop} game={game} act={act} frozen={blocked} play={setSession} start={shop} />}
           {part === 'societes' && <Companies game={game} act={act} frozen={blocked} open={setFirm} />}
-          {part === 'biens' && <Estate game={game} act={act} frozen={blocked} open={setPlaceId} />}
+          {part === 'biens' && <Estate game={game} act={act} quiet={quiet} frozen={blocked} open={setPlaceId} />}
           {part === 'coffre' && <><Coffre game={game} act={act} frozen={blocked} /><Taxes game={game} act={act} frozen={blocked} /></>}
         </>)}
         {tab === 'marche' && long && <Switch label="Marché" value={market} set={setMarket} options={[['cryptos', 'Cryptos', 0], ['coin', 'Mon coin', 0]]} />}
