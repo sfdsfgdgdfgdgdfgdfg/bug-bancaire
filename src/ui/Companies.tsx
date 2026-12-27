@@ -5,6 +5,7 @@ import {
   profit, resale, sectorOf, sectorTrend, type Action, type Company, type GameState,
 } from '../engine';
 import { AdOffer } from './Ads';
+import { firmAdvice } from './advice';
 import type { Session } from './Arcade';
 import { PANELS, PITCH } from './FirmPanels';
 import { BankFruit } from './Sliced';
@@ -32,9 +33,9 @@ export function Companies({ game, act, frozen, open }: Base & { open: (id: numbe
       <section>
         <h2>{me.companies.length ? `${signed(companiesProfit(game, me))} par jour` : 'Tes sociétés'}</h2>
         {me.companies.length > 0 ? (
-          <ul className="firms">{me.companies.map((c) => { const todo = firmTodo(game, c); const net = profit(game, c); return (
+          <ul className="firms">{[...me.companies].sort((a, b) => Number(!!firmTodo(game, b)) - Number(!!firmTodo(game, a))).map((c) => { const todo = firmAdvice(game, c); const net = profit(game, c); return (
             <li key={c.id}><button className="firm" onClick={() => open(c.id)}>
-              <span><b>{c.name}</b><small>{sectorOf(game, c.sector).name}, niveau {c.level}</small>{todo && <small className="todo">{todo}</small>}</span>
+              <span><b>{todo && <i className="dot" aria-hidden="true" />}{c.name}</b><small>{sectorOf(game, c.sector).name}, niveau {c.level}</small>{todo && <small className="todo">À faire : {todo.text}</small>}</span>
               <em className={net < 0 ? 'down' : ''}>{signed(net)}</em>
             </button></li>); })}</ul>
         ) : <p className="quiet">Chaque secteur se joue différemment. Une société rapporte un peu toute seule, et beaucoup plus si tu t’en occupes.</p>}
@@ -53,6 +54,7 @@ export function FirmPage({ game, act, frozen, play, c, back }: Base & { play: (s
   const [sure, setSure] = useState(false);
   const Panel = PANELS[c.sector];
   const m = mood(game, c.sector);
+  const advice = firmAdvice(game, c);
   const grow = growPrice(game, c);
   const max = c.level >= R.companies.maxLevel;
   const lasts = (t: number) => span(t * R.tickSeconds);
@@ -62,7 +64,8 @@ export function FirmPage({ game, act, frozen, play, c, back }: Base & { play: (s
       <button className="back" onClick={back}>‹ Sociétés</button>
       <div className="firmtitle"><div><h1>{c.name}</h1><p>{sectorOf(game, c.sector).name}, niveau {c.level}</p></div><p><b className={profit(game, c) < 0 ? 'down' : ''}>{signed(profit(game, c))}</b><small>par jour</small></p></div>
       {c.news && <p className={`news ${c.news.good ? 'up' : 'down'}`}>{c.news.text}</p>}
-      <section className="panel"><Panel game={game} c={c} frozen={frozen} play={play} go={(what, a, b) => act({ type: 'firm', company: c.id, act: what, a, b })} /></section>
+      {advice && <p className="advice" role="status"><i className="dot" aria-hidden="true" /><span><b>À faire</b>{advice.text}</span></p>}
+      <section className="panel"><Panel marks={advice?.marks ?? []} game={game} c={c} frozen={frozen} play={play} go={(what, a, b) => act({ type: 'firm', company: c.id, act: what, a, b })} /></section>
       <section>
         <h2>Développer la société</h2>
         <p className="quiet">Secteur : <span className={m.tone}>{m.text.toLowerCase()}</span>. Un niveau ajoute 15 % à tout ce qu’elle rapporte.</p>

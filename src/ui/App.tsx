@@ -145,6 +145,15 @@ export function App() {
   const claims = game.missions.filter((m) => m.done && !m.claimed).length;
   const friendAlerts = salon ? salon.incoming.length + salon.unread : 0;
   const badge: Partial<Record<Tab, number>> = { rue: alerts, affaires: shopAlerts + firmAlerts + Number(!!game.tax.bill), moi: claims + friendAlerts, classement: friendAlerts };
+  /** Arriver sur une rubrique qui a un nombre rouge ouvre la page concernée, pas la dernière vue. */
+  const land = (id: Tab) => {
+    if (!long || id === tab) return;
+    if (id === 'affaires') {
+      const waiting: [Part, number][] = [['boutiques', shopAlerts], ['societes', firmAlerts], ['coffre', Number(!!game.tax.bill)]];
+      if (!waiting.some(([x, n]) => x === part && n > 0)) { const next = waiting.find(([x, n]) => n > 0 && (x !== 'societes' || game.open.includes(x))); if (next) setPart(next[0]); }
+    }
+    if (id === 'moi' && !(mine === 'missions' && claims) && !(mine === 'amis' && friendAlerts)) { if (claims) setMine('missions'); else if (friendAlerts) setMine('amis'); }
+  };
   const company = me.companies.find((c) => c.id === firm);
   const decision = game.events.find((e) => e.key === event);
   const go: Go = {
@@ -189,7 +198,7 @@ export function App() {
           {part === 'boutiques' && <Shops key={shop} game={game} act={act} frozen={blocked} play={setSession} start={shop} />}
           {part === 'societes' && <Companies game={game} act={act} frozen={blocked} open={setFirm} />}
           {part === 'biens' && <Estate game={game} act={act} quiet={quiet} frozen={blocked} open={setPlaceId} />}
-          {part === 'coffre' && <><Coffre game={game} act={act} frozen={blocked} /><Taxes game={game} act={act} frozen={blocked} /></>}
+          {part === 'coffre' && (game.tax.bill ? <><Taxes game={game} act={act} frozen={blocked} /><Coffre game={game} act={act} frozen={blocked} /></> : <><Coffre game={game} act={act} frozen={blocked} /><Taxes game={game} act={act} frozen={blocked} /></>)}
         </>)}
         {tab === 'marche' && long && <Switch label="Marché" value={market} set={setMarket} options={[['cryptos', 'Bourse', 0], ['coin', 'Mon coin', 0]]} />}
         {tab === 'marche' && !(long && market === 'coin') && <Market room={salon} key={pick} game={game} act={act} frozen={blocked} start={pick} second={second} />}
@@ -219,7 +228,7 @@ export function App() {
       </div>
       {!game.intro && <nav aria-label="Rubriques">
         {(long ? LONG_TABS.filter(([id]) => id !== 'marche' || game.open.includes('marche')) : SHORT_TABS).map(([id, label]) => (
-          <button key={id} aria-current={tab === id ? 'page' : undefined} className={focus === id ? 'focus' : ''} onClick={() => { setTab(id); setFirm(null); setPlaceId(null); }}>
+          <button key={id} aria-current={tab === id ? 'page' : undefined} className={focus === id ? 'focus' : ''} onClick={() => { land(id); setTab(id); setFirm(null); setPlaceId(null); }}>
             <TabIcon name={id} />{(badge[id] ?? 0) > 0 && <mark>{badge[id]}<span className="sr"> en attente</span></mark>}{label}
           </button>
         ))}

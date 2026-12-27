@@ -67,7 +67,7 @@ export function Missions({ game, act, frozen }: Props) {
         const at = missionProgress(game, m);
         return (
           <li key={m.id} className={m.claimed ? 'claimed' : ''}>
-            <div><b>{missionName(m)}</b>
+            <div><b>{m.done && !m.claimed && <i className="dot" aria-hidden="true" />}{missionName(m)}</b>
               <small>{m.claimed ? 'Récompense reçue' : m.id === 'sage' ? (me.shadyToday ? 'Raté pour aujourd’hui' : 'En bonne voie') : `${MONEY.has(m.id) ? euros(at) : Math.floor(at)} sur ${MONEY.has(m.id) ? euros(m.target) : m.target}`}</small>
               <div className="gauge"><i style={{ width: `${(at / m.target) * 100}%` }} /></div></div>
             {m.done && !m.claimed ? <button className="primary" disabled={frozen} onClick={() => act({ type: 'claim', mission: i })}>Prendre {prize(m)}</button> : <em>{prize(m)}</em>}

@@ -121,6 +121,8 @@ export function FriendsTab({ game, room, me, frozen, play }: { game: GameState; 
   const [job, setJob] = useState<JobId>('chasse');
   const [part, setPart] = useState(0.05);
   const [text, setText] = useState('');
+  // Ouvrir la page marque tout comme lu : on retient ce qui était nouveau en arrivant.
+  const [fresh] = useState(room.unread);
   const cash = game.players[HUMAN].cash;
   const long = rules(game).realTime;
   useEffect(() => { room.read(); });
@@ -137,7 +139,7 @@ export function FriendsTab({ game, room, me, frozen, play }: { game: GameState; 
       </section>
       {room.incoming.map((x) => (
         <section key={x.id} className="incoming">
-          <h2>{who(x.from)} te défie</h2>
+          <h2><i className="dot" aria-hidden="true" />{who(x.from)} te défie</h2>
           <p>{title(x.job)}, mise {euros(x.bet)}. Son score reste caché jusqu’à la fin.</p>
           <div className="duo"><button onClick={() => room.answer(x, -1)}>Refuser</button>
             <button className="primary" disabled={frozen || cash < x.bet} onClick={() => play({ kind: 'friend', job: x.job, title: `Défi de ${who(x.from)}`, finish: (score) => room.answer(x, Math.round(score)) })}>{cash < x.bet ? 'Solde trop bas' : 'Jouer'}</button></div>
@@ -158,7 +160,7 @@ export function FriendsTab({ game, room, me, frozen, play }: { game: GameState; 
         {recent.length > 0 && <ul className="ops">{recent.map((x) => { const mine = x.from === me.id; const [a, b] = mine ? [x.a, x.b] : [x.b, x.a]; return <li key={x.id}><span><b>{who(mine ? x.to : x.from)}</b><small>{title(x.job)}</small></span><b className={x.state === 'refused' || a === b ? '' : a > b ? 'up' : 'down'}>{x.state === 'refused' ? 'Refusé' : `${a} à ${b}`}</b></li>; })}</ul>}
       </section>
       <section>
-        <h2>Messages</h2>
+        <h2>{fresh > 0 && <i className="dot" aria-hidden="true" />}Messages{fresh > 0 && `, ${fresh} nouveau${fresh > 1 ? 'x' : ''}`}</h2>
         <ul className="room-chat">{room.chat.slice(-12).map((m) => <li key={m.id}><b>{m.from === me.id ? 'Toi' : who(m.from)}</b> {m.text}</li>)}</ul>
         <form className="room-say" onSubmit={(e) => { e.preventDefault(); const t = text.trim(); if (!t) return; setText(''); void room.say(t).then((ok) => { if (!ok) setText(t); }); }}><input aria-label="Ton message" value={text} maxLength={140} onChange={(e) => setText(e.target.value)} /><button className="primary" disabled={!text.trim()}>Envoyer</button></form>
       </section>

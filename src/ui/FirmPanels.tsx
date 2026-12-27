@@ -8,7 +8,7 @@ import {
 import type { Session } from './Arcade';
 import { euros, span } from './format';
 
-export interface PanelProps { game: GameState; c: Company; frozen: boolean; go: (act: string, a?: number, b?: number) => boolean; play: (s: Session) => void }
+export interface PanelProps { game: GameState; c: Company; /** Lignes à marquer d'un point rouge. */ marks: number[]; frozen: boolean; go: (act: string, a?: number, b?: number) => boolean; play: (s: Session) => void }
 
 /** Ce que l'on fait dans chaque secteur, en une phrase. */
 export const PITCH: Record<SectorId, string> = {
@@ -30,36 +30,37 @@ function Curve({ values, min, max, label }: { values: number[]; min: number; max
   return <svg className="curve" viewBox="0 0 306 68" role="img" aria-label={label}><path d={`M${values.map(at).join('L')}`} /><circle cx={300} cy={at(values[values.length - 1], 0).split(' ')[1]} r="5" /></svg>;
 }
 const Bar = ({ from, until, t }: { from: number; until: number; t: number }) => <div className="gauge"><i style={{ width: `${Math.min(100, Math.max(0, ((t - from) / (until - from)) * 100))}%` }} /></div>;
-const Row = ({ title, sub, tone = '', children }: { title: ReactNode; sub?: ReactNode; tone?: string; children?: ReactNode }) => <li><span><b>{title}</b>{sub && <small className={tone}>{sub}</small>}</span>{children}</li>;
+const Dot = () => <i className="dot" aria-hidden="true" />;
+const Row = ({ title, sub, tone = '', mark, children }: { mark?: boolean; title: ReactNode; sub?: ReactNode; tone?: string; children?: ReactNode }) => <li><span><b>{mark && <Dot />}{title}</b>{sub && <small className={tone}>{sub}</small>}</span>{children}</li>;
 const past = (f: (t: number) => number, t: number, ticks: number) => Array.from({ length: 41 }, (_, i) => f(t - ticks + (i * ticks) / 40));
 const useTime = (game: GameState) => (ticks: number) => span(Math.max(0, ticks) * rulesOf(game).tickSeconds);
 
-function MenagePanel({ c, frozen, go }: PanelProps) {
+function MenagePanel({ marks, c, frozen, go }: PanelProps) {
   const { clients } = data<Menage>(c);
   const free = crewsFree(c);
   return <>
     <h2>{free > 0 ? `${free} équipe${free > 1 ? 's' : ''} libre${free > 1 ? 's' : ''}` : 'Toutes tes équipes travaillent'}</h2>
     <p className="quiet">{crews(c)} équipes en tout. Un client mal servi s’énerve, puis s’en va.</p>
     <ul className="ops">{clients.map((x, i) => (
-      <Row key={i} title={x.name} sub={x.mood < 35 ? 'Prêt à partir' : x.crew < x.need ? `Il en faut ${x.need}` : x.crew > x.need ? `${x.need} suffi${x.need > 1 ? 'sent' : 't'}` : 'Satisfait'} tone={x.mood < 35 || x.crew < x.need ? 'down' : ''}>
+      <Row key={i} mark={marks.includes(i)} title={x.name} sub={x.mood < 35 ? 'Prêt à partir' : x.crew < x.need ? `Il en faut ${x.need}` : x.crew > x.need ? `${x.need} suffi${x.need > 1 ? 'sent' : 't'}` : 'Satisfait'} tone={x.mood < 35 || x.crew < x.need ? 'down' : ''}>
         <div className="stepper"><button aria-label={`Retirer une équipe, ${x.name}`} disabled={frozen || x.crew < 1} onClick={() => go('crew', i, -1)}>−</button><b>{x.crew} / {x.need}</b><button aria-label={`Ajouter une équipe, ${x.name}`} disabled={frozen || free < 1} onClick={() => go('crew', i, 1)}>+</button></div>
       </Row>))}</ul>
   </>;
 }
 
-function LivraisonPanel({ game, c, frozen, go }: PanelProps) {
+function LivraisonPanel({ marks, game, c, frozen, go }: PanelProps) {
   const time = useTime(game);
   const { trucks } = data<Livraison>(c);
   const free = trucks.filter((x) => x.route < 0).length;
   return <>
     <h2>{free > 0 ? `${free} camion${free > 1 ? 's' : ''} prêt${free > 1 ? 's' : ''} à partir` : 'Tous tes camions roulent'}</h2>
-    <ul className="works">{trucks.map((x, i) => <li key={i}><p><b>Camion {i + 1}</b><span className={x.broken ? 'down' : ''}>{x.route < 0 ? 'À l’arrêt' : x.broken ? `En panne, ${time(x.until - game.t)}` : `${ROUTES[x.route].name}, ${time(x.until - game.t)}`}</span></p>{x.route >= 0 && <Bar from={x.from} until={x.until} t={game.t} />}</li>)}</ul>
+    <ul className="works">{trucks.map((x, i) => <li key={i}><p><b>{marks.includes(i) && <Dot />}Camion {i + 1}</b><span className={x.broken ? 'down' : ''}>{x.route < 0 ? 'À l’arrêt' : x.broken ? `En panne, ${time(x.until - game.t)}` : `${ROUTES[x.route].name}, ${time(x.until - game.t)}`}</span></p>{x.route >= 0 && <Bar from={x.from} until={x.until} t={game.t} />}</li>)}</ul>
     <div className="picks">{ROUTES.map((r, i) => <button key={r.name} disabled={frozen || !free} onClick={() => go('send', i)}><span><b>{r.name}</b><small>{r.minutes} min, panne {Math.round(r.risk * 100)} %</small></span><em>{euros(costOf(game, c, (r.minutes * 6 * r.gain) / trucks.length))}</em></button>)}</div>
     {fleet(c) < 5 && <p className="quiet">Un camion de plus tous les 6 niveaux.</p>}
   </>;
 }
 
-function ImmoPanel({ game, c, frozen, go }: PanelProps) {
+function ImmoPanel({ marks, game, c, frozen, go }: PanelProps) {
   const time = useTime(game);
   const d = data<Immo>(c);
   const level = (t: number) => homeValue(game, c, { size: 1 }, t) / HOME_UNITS;
@@ -71,7 +72,7 @@ function ImmoPanel({ game, c, frozen, go }: PanelProps) {
     <h3>Tes biens, {d.homes.length} sur {homeSlots(c)}</h3>
     {!d.homes.length && <p className="quiet">Aucun bien pour l’instant.</p>}
     <ul className="ops tall">{d.homes.map((h, i) => { const worth = homeValue(game, c, h); const gain = Math.round((worth / h.paid - 1) * 100); return (
-      <Row key={i} title={h.name} tone={gain >= 0 ? 'up' : 'down'} sub={h.worksUntil ? `Travaux, encore ${time(h.worksUntil - game.t)}` : `Vaut ${euros(costOf(game, c, worth))}, ${gain >= 0 ? '+' : '−'}${Math.abs(gain)} %`}>
+      <Row key={i} mark={marks.includes(i)} title={h.name} tone={gain >= 0 ? 'up' : 'down'} sub={h.worksUntil ? `Travaux, encore ${time(h.worksUntil - game.t)}` : `Vaut ${euros(costOf(game, c, worth))}, ${gain >= 0 ? '+' : '−'}${Math.abs(gain)} %`}>
         {!h.worksUntil && <div className="acts"><button disabled={frozen} aria-pressed={h.rented} onClick={() => go('rent', i)}>{h.rented ? 'Loué' : 'Louer'}</button>{!h.fresh && <button disabled={frozen} onClick={() => go('works', i)}>Rénover {euros(costOf(game, c, HOME_UNITS * h.size * 0.12))}</button>}<button disabled={frozen || h.rented} onClick={() => go('sell', i)}>Vendre</button></div>}
       </Row>); })}</ul>
     <h3>À vendre</h3>
@@ -119,13 +120,13 @@ function ModePanel({ game, c, frozen, go }: PanelProps) {
 }
 
 const TICKETS = ['1 €', '2 €', '3 €', '4 €', '5 €'];
-function TransportPanel({ game, c, frozen, go }: PanelProps) {
+function TransportPanel({ marks, game, c, frozen, go }: PanelProps) {
   const { lines } = data<Transport>(c);
   return <>
     <h2>Tes lignes, {lines.length} sur {lineSlots(c)}</h2>
     <p className="quiet">Vise un remplissage proche de 90 %. Au-dessus, tu pourrais vendre plus cher.</p>
     <ul className="ops">{lines.map((l, i) => { const f = crowding(game, c, i); return (
-      <Row key={l.name} title={l.name} tone={f >= 80 && f < 94 ? 'up' : 'down'} sub={`Rempli à ${f} %${f >= 94 ? ', trop donné' : f < 80 ? ', trop cher' : ''}`}>
+      <Row key={l.name} mark={marks.includes(i)} title={l.name} tone={f >= 80 && f < 94 ? 'up' : 'down'} sub={`Rempli à ${f} %${f >= 94 ? ', trop donné' : f < 80 ? ', trop cher' : ''}`}>
         <div className="stepper"><button aria-label={`Baisser le prix, ${l.name}`} disabled={frozen || l.price < 1} onClick={() => go('price', i, -1)}>−</button><b>{TICKETS[l.price]}</b><button aria-label={`Monter le prix, ${l.name}`} disabled={frozen || l.price > 3} onClick={() => go('price', i, 1)}>+</button></div>
       </Row>); })}</ul>
     {lines.length < lineSlots(c) ? <button className="primary wide" disabled={frozen || game.players[HUMAN].cash < costOf(game, c, LINE_COST)} onClick={() => go('open')}>Ouvrir une ligne pour {euros(costOf(game, c, LINE_COST))}</button> : lines.length < 5 && <p className="quiet">Une ligne de plus tous les 5 niveaux.</p>}
@@ -145,7 +146,7 @@ function EnergiePanel({ game, c, frozen, go }: PanelProps) {
   </>;
 }
 
-function PharmaPanel({ game, c, frozen, go }: PanelProps) {
+function PharmaPanel({ marks, game, c, frozen, go }: PanelProps) {
   const time = useTime(game);
   const { labs } = data<Pharma>(c);
   const fee = euros(costOf(game, c, (PHASE * 6 * 0.28) / labs.length));
@@ -155,11 +156,11 @@ function PharmaPanel({ game, c, frozen, go }: PanelProps) {
     {labs.map((x, i) => (
       <div key={i} className="lab">
         {x ? <>
-          <h3>{x.name}<small>{RISKS[x.risk].name}, phase {Math.min(3, x.phase + 1)} sur 3</small></h3>
+          <h3>{marks.includes(i) && <Dot />}{x.name}<small>{RISKS[x.risk].name}, phase {Math.min(3, x.phase + 1)} sur 3</small></h3>
           {x.until ? <><Bar from={x.until - PHASE * 6} until={x.until} t={game.t} /><p className="quiet">Résultat dans {time(x.until - game.t)}. {Math.round(RISKS[x.risk].odds * 100)} % de chances de réussir la phase.</p></>
             : <div className="duo"><button disabled={frozen} onClick={() => go('license', i)}>Vendre la licence<small>{euros(costOf(game, c, drugWorth(x, labs.length)))} tout de suite</small></button><button className="primary" disabled={frozen} onClick={() => go('next', i)}>Phase {x.phase + 1}<small>{fee}, jusqu’à {euros(costOf(game, c, drugWorth({ ...x, phase: 3 }, labs.length)))}</small></button></div>}
         </> : <>
-          <h3>Laboratoire libre</h3>
+          <h3>{marks.includes(i) && <Dot />}Laboratoire libre</h3>
           <div className="trio">{RISKS.map((r, k) => <button key={r.name} disabled={frozen} onClick={() => go('fund', i, k)}>{r.name}<small>{Math.round(r.odds ** 3 * 100)} % au bout</small><small>{euros(costOf(game, c, drugWorth({ risk: k, phase: 3 }, labs.length)))}</small></button>)}</div>
         </>}
       </div>
@@ -167,7 +168,7 @@ function PharmaPanel({ game, c, frozen, go }: PanelProps) {
   </>;
 }
 
-function SpatialPanel({ game, c, frozen, go }: PanelProps) {
+function SpatialPanel({ marks, game, c, frozen, go }: PanelProps) {
   const time = useTime(game);
   const d = data<Spatial>(c);
   const building = game.t < d.builtAt;
@@ -177,20 +178,20 @@ function SpatialPanel({ game, c, frozen, go }: PanelProps) {
   return <>
     <h2>{odds} % de chances de réussir</h2>
     <p className={sky === 2 ? 'down' : sky === 0 ? 'up' : ''}>{WEATHER[sky].name}, encore {time(slotLeft(game, 9))}</p>
-    <div className="grid2">{CHECKS.map((n, i) => { const ok = d.checks.includes(i); const on = d.busy?.i === i; return <button key={n} className={ok ? 'done' : ''} disabled={frozen || ok || !!d.busy} onClick={() => go('check', i)}>{n}<small>{ok ? 'Vérifié' : on ? `Encore ${time(d.busy!.until - game.t)}` : '6 min, +13 %'}</small></button>; })}</div>
+    <div className="grid2">{CHECKS.map((n, i) => { const ok = d.checks.includes(i); const on = d.busy?.i === i; return <button key={n} className={ok ? 'done' : ''} disabled={frozen || ok || !!d.busy} onClick={() => go('check', i)}>{marks.includes(i) && <Dot />}{n}<small>{ok ? 'Vérifié' : on ? `Encore ${time(d.busy!.until - game.t)}` : '6 min, +13 %'}</small></button>; })}</div>
     <div className="plans" role="group" aria-label="Satellite"><button aria-pressed={!d.heavy} disabled={frozen} onClick={() => d.heavy && go('payload')}>Petit satellite</button><button aria-pressed={d.heavy} disabled={frozen} onClick={() => !d.heavy && go('payload')}>Gros, −12 %</button></div>
     <button className="primary wide" disabled={frozen} onClick={() => go('launch')}>Lancer, {euros(costOf(game, c, 192 * (d.heavy ? 2.75 : 1.9)))} si ça marche</button>
     <p className="quiet">{d.flights} lancements réussis, {d.lost} explosions. Après une explosion, la suivante est deux fois plus longue à monter.</p>
   </>;
 }
 
-function MediaPanel({ game, c, frozen, go }: PanelProps) {
+function MediaPanel({ marks, game, c, frozen, go }: PanelProps) {
   const { grid } = data<Media>(c);
   return <>
     <h2>Ta grille</h2>
     <p className="quiet">Un programme lasse après une demi-heure. Tu en changes toutes les 3 min au plus.</p>
     {grid.map((g, i) => { const mine = audience(game, c, i, g.show, g.since); const foe = rival(game, c, i); const top = poll(game, c, i); return (
-      <div key={i} className="lab"><h3>{SLOTS[i]}<small className={mine > foe.score ? 'up' : 'down'}>Toi {mine} %, en face {foe.score} % avec {SHOWS[foe.show].toLowerCase()}</small></h3>
+      <div key={i} className="lab"><h3>{marks.includes(i) && <Dot />}{SLOTS[i]}<small className={mine > foe.score ? 'up' : 'down'}>Toi {mine} %, en face {foe.score} % avec {SHOWS[foe.show].toLowerCase()}</small></h3>
         <div className="plans" role="group" aria-label={`Programme, ${SLOTS[i]}`}>{SHOWS.map((n, k) => <button key={n} aria-pressed={g.show === k} disabled={frozen || (g.show !== k && game.t - g.since < 18)} onClick={() => g.show !== k && go('show', i, k)}>{n}</button>)}</div>
         <p className="quiet">Le public réclame : {top.map((k) => SHOWS[k].toLowerCase()).join(' ou ')}.</p></div>); })}
   </>;

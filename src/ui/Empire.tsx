@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { rules } from '../config/balance';
 import {
   buildTicks, BREAKDOWNS, businessIncome, businessPrice, businessSpec, countOf, customerFactor, HUMAN, levelFactor, nextUpgrade, shopIncome, upgradePrice, upgradeTicks, demandOf, priceFactor, repairPrice, restockPrice, shopFactor, shopOf,
@@ -72,7 +72,12 @@ export function Shops({ game, act, frozen, play, start = '' }: Props & { play: (
   const refill = R.manage.on && me.sites.length ? R.businesses.reduce((n, b) => n + (shopOf(me, b.id).stock < 95 ? restockPrice(game, me, b.id) : 0), 0) : 0;
   const last = (ticks: number) => span(ticks * R.tickSeconds);
   const tasks = shopTasks(game);
-  const alert = { panne: 'En panne', stock: 'Stock presque vide', prix: 'Prix mal réglé' };
+  /** Ce qui ne va pas, dit pour que l'on sache quoi toucher. */
+  const why = (t: (typeof tasks)[number]) => (t.kind === 'panne' ? 'En panne' : t.kind === 'stock' ? 'Stock presque vide' : `Prix à changer, la demande est ${DEMAND[demandOf(game, t.id).level]}`);
+  const rows = useRef<Record<string, HTMLLIElement | null>>({});
+  const show = (id: string) => { setOpen(id); requestAnimationFrame(() => rows.current[id]?.scrollIntoView({ block: 'start' })); };
+  // Arrivé depuis « À faire » : la boutique concernée est déjà ouverte, on l'amène à l'écran.
+  useEffect(() => { if (start) requestAnimationFrame(() => rows.current[start]?.scrollIntoView({ block: 'start' })); }, [start]);
   // Un seul bouton bleu : la boutique la plus vite remboursée parmi celles que l'on peut payer.
   const payback = (b: { id: Parameters<typeof businessPrice>[2]; income: number }) => b.income / businessPrice(game, me, b.id);
   const best = R.businesses.filter((b) => me.cash >= businessPrice(game, me, b.id)).sort((x, y) => payback(y) - payback(x))[0]?.id;
@@ -89,6 +94,9 @@ export function Shops({ game, act, frozen, play, start = '' }: Props & { play: (
         {R.realTime && busy && <p className="quiet">{slots > 1 ? `Tes ${slots} équipes de chantier sont prises.` : 'Ton équipe de chantier est prise.'}{R.slots.more.some((n) => me.sites.length < n) && ` Une de plus à ${R.slots.more.find((n) => me.sites.length < n)} boutiques.`}</p>}
         {refill > 0 && <button className="refill" disabled={frozen || me.cash < refill} onClick={() => act({ type: 'restock' })}>Remplir tous les stocks, {euros(refill)}</button>}
       </section>
+      {tasks.length > 0 && <section><h2>À régler ici</h2>
+        <ul className="now-list">{tasks.slice(0, 4).map((t) => <li key={t.id + t.kind}><span><b><i className="dot" aria-hidden="true" />{businessSpec(game, t.id).name}</b><small>{why(t)}</small></span>{t.kind === 'stock' ? <button disabled={frozen || me.cash < restockPrice(game, me, t.id)} onClick={() => act({ type: 'restock', business: t.id })}>Remplir {euros(restockPrice(game, me, t.id))}</button> : <button onClick={() => show(t.id)}>{t.kind === 'panne' ? 'Réparer' : 'Changer'}</button>}</li>)}</ul>
+        {tasks.length > 4 && <p className="quiet">Et {tasks.length - 4} de plus, marqués d’un point rouge dans la liste.</p>}</section>}
       <ul className="shops">
         {R.businesses.map((b) => {
           const cost = businessPrice(game, me, b.id);
@@ -100,14 +108,14 @@ export function Shops({ game, act, frozen, play, start = '' }: Props & { play: (
           const shop = shopOf(me, b.id);
           const demand = demandOf(game, b.id);
           const factor = shopFactor(game, me, b.id);
-          const task = tasks.find((x) => x.id === b.id);
+          const mine = tasks.filter((x) => x.id === b.id);
           const isOpen = open === b.id;
           return (
-            <li key={b.id}>
+            <li key={b.id} ref={(el) => { rows.current[b.id] = el; }}>
               <div className="shoprow">
                 <button className="shophead" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? '' : b.id)}>
                   <BusinessArt id={b.id} />
-                  <span><b>{b.name}{countOf(me, b.id) > 0 && `\u00a0×\u00a0${countOf(me, b.id)}`}</b><small>{euros(unit)} par jour</small>{task && <small className="down">{alert[task.kind]}</small>}</span>
+                  <span><b>{mine.length > 0 && <i className="dot" aria-hidden="true" />}{b.name}{countOf(me, b.id) > 0 && `\u00a0×\u00a0${countOf(me, b.id)}`}</b><small>{euros(unit)} par jour</small>{mine.map((t) => <small key={t.kind} className="down">{why(t)}</small>)}</span>
                 </button>
                 <button className={`buyshop ${b.id === best ? 'primary' : ''}`} disabled={frozen || busy || me.cash < cost} onClick={() => act({ type: 'buyBusiness', business: b.id })} aria-label={`${R.realTime ? 'Construire' : 'Acheter'} ${b.name} pour ${euros(cost)}`}><small>{R.realTime ? 'Construire' : 'Acheter'}</small>{euros(cost)}</button>
               </div>

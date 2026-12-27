@@ -14,7 +14,7 @@ export function Taxes({ game, act, frozen }: { game: GameState; act: (a: Action)
   const low = bill ? Math.round(bill.amount * T.fraudPart) : 0;
   return (
     <section className="taxes">
-      <h2>Impôts</h2>
+      <h2>{bill && <i className="dot" aria-hidden="true" />}Impôts{bill && ' à payer'}</h2>
       {bill ? <>
         <p className="big">{euros(bill.amount)}</p>
         <p>À payer dans {time(bill.due - game.t)}. Après, la banque se sert et ajoute {Math.round(T.late * 100)} %.</p>
