@@ -28,6 +28,7 @@ import { markTutorial, MODES, tutorialSeen, type RoomLink } from './storage';
 import { EventCard, Missions } from './Todo';
 import { Tutorial } from './Tutorial';
 import { useGame } from './useGame';
+import { useSwipe } from './useSwipe';
 import { summary, useRoom } from './useRoom';
 import type { Friend } from '../net/rooms';
 
@@ -71,7 +72,7 @@ export function App() {
     return () => clearInterval(id);
   }, [refresh, watching]);
   const closeMenu = useCallback(() => { setPaused(false); setLeaving(false); }, [setPaused]);
-  useEffect(() => { document.querySelector('main')?.scrollTo({ top: 0 }); }, [tab, part, firm, placeId, mine]);
+  useEffect(() => { document.querySelector('main')?.scrollTo({ top: 0 }); }, [tab, part, firm, placeId, mine, market]);
 
   const begin = (mode: Mode, seed?: string, joined?: RoomLink) => {
     const real = rules({ mode }).realTime;
@@ -93,6 +94,23 @@ export function App() {
     if (m) back(m, true);
   };
   useEffect(() => reopen.current(), []);
+  /** Toutes les pages dans l'ordre où l'on glisse, sans celles qui ne sont pas encore ouvertes. */
+  const pages: [Tab, string][] = !game ? [] : !long ? SHORT_TABS.map(([id]) => [id, '']) : [
+    ['rue', ''], ...(['boutiques', 'societes', 'biens', 'coffre'] as const).filter((x) => (x !== 'societes' && x !== 'biens') || game.open.includes(x)).map((x): [Tab, string] => ['affaires', x]),
+    ...(game.open.includes('marche') ? [['marche', 'cryptos'], ['marche', 'coin']] as [Tab, string][] : []), ['moi', 'missions'], ...(room ? [['moi', 'amis']] as [Tab, string][] : []), ['moi', 'classement'],
+  ];
+  const swipe = useSwipe((way) => {
+    // Dans la fiche d'un bien ou d'une société, glisser vers la droite revient à la liste.
+    if (tab === 'affaires' && (firm !== null || placeId !== null)) { if (way > 0) return false; setFirm(null); setPlaceId(null); return true; }
+    const sub = !long ? '' : tab === 'affaires' ? part : tab === 'marche' ? market : tab === 'moi' ? mine : '';
+    const next = pages[pages.findIndex(([t, x]) => t === tab && x === sub) + way];
+    if (!next || !pages.some(([t, x]) => t === tab && x === sub)) return false;
+    setTab(next[0]);
+    if (long && next[0] === 'affaires') setPart(next[1] as Part);
+    if (long && next[0] === 'marche') setMarket(next[1] as 'cryptos' | 'coin');
+    if (next[0] === 'moi') setMine(next[1] as 'missions' | 'amis' | 'classement');
+    return true;
+  });
   if (!game) return (
     <div className="app">
       {choice ? <Pick key={choice.mode ?? 'code'} mode={choice.mode} code={code} solo={!!choice.mode && !!slots[choice.mode].solo} friends={choice.mode ? slots[choice.mode].friends?.room ?? null : null}
@@ -164,7 +182,7 @@ export function App() {
       {!frozen && late && game.total !== null && outside > 1 && <p className="hurry">Dernier jour. {euros(outside)} sont encore hors du coffre.</p>}
       {long && !game.intro && bug && bugLeft && !bugOpen && <button className="reopen" onClick={() => setOpened(bugKey)}><b>Bug en cours : {bugText(game, bug).title}</b><span>Voir</span></button>}
 
-      {game.intro ? <Intro game={game} act={act} quiet={quiet} say={notify} /> : <main>
+      {game.intro ? <Intro game={game} act={act} quiet={quiet} say={notify} /> : <main ref={swipe}>
         {tab === 'rue' && long && <Quarter game={game} act={act} quiet={quiet} say={notify} frozen={blocked} paused={paused || !!ad || !!session || !!sheet || !!absence || !!decision} play={setSession} go={go} incoming={salon?.incoming.length ?? 0} all={all} showAll={() => setAll(true)} />}
         {tab === 'affaires' && (company && part === 'societes' ? <FirmPage key={company.id} game={game} act={act} frozen={blocked} play={setSession} c={company} back={() => setFirm(null)} /> : placeId && part === 'biens' ? <PropertyPage key={placeId} game={game} act={act} quiet={quiet} play={setSession} frozen={blocked} id={placeId} back={() => setPlaceId(null)} /> : <>
           <Switch label="Affaires" value={part} set={(x) => { setPart(x); setFirm(null); setPlaceId(null); }} options={([['boutiques', 'Boutiques', shopAlerts], ['societes', 'Sociétés', firmAlerts], ['biens', 'Immobilier', 0], ['coffre', 'Argent', Number(!!game.tax.bill)]] as [Part, string, number][]).filter(([id]) => (id !== 'societes' && id !== 'biens') || game.open.includes(id))} />
